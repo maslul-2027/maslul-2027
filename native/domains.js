@@ -218,10 +218,10 @@
           });
           if (selScope.options.length) selScope.value = selScope.options[0].value;
         }
-        f.insertBefore(h('h2', { class: 'roll-title', text: 'פרטי האירוע' }), f.firstChild);
-        f.insertBefore(h('h2', { class: 'roll-title', text: 'מי חסר?' }), wraps.absent);
+        f.insertBefore(h('h2', { class: 'stepHd roll-title', text: 'שלב 1 · פרטי האירוע' }), f.firstChild);
+        f.insertBefore(h('h2', { class: 'stepHd roll-title', text: 'שלב 2 · מי חסר?' }), wraps.absent);
         wraps.absent.firstElementChild.remove();
-        wraps.absent.after(h('h2', { class: 'roll-title', text: 'לפני ששומרים' }), rv);
+        wraps.absent.after(h('h2', { class: 'stepHd roll-title', text: 'שלב 3 · לפני ששומרים' }), rv);
         function syncRoll() {
           var sp = selScope && selScope.value ? selScope.value.split(':') : [myScope().t, myScope().id],
             term = searchMiss.value.trim().replace(/\s+/g, ' ').toLowerCase(), eligible = 0, shown = 0, names = [];
