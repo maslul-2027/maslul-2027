@@ -172,17 +172,42 @@
         if (fd.t === 'select' || fd.t === 'soldier') { inp = h('select', { id: id2 }, [h('option', { value: '', text: 'בחרו…' })].concat((fd.t === 'soldier' ? soldiersOpts() : fd.o || []).map(function (o) { return h('option', { value: o[0], text: o[1] }); }))); }
         else if (fd.t === 'textarea') inp = h('textarea', { id: id2 });
         else if (fd.t === 'check') inp = h('input', { id: id2, type: 'checkbox', style: 'width:auto;min-height:24px' });
-        else if (fd.t === 'multisoldier') { inp = h('div', { id: id2, role: 'group', 'aria-label': fd.l, style: 'max-height:240px;overflow:auto;border:1px solid #dce3e6;border-radius:13px;padding:6px 10px' }, soldiersOpts().map(function (o, k) { var cid = id2 + k; return h('div', { style: 'display:flex;gap:10px;align-items:center;min-height:44px' }, [h('input', { type: 'checkbox', id: cid, value: o[0], style: 'width:22px;min-height:22px' }), h('label', { for: cid, text: o[1], style: 'margin:0;font-weight:400;flex:1;min-height:44px;display:flex;align-items:center;cursor:pointer' })]); })); }
+        else if (fd.t === 'multisoldier') {
+          inp = h('div', { id: id2, role: 'group', 'aria-label': fd.l, class: 'roll-list' },
+            (cache.soldiers || []).filter(function (person) { return person.active; }).map(function (person, k) {
+              var cid = id2 + k;
+              return h('div', { class: 'roll-row' }, [
+                h('input', { type: 'checkbox', id: cid, value: person.id }),
+                h('label', { for: cid, text: person.full_name }),
+                h('span', { class: 'roll-state', 'aria-hidden': 'true', text: 'חסר' })
+              ]);
+            }));
+        }
         else inp = h('input', { id: id2, type: fd.t === 'date' ? 'date' : fd.t === 'datetime' ? 'datetime-local' : fd.t === 'number' ? 'number' : 'text', step: fd.step || (fd.t === 'number' ? 'any' : null), placeholder: fd.ph || null, inputmode: fd.t === 'number' ? 'decimal' : null });
         ins[fd.n] = inp; var w = field((fd.l || fd.n) + (fd.req ? ' *' : ''), inp); wraps[fd.n] = w; f.append(w); });
       var tf = ins.test_type_id, types = P['fitness.types'] || [];
       if (tf && fields.some(function (fd) { return fd.comp; })) { var sync = function () { var t = types.filter(function (x) { return x.id === tf.value; })[0], w = (t && t.weights) || {}; fields.forEach(function (fd) { if (fd.comp) wraps[fd.n].hidden = !(w[fd.n] > 0); }); }; tf.addEventListener('change', sync); sync(); }
       /* Keep the missing-trainee chooser in sync with the event scope. Unchecked = present by default.
          Server policy revalidates every ID and scope; the UI never substitutes for authorization. */
+      var rollReady = true, posting = false;
       if (ins.absent) {
-        var miss = ins.absent, selScope = ins.scope, searchMiss = h('input', { type: 'search', placeholder: 'חיפוש חניך לפי שם', 'aria-label': 'חיפוש חניך חסר' }),
-          missCount = h('p', { role: 'status', 'aria-live': 'polite', class: 'muted' });
-        wraps.absent.insertBefore(searchMiss, miss); wraps.absent.append(missCount);
+        f.classList.add('roll-form');
+        var miss = ins.absent, selScope = ins.scope, date = ins.event_date || ins.march_date;
+        if (date) date.value = today();
+        if (ins.activity_type_id && ins.activity_type_id.options.length === 2) ins.activity_type_id.selectedIndex = 1;
+        var searchMiss = h('input', { type: 'search', placeholder: 'חיפוש לפי שם', 'aria-label': 'חיפוש חניך חסר', 'aria-controls': miss.id }),
+          only = h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', 'aria-controls': miss.id, text: 'רק מסומנים' }),
+          missCount = h('p', { role: 'status', class: 'roll-count' }),
+          noMatch = h('p', { class: 'muted roll-empty' }),
+          rv = h('div', { id: 'review', class: 'roll-review' }),
+          selectedOnly = false,
+          byID = new Map((cache.soldiers || []).map(function (r) { return [r.id, r]; })),
+          boxes = [].slice.call(miss.querySelectorAll('input[type=checkbox]'));
+        var questions = h('div', { class: 'roll-tools' }, [searchMiss, only]);
+        wraps.absent.insertBefore(questions, miss);
+        wraps.absent.insertBefore(missCount, questions);
+        wraps.absent.insertBefore(h('p', { class: 'muted roll-tip', text: 'לחצו על שם כדי לסמן חסר. מי שלא סומן יירשם כנוכח.' }), missCount);
+        wraps.absent.append(noMatch);
         if (selScope && !isAdmin() && S.mine && !S.mine.course_wide) {
           var mine = S.mine, teamIds = mine.team_ids || [], depIds = mine.department_ids || [];
           [].slice.call(selScope.options).forEach(function (o) {
@@ -193,42 +218,56 @@
           });
           if (selScope.options.length) selScope.value = selScope.options[0].value;
         }
-        var syncMissing = function () {
+        f.insertBefore(h('h2', { class: 'roll-title', text: 'פרטי האירוע' }), f.firstChild);
+        f.insertBefore(h('h2', { class: 'roll-title', text: 'מי חסר?' }), wraps.absent);
+        wraps.absent.firstElementChild.hidden = true;
+        wraps.absent.after(h('h2', { class: 'roll-title', text: 'לפני ששומרים' }), rv);
+        function syncRoll() {
           var sp = selScope && selScope.value ? selScope.value.split(':') : [myScope().t, myScope().id],
-            term = searchMiss.value.trim().toLowerCase(), eligible = 0, absent = 0;
-          [].slice.call(miss.querySelectorAll('input[type=checkbox]')).forEach(function (ch) {
-            var s = (cache.soldiers || []).find(function (r) { return r.id === ch.value; }), inScope = !!s && (
-              sp[0] === 'course' || sp[0] === 'department' && s.department_id === sp[1] || sp[0] === 'team' && s.team_id === sp[1]);
+            term = searchMiss.value.trim().replace(/\s+/g, ' ').toLowerCase(), eligible = 0, shown = 0, names = [];
+          boxes.forEach(function (ch) {
+            var person = byID.get(ch.value);
+            var inScope = !!person && (sp[0] === 'course' || sp[0] === 'department' && person.department_id === sp[1] || sp[0] === 'team' && person.team_id === sp[1]);
             if (!inScope) ch.checked = false;
             if (inScope) eligible++;
-            if (inScope && ch.checked) absent++;
-            ch.parentNode.hidden = !inScope || !!term && String(s.full_name || '').toLowerCase().indexOf(term) === -1;
+            if (inScope && ch.checked) names.push(person.full_name || 'ללא שם');
+            var show = inScope && (!selectedOnly || ch.checked) && (!term || String(person.full_name || '').toLowerCase().indexOf(term) !== -1);
+            ch.parentNode.hidden = !show;
+            if (show) shown++;
+            else if (document.activeElement === ch) only.focus();
           });
-          missCount.textContent = 'חסרים ' + absent + ' מתוך ' + eligible + ' · כל מי שלא סומן יירשם כנוכח';
-        };
-        searchMiss.addEventListener('input', syncMissing); miss.addEventListener('change', syncMissing);
-        if (selScope) selScope.addEventListener('change', syncMissing);
-        /* guided flow inside ONE screen: 1 details → 2 who is missing → 3 review (named, live) → save once */
-        var stepHd = function (n, t) { return h('h2', { class: 'stepHd', style: 'font-size:15px;margin:16px 0 6px;display:flex;gap:8px;align-items:center' }, [h('span', { 'aria-hidden': 'true', text: String(n), style: 'background:#007f83;color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none' }), h('span', { text: 'שלב ' + n + ' · ' + t })]); },
-          rv = h('div', { id: 'review', role: 'status', 'aria-live': 'polite', style: 'background:#f1f8f8;border:1px solid #cfe3e1;border-radius:14px;padding:10px 12px;line-height:1.7' });
-        f.insertBefore(stepHd(1, 'פרטים'), f.firstChild); f.insertBefore(stepHd(2, 'מי חסר? (כל מי שלא סומן נרשם כנוכח)'), wraps.absent); wraps.absent.after(stepHd(3, 'סקירה ושמירה (נשמר פעם אחת, אחרי אישור השרת)'), rv);
-        var syncReview = function () {
-          var names = [].slice.call(miss.querySelectorAll('input:checked')).map(function (c) { return (c.nextSibling && c.nextSibling.textContent || '').split(' · ')[0]; }), elig = [].slice.call(miss.querySelectorAll('input[type=checkbox]')).filter(function (c) { return !c.parentNode.hidden || c.checked; }).length,
-            what = (ins.location && ins.location.value.trim()) || (ins.activity_type_id && ins.activity_type_id.selectedOptions[0] && ins.activity_type_id.value ? ins.activity_type_id.selectedOptions[0].text : ''), dt = (ins.march_date || ins.event_date || {}).value || '',
-            sc = selScope && selScope.selectedOptions[0] ? selScope.selectedOptions[0].text : 'כל הקורס';
-          rv.replaceChildren(h('div', { text: (what || 'ללא כותרת עדיין') + (dt ? ' · ' + fmtD(dt) : '') + ' · תחולה: ' + sc }), h('div', { text: 'חסרים ' + names.length + ' · נוכחים (כל השאר) ' + Math.max(0, miss.querySelectorAll('input[type=checkbox]').length - names.length) }), names.length ? h('div', { class: 'muted', text: 'חסרים: ' + names.slice(0, 12).join(', ') + (names.length > 12 ? ' ועוד ' + (names.length - 12) : '') }) : h('div', { class: 'muted', text: 'לא סומן אף חסר — כולם יירשמו כנוכחים.' }));
-        };
-        f.addEventListener('input', syncReview); f.addEventListener('change', syncReview); var _sm = syncMissing; syncMissing = function () { _sm(); syncReview(); };
-        syncMissing();
+          rollReady = eligible > 0;
+          if (save && !posting) save.disabled = !rollReady;
+          only.setAttribute('aria-pressed', String(selectedOnly));
+          only.textContent = selectedOnly ? 'הצגת כולם' : 'רק מסומנים';
+          miss.hidden = !shown;
+          noMatch.hidden = !!shown;
+          noMatch.textContent = !eligible ? 'אין רשימת חניכים זמינה לתחולה הזו.' : selectedOnly && !term ? 'עדיין לא סומנו חסרים.' : 'לא נמצאה התאמה לחיפוש.';
+          var count = 'חסרים ' + names.length + ' מתוך ' + eligible;
+          if (missCount.textContent !== count) missCount.textContent = count;
+          var kind = ins.location ? ins.location.value.trim() : ins.activity_type_id && ins.activity_type_id.value ? ins.activity_type_id.selectedOptions[0].text : '';
+          var scopeName = (scopeOpts().find(function (o) { return o[0] === sp.join(':'); }) || [null, 'התחולה שלי'])[1];
+          rv.replaceChildren(
+            h('strong', { text: (kind || 'אירוע חדש') + (date && date.value ? ' · ' + fmtD(date.value) : '') }),
+            h('p', { class: 'muted', text: scopeName }),
+            h('p', { text: 'חסרים ' + names.length + ' · נוכחים ' + (eligible - names.length) }),
+            h('p', { class: 'muted', text: !eligible ? 'לא ניתן לשמור בלי רשימת משתתפים.' : names.length ? 'חסרים: ' + names.slice(0, 12).join(', ') + (names.length > 12 ? ' ועוד ' + (names.length - 12) : '') : 'לא סומן אף חסר. כולם יירשמו כנוכחים.' })
+          );
+        }
+        only.addEventListener('click', function () { selectedOnly = !selectedOnly; syncRoll(); });
+        f.addEventListener('input', syncRoll);
+        f.addEventListener('change', syncRoll);
+        syncRoll();
       }
       if (spec.live) spec.live({ ins: ins, wraps: wraps, f: f, P: P });
-      var save = h('button', { class: 'primary', type: 'submit', text: 'שמירה' }); f.append(msg, h('div', { class: 'btns' }, [save, h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { go('d/' + id); } })]));
+      var saveLabel = ins.absent ? 'שמירת נוכחות' : 'שמירה';
+      var save = h('button', { class: 'primary', type: 'submit', text: saveLabel, disabled: !rollReady }); f.append(msg, h('div', { class: ins.absent ? 'btns roll-actions' : 'btns' }, [save, h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { go('d/' + id); } })]));
       function val(fd) { var i = ins[fd.n]; if (fd.t === 'check') return i.checked; if (fd.t === 'multisoldier') return [].slice.call(i.querySelectorAll('input:checked')).map(function (c) { return c.value; }); return i.value; }
-      f.addEventListener('submit', function (e) { e.preventDefault(); clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false, x = {};
+      f.addEventListener('submit', function (e) { e.preventDefault(); if (!rollReady || save.disabled) return; clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false, x = {};
         fields.forEach(function (fd) { if (wraps[fd.n].hidden) return; var v = val(fd); if (fd.req && (v === '' || v === null || v === undefined || (fd.t === 'check' && v === false))) { fieldErr(wraps[fd.n], 'שדה חובה.'); bad = true; return; } if (fd.t === 'number' && v !== '' && !isFinite(Number(v))) { fieldErr(wraps[fd.n], 'ערך מספרי בלבד.'); bad = true; return; } if (v !== '' && !(Array.isArray(v) && !v.length)) x[fd.n] = fd.t === 'number' ? Number(v) : v; else if (fd.t === 'multisoldier') x[fd.n] = []; });
-        if (bad) return; busy(save, true, 'שמירה');
-        var data; try { data = spec.build ? spec.build(x, req) : Object.assign({ request_id: req }, x); } catch (er) { busy(save, false, 'שמירה'); msg.textContent = er.message; msg.className = 'msg err'; return; } var args = spec.rawKey ? Object.fromEntries([[spec.rawKey, data]]) : (spec.raw ? data : { courseId: S.course.id, data: data });
-        api(spec.m, args).then(function (r) { busy(save, false, 'שמירה'); if (!r.ok) { msg.textContent = msgOf(r); msg.className = 'msg err'; return; } toast((r.data && r.data.duplicate) ? 'הרשומה כבר נשמרה' : id === 'marches' || id === 'attendance' && idx === 0 ? 'נשמר. לחצו על האירוע כדי לערוך משתתפים.' : 'נשמר');
+        if (bad) return; posting = true; busy(save, true, saveLabel);
+        var data; try { data = spec.build ? spec.build(x, req) : Object.assign({ request_id: req }, x); } catch (er) { posting = false; busy(save, false, saveLabel); msg.textContent = er.message; msg.className = 'msg err'; return; } var args = spec.rawKey ? Object.fromEntries([[spec.rawKey, data]]) : (spec.raw ? data : { courseId: S.course.id, data: data });
+        api(spec.m, args).then(function (r) { posting = false; busy(save, false, saveLabel); save.disabled = !rollReady; if (!r.ok) { msg.textContent = msgOf(r); msg.className = 'msg err'; return; } toast((r.data && r.data.duplicate) ? 'הרשומה כבר נשמרה' : id === 'marches' || id === 'attendance' && idx === 0 ? 'נשמר. לחצו על האירוע כדי לערוך משתתפים.' : 'נשמר');
           var newId = r.data && ((r.data.record && r.data.record.id) || r.data.id); if (spec.m === 'nav.create' && newId && args && args.data) { go('insight/nav/' + args.data.navigation_type_id + '/' + String(args.data.test_date).slice(0, 10) + '/' + newId); return; }
           go('d/' + id); }); });
       holder.replaceWith(f);

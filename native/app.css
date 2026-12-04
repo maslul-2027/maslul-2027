@@ -177,3 +177,28 @@ a.primary.em-call{display:flex;align-items:center;justify-content:center;gap:8px
 .in-chip:focus-visible{outline:3px solid #161b20;outline-offset:2px}
 .in-bars{margin:6px 0 10px}.in-barrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;align-items:center;min-height:30px;font-size:13px}
 .in-bl{overflow-wrap:anywhere}.in-bt{display:block;height:12px;background:#e8eef0;border-radius:6px;overflow:hidden}.in-bt i{display:block;height:100%;background:var(--teal)}
+
+/* Direct mobile entry: one visible roster, large touch targets, truthful review. */
+.eh-fast{background:#e7f5f3;border:1px solid #b9ded9;border-radius:20px;padding:14px}
+.eh-fast .eh-sub{color:#365955}
+.roll-title{font-size:1rem;margin:20px 0 9px;color:#164742}
+.roll-count{font-weight:700;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.roll-tools{display:flex;flex-wrap:wrap;gap:8px;margin-block-end:8px}
+.roll-tools input{flex:1 1 155px;min-width:0;width:auto;min-height:44px}
+.roll-tools button{min-height:44px}
+.roll-tools button[aria-pressed=true]{background:#075c55;color:white;border-color:#075c55}
+.roll-list{max-height: min(42vh, 360px);overflow:auto;border:1px solid #d1e4e0;border-radius:16px;background:#fff}
+.roll-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:3px 8px}
+.roll-row[hidden]{display:none}
+.roll-row+.roll-row{border-block-start:1px solid #e7efed}
+.roll-row input{inline-size:21px;block-size:21px;min-height:0;margin:0;accent-color:#087269}
+.roll-row label{display:flex;align-items:center;min-height:44px;margin:0;cursor:pointer;overflow-wrap:anywhere;font-weight:600}
+.roll-state{visibility:hidden;font-size:.75rem;font-weight:700;color:#075c55;padding:3px 6px;border-radius:12px;background:#d3efe9}
+.roll-row input:checked~.roll-state{visibility:visible}
+.roll-row:focus-within,.roll-row:has(input:checked){background:#eff9f7}
+.roll-review{background:#eff9f7;border:1px solid #c6e5df;border-radius:16px;padding:12px;overflow-wrap:anywhere}
+.roll-review p{margin:4px 0 0}
+.roll-actions{margin-block:12px;gap:8px}
+.roll-actions button{min-height:48px}
+.roll-actions .primary{flex:1}
+.roll-tip{margin:0 0 6px;line-height:1.45}
