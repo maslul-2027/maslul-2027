@@ -220,7 +220,7 @@
         }
         f.insertBefore(h('h2', { class: 'roll-title', text: 'פרטי האירוע' }), f.firstChild);
         f.insertBefore(h('h2', { class: 'roll-title', text: 'מי חסר?' }), wraps.absent);
-        wraps.absent.firstElementChild.hidden = true;
+        wraps.absent.firstElementChild.remove();
         wraps.absent.after(h('h2', { class: 'roll-title', text: 'לפני ששומרים' }), rv);
         function syncRoll() {
           var sp = selScope && selScope.value ? selScope.value.split(':') : [myScope().t, myScope().id],

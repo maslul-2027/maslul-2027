@@ -186,7 +186,7 @@ a.primary.em-call{display:flex;align-items:center;justify-content:center;gap:8px
 .roll-tools{display:flex;flex-wrap:wrap;gap:8px;margin-block-end:8px}
 .roll-tools input{flex:1 1 155px;min-width:0;width:auto;min-height:44px}
 .roll-tools button{min-height:44px}
-.roll-tools button[aria-pressed=true]{background:#075c55;color:white;border-color:#075c55}
+.roll-tools .chip[aria-pressed=true]{background:#075c55;color:white;border-color:#075c55}
 .roll-list{max-height: min(42vh, 360px);overflow:auto;border:1px solid #d1e4e0;border-radius:16px;background:#fff}
 .roll-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:3px 8px}
 .roll-row[hidden]{display:none}
