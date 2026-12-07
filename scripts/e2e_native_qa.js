@@ -39,12 +39,24 @@ for(const w of WIDTHS){await t('responsive+RTL+a11y @'+w+' on '+ROUTES.length+' 
 await t('keyboard: Tab reaches bottom-nav tabs and primary actions, visible focus ring, Enter activates',async()=>{const q=await open(390);await go(q,'#/home');await q.keyboard.press('Tab');const seen=new Set();for(let i=0;i<40;i++){const f=await q.evaluate(()=>{const e=document.activeElement;const cs=getComputedStyle(e);return{tag:e.tagName,go:e.getAttribute('data-go'),ring:(cs.outlineStyle!=='none'&&parseFloat(cs.outlineWidth)>0)||cs.boxShadow!=='none'}});if(f.go)seen.add(f.go);if(f.tag!=='BODY')assert.ok(f.ring,'focus ring missing on '+JSON.stringify(f));await q.keyboard.press('Tab')}assert.ok(['home','soldiers','entry','more'].every(x=>seen.has(x)),'tabs reached: '+[...seen]);await q.focus('[data-go=more]');await q.keyboard.press('Enter');await q.waitForFunction(()=>/more/.test(location.hash),null,{timeout:3000});await q.context().close()});
 // ---------- attendance: roll + summary, read-after-write, reload ----------
 let evId;
-await t('attendance: create event (absent+early exit) -> list/roll/summary read-after-write and survive reload; double submit = one event',async()=>{const ty=(await API(p,'acttypes.list',{courseId:cid})).data.find(x=>x.active);const ids=sols.slice(0,6).map(s=>s.id);
- const data={request_id:'qa-att-1',event_date:'2026-11-12',activity_type_id:ty.id,scope_type:'course',scope_id:cid,absent:[{soldier_id:ids[0]},{soldier_id:ids[1]}],early_exit:[ids[2]]};
+await t('attendance: create event (absent+early exit) -> list/roll/summary read-after-write and survive reload; double submit = one event',async()=>{
+ const activity='פעילות נוכחות QA', date='2026-11-12';
+ const type=await API(p,'acttypes.create',{courseId:cid,name:activity});assert.ok(type.ok,JSON.stringify(type));const ids=sols.slice(0,6).map(s=>s.id);
+ const onDate=async()=>{const list=await API(p,'attendance.events',{courseId:cid});assert.ok(list.ok,JSON.stringify(list));return list.data.filter(e=>String(e.event_date).slice(0,10)===date)};
+ // Seed a different event on the same date so the collision is exercised on every run.
+ const existingType=(await API(p,'acttypes.list',{courseId:cid})).data.find(x=>x.active&&x.id!==type.data.id);
+ assert.ok(existingType,'fixture needs an existing activity type');
+ const seeded=await API(p,'attendance.create',{courseId:cid,data:{request_id:'qa-att-preexisting',event_date:date,activity_type_id:existingType.id,scope_type:'course',scope_id:cid,absent:[]}});
+ assert.ok(seeded.ok,JSON.stringify(seeded));
+ const before=new Set((await onDate()).map(e=>e.id));assert.ok(before.has(seeded.data.event.id));
+ const data={request_id:'qa-att-1',event_date:date,activity_type_id:type.data.id,scope_type:'course',scope_id:cid,absent:[{soldier_id:ids[0]},{soldier_id:ids[1]}],early_exit:[ids[2]]};
  const [a1,a2]=await Promise.all([API(p,'attendance.create',{courseId:cid,data}),API(p,'attendance.create',{courseId:cid,data})]);assert.ok(a1.ok&&a2.ok,JSON.stringify([a1,a2]).slice(0,200));
- const evs=(await API(p,'attendance.events',{courseId:cid})).data.filter(e=>String(e.event_date).slice(0,10)==='2026-11-12');assert.equal(evs.length,1,'double submit must not duplicate');evId=evs[0].id;assert.ok(evs[0].absent===2||evs[0].absent===null,'absent count is 2 or privacy-suppressed (<5)');
- await go(p,'#/d/attendance');await has(p,'2026-11-12');await p.reload();await p.waitForSelector('#view .section');await go(p,'#/d/attendance');await has(p,'2026-11-12');
- await p.locator('#view .card',{hasText:'2026-11-12'}).first().click();await p.waitForSelector('dialog');await p.waitForFunction(()=>/חסר/.test(document.querySelector('dialog').textContent),null,{timeout:6000});const tx=await p.textContent('dialog');assert.ok((tx.match(/חסר/g)||[]).length>=2,'two absent rows in roll');assert.ok(/יציאה מוקדמת/.test(tx));assert.ok(tx.includes(sols[0].full_name));await ESC(p);
+ const added=(await onDate()).filter(e=>!before.has(e.id));assert.equal(added.length,1,'double submit must add exactly one event, even with seeded events on this date');
+ evId=added[0].id;assert.equal(a1.data.event.id,evId);assert.equal(a2.data.event.id,evId);
+ assert.ok(added[0].absent===2||added[0].absent===null,'absent count is 2 or privacy-suppressed (<5)');
+ const card=p.locator('#view .card',{hasText:activity}).filter({hasText:date});
+ await go(p,'#/d/attendance');await card.waitFor();await p.reload();await p.waitForSelector('#view .section');await go(p,'#/d/attendance');
+ await card.click();await p.waitForSelector('dialog');await p.waitForFunction(()=>/חסר/.test(document.querySelector('dialog').textContent),null,{timeout:6000});const tx=await p.textContent('dialog');assert.ok((tx.match(/חסר/g)||[]).length>=2,'two absent rows in roll');assert.ok(/יציאה מוקדמת/.test(tx));assert.ok(tx.includes(sols[0].full_name));await ESC(p);
  const roll=(await API(p,'attendance.roll',{courseId:cid,eventId:evId})).data;assert.equal(roll.filter(r=>!r.present).length,2);assert.equal(roll.filter(r=>r.early_exit).length,1);
  await go(p,'#/d/summaries');await has(p,'נוכחות מצטברת');const s=await API(p,'attendance.summary',{courseId:cid});assert.equal(s.ok,true);assert.ok(s.data.total>0)});
 await t('attendance: cancel event hides it from commander roll but admin still audits; roll of foreign course denied',async()=>{const c2=(await API(p,'courses.create',{name:'קורס QA נוסף',start_date:'2099-01-01'})).data.id;const r=await API(p,'attendance.roll',{courseId:c2,eventId:evId});assert.equal(r.ok,false);assert.ok(['NOT_FOUND','FORBIDDEN'].includes(r.code),r.code)});
