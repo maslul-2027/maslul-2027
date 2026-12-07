@@ -32,13 +32,19 @@
   function EntryHub() {
     var viewer = C.mode === 'server' && C.role === 'viewer';
     var items = viewer ? [] : EH_ITEMS.map(function (it) { var idx = ehResolve(it); return idx === null ? null : { it: it, idx: idx }; }).filter(Boolean);
-    var nodes = [sectionHead('הזנה', 'בחרו מה להזין — הכול נשמר בשרת ומאומת')];
+    var nodes = [sectionHead('הזנה', viewer ? 'צפייה בלבד' : 'מה מעדכנים היום?')];
     if (viewer) { nodes.push(emptyBox('לחשבון צפייה אין הרשאת הזנה. אפשר לצפות בנתונים בלשוניות ״חניכים״ ו״עוד״.')); mount('entry', nodes, 'הזנה'); return; }
     if (!items.length) { nodes.push(emptyBox('אין כרגע פעולות הזנה זמינות לחשבון זה.')); mount('entry', nodes, 'הזנה'); return; }
     function tile(x, cls) { return h('button', { class: 'eh-tile ' + cls, type: 'button', id: 'eh_' + x.it.id, 'data-entry': x.it.id, onclick: function () { ehOpen(x.it, x.idx); } }, [h('span', { class: 'eh-ic', 'aria-hidden': 'true', text: x.it.icon }), h('span', { class: 'eh-tx' }, [h('strong', { text: x.it.name }), h('small', { text: x.it.desc })]), h('span', { class: 'arrow', 'aria-hidden': 'true', text: '←' })]); }
+    var roll = items.filter(function (x) { return x.it.id === 'att-p' || x.it.id === 'mar-p'; });
+    if (roll.length) nodes.push(h('section', { class: 'eh-sec eh-fast', 'aria-labelledby': 'ehFastH' }, [
+      h('h2', { id: 'ehFastH', class: 'eh-h', text: 'עדכון מהיר' }),
+      h('p', { class: 'eh-sub', text: 'פותחים אירוע ומסמנים רק את מי שחסר.' }),
+      h('div', { class: 'eh-grid' }, roll.map(function (x) { return tile(x, 'eh-g'); }))
+    ]));
     var recent = EH_RECENT.map(function (id) { return items.filter(function (x) { return x.it.id === id; })[0]; }).filter(Boolean);
-    if (recent.length) nodes.push(h('section', { 'aria-labelledby': 'ehRecH', class: 'eh-sec' }, [h('h2', { id: 'ehRecH', class: 'eh-h', text: 'נפתחו לאחרונה' }), h('div', { class: 'eh-chips' }, recent.map(function (x) { return h('button', { class: 'chip', type: 'button', 'data-recent': x.it.id, text: (x.it.kind === 'g' ? 'קבוצתית · ' : 'אישית · ') + x.it.name, onclick: function () { ehOpen(x.it, x.idx); } }); }))]));
-    var g = items.filter(function (x) { return x.it.kind === 'g'; }), p = items.filter(function (x) { return x.it.kind === 'p'; });
+    if (recent.length) nodes.push(h('section', { 'aria-labelledby': 'ehRecH', class: 'eh-sec' }, [h('h2', { id: 'ehRecH', class: 'eh-h', text: 'נפתחו לאחרונה' }), h('div', { class: 'eh-chips' }, recent.map(function (x) { return h('button', { class: 'chip', type: 'button', 'data-recent': x.it.id, text: (roll.indexOf(x) !== -1 ? '' : x.it.kind === 'g' ? 'קבוצתית · ' : 'אישית · ') + x.it.name, onclick: function () { ehOpen(x.it, x.idx); } }); }))]));
+    var g = items.filter(function (x) { return x.it.kind === 'g'; }), p = items.filter(function (x) { return x.it.kind === 'p' && roll.indexOf(x) === -1; });
     if (g.length) nodes.push(h('section', { 'aria-labelledby': 'ehGH', class: 'eh-sec' }, [h('h2', { id: 'ehGH', class: 'eh-h', text: 'הזנה קבוצתית' }), h('p', { class: 'muted eh-sub', text: 'כמה חניכים במסך אחד — המהיר ביותר לתוצאות מבחן.' }), h('div', { class: 'eh-grid' }, g.map(function (x) { return tile(x, 'eh-g'); }))]));
     if (p.length) nodes.push(h('section', { 'aria-labelledby': 'ehPH', class: 'eh-sec' }, [h('h2', { id: 'ehPH', class: 'eh-h', text: 'הזנה אישית' }), h('p', { class: 'muted eh-sub', text: 'חניך אחד או אירוע אחד.' }), h('div', { class: 'eh-list' }, p.map(function (x) { return tile(x, 'eh-p'); }))]));
     nodes.push(h('div', { class: 'btns' }, [h('button', { class: 'secondary', type: 'button', id: 'ehMore', text: 'כל המסכים, הרשימות והדוחות ב״עוד״', onclick: function () { go('more'); } })]));

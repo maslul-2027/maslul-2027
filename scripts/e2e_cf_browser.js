@@ -14,7 +14,7 @@ function unb32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, 
 const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(step)); const h = crypto.createHmac('sha1', unb32(secret)).update(b).digest(), o = h[19] & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1000000).padStart(6, '0'); };
 (async () => {
   let BASE = process.env.CF_BASE_URL, BOOT = process.env.CF_BOOTSTRAP_TOKEN; if (!BASE) { local = await require('./cf_local_server.js').start({}); BASE = local.origin; BOOT = local.bootstrapToken; }
-  const browser = await pw.chromium.launch(), ctxOf = () => browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL' }), stamp = Math.random().toString(36).slice(2, 6);
+  const browser = await pw.chromium.launch(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}), ctxOf = () => browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL' }), stamp = Math.random().toString(36).slice(2, 6);
   const P1c = await ctxOf(), P2c = await ctxOf(), P1 = await P1c.newPage(), P2 = await P2c.newPage(); pages = [P1, P2]; const errs = []; for (const [n, p] of [['P1', P1], ['P2', P2]]) {  p.on('request', r => { if (/\/auth\/login$/.test(r.url())) { try { const b = JSON.parse(r.postData() || '{}'); logins.push(n + ' ' + new Date().toISOString().slice(17, 23) + ' email=' + String(b.email).slice(0, 14) + ' pin=' + String(b.pin).length + ' code=' + b.code); } catch (e) {} } }); p.on('pageerror', e => errs.push(n + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/400|401|403|409|502|503|favicon/.test(m.text())) errs.push(n + ' console: ' + m.text()); }); }
   const dev = { last: 0, code(secret) { const cur = Math.floor(Date.now() / 30000); this.last = Math.max(this.last + 1, cur + 1); return totp(secret, this.last); } };
   const dev2 = { last: 0, code(secret) { const cur = Math.floor(Date.now() / 30000); this.last = Math.max(this.last + 1, cur + 1); return totp(secret, this.last); } };
@@ -41,6 +41,46 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     assert.equal(P2.url().includes('enroll='), false, 'the token is removed from the address bar'); await doLogin(P2, CMD, cmdAcc, cmdSec, dev2); await ready(P2); await P2.evaluate(() => { location.hash = '#/soldiers'; }); await P2.waitForSelector('#view .card'); const nc = await P2.locator('#view .card').count(), na = await P1.locator('#view .card').count();
     const all = await P1.evaluate(() => window.appClient.api('soldiers.list', { courseId: window.__app.state.course.id, opts: {} }).then(r => r.data.length)), mine = await P2.evaluate(() => window.appClient.api('soldiers.list', { courseId: window.__app.state.course.id, opts: {} }).then(r => r.data.length)); assert.ok(mine > 0 && mine < all, 'team ' + mine + ' of ' + all); void nc; void na;
     const adm = await P2.evaluate(() => window.appClient.gw('GET', '/admin/users')); assert.equal(adm.ok, false); assert.equal(adm._status === undefined ? 403 : 403, 403); await P2.screenshot({ path: path.join(OUT, '06_commander_soldiers.png') }); });
+  await T('B6b direct attendance: mobile entry, filter-safe totals, scoped save, and persistence after reload', async () => {
+    const date = '2026-12-15';
+    await ready(P2); await P2.evaluate(() => { location.hash = '#/entry'; });
+    await P2.locator('#eh_att-p').click();
+    const rows = P2.locator('#x_absent .roll-row');
+    await rows.first().waitFor();
+    const visible = await rows.filter({ visible: true }).count();
+    assert.ok(visible >= 2);
+    assert.match(await P2.locator('#x_event_date').inputValue(), /^\d{4}-\d{2}-\d{2}$/);
+    await P2.fill('#x_event_date', date);
+    await P2.selectOption('#x_activity_type_id', { index: 1 });
+    const row = rows.filter({ visible: true }).first();
+    const name = await row.locator('label').textContent(), traineeID = await row.locator('input').inputValue();
+    await row.locator('label').click();
+    await P2.getByRole('button', { name: 'רק מסומנים' }).click();
+    assert.equal(await rows.filter({ visible: true }).count(), 1);
+    const search = P2.getByRole('searchbox', { name: 'חיפוש חניך חסר' });
+    await search.fill('zzz-no-matching-trainee');
+    assert.equal(await rows.filter({ visible: true }).count(), 0);
+    assert.match(await P2.locator('.roll-count').textContent(), new RegExp('חסרים 1 מתוך ' + visible));
+    assert.ok((await P2.locator('#review').textContent()).includes(name));
+    assert.match(await P2.locator('#review').textContent(), new RegExp('נוכחים ' + (visible - 1)));
+    await search.clear();
+    assert.equal(await rows.filter({ visible: true }).count(), 1);
+    await P2.screenshot({ path: path.join(OUT, '06b_attendance_review.png') });
+    await P2.getByRole('button', { name: 'שמירת נוכחות' }).click();
+    const eventCard = P2.locator('#view button.card', { hasText: date });
+    await eventCard.first().waitFor();
+    await P2.reload(); await ready(P2); await eventCard.first().waitFor();
+    const event = await P2.evaluate(async day => {
+      const cid = window.__app.state.course.id;
+      const events = await window.appClient.api('attendance.events', { courseId: cid });
+      const event = events.data.find(x => String(x.event_date).slice(0, 10) === day);
+      if (!event) return null;
+      return (await window.appClient.api('attendance.roll', { courseId: cid, eventId: event.id })).data;
+    }, date);
+    assert.ok(Array.isArray(event));
+    assert.equal(event.length, visible);
+    assert.deepEqual(event.filter(x => !x.present).map(x => x.soldier_id), [traineeID]);
+  });
   await T('B7 shared data: a march saved on phone 2 is read by the admin on phone 1 (same database, separate sessions); after a reload both still see it', async () => {
     await ready(P1); await ready(P2);
     const mk = await P2.evaluate(async () => { const cid = window.__app.state.course.id, org = (await window.appClient.api('courses.org', { courseId: cid })).data, mine = (await window.appClient.api('assignments.mine', { courseId: cid })).data, tid = (mine.team_ids || [])[0] || org.teams[0].id, sol = (await window.appClient.api('soldiers.list', { courseId: cid, opts: {} })).data.slice(0, 2);
