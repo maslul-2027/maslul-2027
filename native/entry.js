@@ -10,8 +10,6 @@
     { id: 'exam-g', kind: 'g', dom: 'exams', re: /קבוצתית/, icon: '📝', name: 'מבחנים עיוניים', desc: 'מועד א׳ / ב׳ / ג׳' },
     { id: 'mk-g', kind: 'g', dom: 'mk', re: /קבוצתית — קליעה רגילה|קליעה רגילה/, icon: '🎯', name: 'קליעה רגילה', desc: 'תוצאות לכמה חניכים' },
     { id: 'ylm-g', kind: 'g', dom: 'mk', re: /יל״מ/, icon: '🎯', name: 'קליעה יל״מ', desc: 'מסך נפרד מהקליעה הרגילה' },
-    { id: 'rdy-g', kind: 'g', dom: 'readiness', re: /קבוצתי/, icon: '🩺', name: 'כשירות מבצעית', desc: 'עדכון סטטוס לכמה חניכים' },
-    { id: 'asm-g', kind: 'g', dom: 'events', re: /מעבר רציף/, icon: '🏅', name: 'הערכות מפקד', desc: 'מעבר רציף בין חניכים' },
     { id: 'qual-g', kind: 'g', dom: 'qual', re: /קבוצתי/, icon: '🎖', name: 'עדכון הסמכות', desc: 'עדכון הסמכה לכמה חניכים' },
     /* personal entry — one soldier / one event */
     { id: 'att-p', kind: 'p', dom: 'attendance', re: /אירוע נוכחות/, icon: '📅', name: 'נוכחות והיעדרות', desc: 'אירוע נוכחות חדש' },
@@ -20,8 +18,6 @@
     { id: 'exam-p', kind: 'p', dom: 'exams', re: /הזנת מועד/, icon: '📝', name: 'מבחן עיוני', desc: 'מועד אחד לחניך' },
     { id: 'mk-p', kind: 'p', dom: 'mk', re: /בודד/, icon: '🎯', name: 'קליעה / יל״מ', desc: 'תוצאה אחת לחניך' },
     { id: 'mar-p', kind: 'p', dom: 'marches', re: /מסע חדש/, icon: '🥾', name: 'מסע', desc: 'הוספת מסע' },
-    { id: 'rdy-p', kind: 'p', dom: 'readiness', re: /בודד/, icon: '🩺', name: 'כשירות מבצעית', desc: 'עדכון לחניך אחד' },
-    { id: 'evt-p', kind: 'p', dom: 'events', re: /אירוע \/ הישג/, icon: '🏅', name: 'אירוע או הישג', desc: 'רישום לחניך' }
   ];
   function ehResolve(it) {
     var d = D[it.dom]; if (!d || !d.forms) return null;
@@ -32,8 +28,8 @@
   function EntryHub() {
     var viewer = C.mode === 'server' && C.role === 'viewer';
     var items = viewer ? [] : EH_ITEMS.map(function (it) { var idx = ehResolve(it); return idx === null ? null : { it: it, idx: idx }; }).filter(Boolean);
-    var nodes = [sectionHead('הזנה', 'בחרו מה להזין — הכול נשמר בשרת ומאומת')];
-    if (viewer) { nodes.push(emptyBox('לחשבון צפייה אין הרשאת הזנה. אפשר לצפות בנתונים בלשוניות ״חניכים״ ו״עוד״.')); mount('entry', nodes, 'הזנה'); return; }
+    var nodes = [sectionHead('הזנת תוצאות', 'בחרו מקצוע — ציוני הלוחמים מתעדכנים במערכת')];
+    if (viewer) { nodes.push(emptyBox('לחשבון צפייה אין הרשאת הזנה. אפשר לצפות בכרטיסי הלוחמים ובתובנות.')); mount('entry', nodes, 'הזנה'); return; }
     if (!items.length) { nodes.push(emptyBox('אין כרגע פעולות הזנה זמינות לחשבון זה.')); mount('entry', nodes, 'הזנה'); return; }
     function tile(x, cls) { return h('button', { class: 'eh-tile ' + cls, type: 'button', id: 'eh_' + x.it.id, 'data-entry': x.it.id, onclick: function () { ehOpen(x.it, x.idx); } }, [h('span', { class: 'eh-ic', 'aria-hidden': 'true', text: x.it.icon }), h('span', { class: 'eh-tx' }, [h('strong', { text: x.it.name }), h('small', { text: x.it.desc })]), h('span', { class: 'arrow', 'aria-hidden': 'true', text: '←' })]); }
     var recent = EH_RECENT.map(function (id) { return items.filter(function (x) { return x.it.id === id; })[0]; }).filter(Boolean);
@@ -41,7 +37,7 @@
     var g = items.filter(function (x) { return x.it.kind === 'g'; }), p = items.filter(function (x) { return x.it.kind === 'p'; });
     if (g.length) nodes.push(h('section', { 'aria-labelledby': 'ehGH', class: 'eh-sec' }, [h('h2', { id: 'ehGH', class: 'eh-h', text: 'הזנה קבוצתית' }), h('p', { class: 'muted eh-sub', text: 'כמה חניכים במסך אחד — המהיר ביותר לתוצאות מבחן.' }), h('div', { class: 'eh-grid' }, g.map(function (x) { return tile(x, 'eh-g'); }))]));
     if (p.length) nodes.push(h('section', { 'aria-labelledby': 'ehPH', class: 'eh-sec' }, [h('h2', { id: 'ehPH', class: 'eh-h', text: 'הזנה אישית' }), h('p', { class: 'muted eh-sub', text: 'חניך אחד או אירוע אחד.' }), h('div', { class: 'eh-list' }, p.map(function (x) { return tile(x, 'eh-p'); }))]));
-    nodes.push(h('div', { class: 'btns' }, [h('button', { class: 'secondary', type: 'button', id: 'ehMore', text: 'כל המסכים, הרשימות והדוחות ב״עוד״', onclick: function () { go('more'); } })]));
+    nodes.push(h('div', { class: 'btns' }, [h('button', { class: 'secondary', type: 'button', id: 'ehMore', text: 'לתובנות, לדוחות ולטופס הקליטה', onclick: function () { go('more'); } })]));
     mount('entry', nodes, 'הזנה');
   }
   window.EntryHub = EntryHub;
