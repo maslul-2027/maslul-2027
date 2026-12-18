@@ -25,7 +25,7 @@ const Card = {
     const T = [], add = function (date, type, title, detail, id) { if (date) T.push({ date: date, type: type, title: title, detail: detail === undefined || detail === null ? '' : String(detail), record_id: id || '' }); };
     (c.navigation.records || []).forEach(function (r) { add(r.test_date, 'navigation', 'ניווט — ' + (r.type_name || ''), r.final_display, r.id); });
     c.fitness.history.forEach(function (r) { add(r.test_date, 'fitness', 'כש״ג', r.weighted_display, r.id); });
-    c.marksmanship.history.forEach(function (r) { add(r.test_date, 'marksmanship', 'קליעה — ' + (r.test_kind === 'ylm' ? 'יל״מ' : 'רגילה'), r.examiner_score !== null && r.examiner_score !== undefined ? r.examiner_score : r.ylm_score, r.id); });
+    c.marksmanship.history.forEach(function (r) { add(r.test_date, 'marksmanship', r.event_name ? 'קליעה — ' + r.event_name : 'קליעה (רשומה קודמת)', r.examiner_score !== null && r.examiner_score !== undefined ? r.examiner_score : r.ylm_score, r.id); });
     c.exams.history.forEach(function (r) { add(r.attempt_date, 'exam', 'מבחן ' + r.exam_name + ' — מועד ' + r.attempt, r.score, r.id); });
     c.attendance.log.forEach(function (r) { if (!r.present || r.early_exit) add(r.date || r.event_date, 'attendance', r.present ? 'יציאה מוקדמת' : 'היעדרות', r.activity_type_name || '', r.id); });
     c.marches.log.forEach(function (r) { add(r.march_date || r.date, 'march', 'מסע — ' + (r.location || ''), r.present ? 'נוכח' : 'נעדר', r.id); });

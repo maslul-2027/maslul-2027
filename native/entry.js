@@ -6,17 +6,15 @@
   var EH_ITEMS = [
     /* group entry — many soldiers, one screen */
     { id: 'nav-g', kind: 'g', dom: 'nav', re: /קבוצתית/, icon: '🧭', name: 'ניווט', desc: 'ציונים לכמה חניכים ברצף' },
-    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /קבוצתית/, icon: '🏃', name: 'כשירות גופנית', desc: 'כש״ג רגיל — טבלה אחת' },
+    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /קבוצתית/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
     { id: 'exam-g', kind: 'g', dom: 'exams', re: /קבוצתית/, icon: '📝', name: 'מבחנים עיוניים', desc: 'מועד א׳ / ב׳ / ג׳' },
-    { id: 'mk-g', kind: 'g', dom: 'mk', re: /קבוצתית — קליעה רגילה|קליעה רגילה/, icon: '🎯', name: 'קליעה רגילה', desc: 'תוצאות לכמה חניכים' },
-    { id: 'ylm-g', kind: 'g', dom: 'mk', re: /יל״מ/, icon: '🎯', name: 'קליעה יל״מ', desc: 'מסך נפרד מהקליעה הרגילה' },
+    { id: 'mk-g', kind: 'g', dom: 'mk', re: /אירוע קליעה חדש/, icon: '🎯', name: 'קליעה', desc: 'פתיחת אירוע והזנת ציונים' },
     { id: 'qual-g', kind: 'g', dom: 'qual', re: /קבוצתי/, icon: '🎖', name: 'עדכון הסמכות', desc: 'עדכון הסמכה לכמה חניכים' },
     /* personal entry — one soldier / one event */
     { id: 'att-p', kind: 'p', dom: 'attendance', re: /אירוע נוכחות/, icon: '📅', name: 'נוכחות והיעדרות', desc: 'אירוע נוכחות חדש' },
     { id: 'fit-p', kind: 'p', dom: 'fitness', re: /בודד/, icon: '🏃', name: 'כשירות גופנית', desc: 'מבחן אחד לחניך' },
     { id: 'nav-p', kind: 'p', dom: 'nav', re: /בודדת/, icon: '🧭', name: 'ניווט', desc: 'תוצאה אחת לחניך' },
     { id: 'exam-p', kind: 'p', dom: 'exams', re: /הזנת מועד/, icon: '📝', name: 'מבחן עיוני', desc: 'מועד אחד לחניך' },
-    { id: 'mk-p', kind: 'p', dom: 'mk', re: /בודד/, icon: '🎯', name: 'קליעה / יל״מ', desc: 'תוצאה אחת לחניך' },
     { id: 'mar-p', kind: 'p', dom: 'marches', re: /מסע חדש/, icon: '🥾', name: 'מסע', desc: 'הוספת מסע' },
   ];
   function ehResolve(it) {

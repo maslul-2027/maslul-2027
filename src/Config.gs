@@ -5,7 +5,7 @@
 
 const APP = {
   VERSION: '1.0.6-b7b8-r3-product-dev6.2-uxqa1',
-  SCHEMA_VERSION: 3,
+  SCHEMA_VERSION: 4,
   TZ: 'Asia/Jerusalem',
   PROP: {
     MAIN_DB: 'MAIN_SPREADSHEET_ID',
@@ -52,7 +52,8 @@ const TABLES = {
   FitnessScoringVersions: { store: 'main', kind: 'config', cols: ['id', 'course_id', 'label', 'status', 'approved_by', 'approved_at', 'source_note', 'created_at', 'created_by', 'gender_map_json', 'issues_json'] },
   FitnessScoringRows: { store: 'main', kind: 'config', cols: ['id', 'version_id', 'gender', 'component', 'variant', 'score', 'from_value', 'to_value', 'created_at', 'kind', 'sheet', 'row_no', 'flag'] },
   FitnessTests: { store: 'main', kind: 'result', cols: ['id', 'course_id', 'soldier_id', 'test_date', 'test_type_id', 'raw_values_json', 'component_scores_json', 'weighted_score', 'scoring_version_id', 'notes', 'created_at', 'created_by'].concat(C_RESULT), textCols: ['test_date'] },
-  MarksmanshipTests: { store: 'main', kind: 'result', cols: ['id', 'course_id', 'soldier_id', 'test_date', 'weapon_type', 'distance_m', 'examiner_score', 'weapon_zeroed', 'ylm_score', 'notes', 'created_at', 'created_by', 'test_kind'].concat(C_RESULT), textCols: ['test_date'] },
+  MarksmanshipEvents: { store: 'main', kind: 'entity', cols: ['id', 'course_id', 'name', 'event_date', 'notes', 'request_id', 'created_at', 'created_by'], textCols: ['event_date'] },
+  MarksmanshipTests: { store: 'main', kind: 'result', cols: ['id', 'course_id', 'soldier_id', 'test_date', 'event_id', 'event_name', 'weapon_type', 'distance_m', 'examiner_score', 'weapon_zeroed', 'ylm_score', 'notes', 'created_at', 'created_by', 'test_kind'].concat(C_RESULT), textCols: ['test_date'] },
   NavigationTypes: { store: 'main', kind: 'config', cols: ['id', 'course_id', 'name', 'active', 'created_at', 'created_by'] },
   NavigationTests: { store: 'main', kind: 'result', cols: ['id', 'course_id', 'soldier_id', 'test_date', 'navigation_type_id', 'distance_km', 'plan_score', 'debrief_score', 'points_completed', 'points_total', 'points_score', 'final_score', 'formula_version', 'notes', 'created_at', 'created_by'].concat(C_RESULT), textCols: ['test_date'] },
   ExamDefinitions: { store: 'main', kind: 'config', cols: ['id', 'course_id', 'name', 'exam_type', 'pass_score', 'created_at', 'created_by'] },

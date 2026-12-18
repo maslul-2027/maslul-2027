@@ -14,7 +14,7 @@
     var cid = S.course.id, sh = {}, rows = [], P = {}, existing = null, saving = false, loaded = false, loadSeq = 0, autoFill = {}, filt = { q: '', dep: '', team: '', st: 'all' }, reason = '';
     var progress = h('div', { class: 'be-progress', id: 'beProgress', role: 'status', 'aria-live': 'polite' }), list = h('div', { class: 'be-list', id: 'beList' }), summary = h('div', { id: 'beSummary', 'aria-live': 'polite' });
     var shHost = h('div', { class: 'be-shared', id: 'beShared' }), holder = h('div', {}, skeleton(3));
-    mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(cfg.back); }, text: '→ חזרה' }), h('h1', { class: 'page', text: cfg.title }), holder], cfg.title);
+    mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(cfg.back); }, text: '→ חזרה' }), h('h1', { class: 'page', text: cfg.title }), cfg.description ? h('p', { class: 'muted be-event-description', text: cfg.description }) : null, holder].filter(Boolean), cfg.title);
     Promise.all([ensureSoldiers()].concat((cfg.pre || []).map(function (m) { return api(m, CID()).then(function (r) { P[m] = r.ok ? r.data : []; }); }))).then(build);
     function sols() { return (cache.soldiers || []).filter(function (x) { return x.active && x.record_status !== 'cancelled'; }); }
     function dirty() { if (saving) return false; return rows.some(function (r) { var k = statusOf(r).k; return k === 'new' || k === 'edited' || k === 'partial' || k === 'invalid' || k === 'failed' || (k === 'skip' && !r.rec); }); }
@@ -102,7 +102,7 @@
         inp.addEventListener('change', function () { loadExisting().then(function () { refreshAll(); }); }); inp.addEventListener('input', function () { refreshAll(); });
         if (f.t === 'select' && f.single) {   /* exactly ONE valid choice: no redundant dropdown — the id is kept (still sent to the server), shown as a compact read-only label; 0 choices: explained, 2+: the selector */
           var oo = f.o(P);
-          if (oo.length === 1) { inp.value = oo[0][0]; inp.hidden = true; return h('div', { class: 'fixed-choice', id: 'be_fixed_' + f.n }, [h('small', { text: f.l }), h('b', { text: oo[0][1] }), inp]); }
+          if (oo.length === 1) { inp.value = oo[0][0]; inp.hidden = true; if (f.omitLabel) return h('div', { id: 'be_fixed_' + f.n, hidden: true }, [inp]); return h('div', { class: 'fixed-choice', id: 'be_fixed_' + f.n }, [h('small', { text: f.l }), h('b', { text: oo[0][1] }), inp]); }
           if (!oo.length) return h('div', { class: 'notice', role: 'status', id: 'be_none_' + f.n, text: f.l + ': אין אפשרות זמינה כרגע — יש לפנות למנהל להגדרת הסוג.' });
         }
         return field(f.l + (f.req ? ' *' : ''), inp, f.hint); });
@@ -209,8 +209,8 @@
   /* ---- fitness (regular כש״ג only; the approved scoring tables are applied by the server — nothing is scored here) ---- */
   var FIT_COLS = [{ n: 'pullups', l: 'מתח (חזרות)', int: 1, min: 0, max: 200 }, { n: 'parallel_bars', l: 'מקבילים (חזרות)', int: 1, min: 0, max: 200 }, { n: 'trap_bar', l: 'Trap Bar (חזרות)', int: 1, min: 0, max: 200 }, { n: 'run150x2', l: 'ריצת 300 מ׳ (ד:שש)', t: 'time' }, { n: 'run3km', l: 'ריצת 3 ק״מ (ד:שש)', t: 'time' }];
   BULK.fitness = {
-    domain: 'fitness', back: 'd/fitness', title: 'הזנה קבוצתית — כש״ג רגיל', table: 'FitnessTests', createM: 'fitness.create', pre: ['fitness.types'], minFilled: 1,
-    shared: [{ n: 'test_type_id', l: 'סוג מבחן כש״ג', t: 'select', req: 1, single: 1, o: function (P) { return (P['fitness.types'] || []).filter(function (t) { return t.active !== false && t.selectable !== false && !t.is_opening; }).map(function (t) { return [t.id, t.name]; }); } }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1, def: 'today' }],
+    domain: 'fitness', back: 'd/fitness', title: 'הזנת כש״ג קבוצתית', table: 'FitnessTests', createM: 'fitness.create', pre: ['fitness.types'], minFilled: 1,
+    shared: [{ n: 'test_type_id', l: 'הגדרת כש״ג', t: 'select', req: 1, single: 1, omitLabel: true, o: function (P) { return regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }); } }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1, def: 'today' }],
     cols: FIT_COLS, sharedEdit: [],
     colApplies: function (c, o, P) { var t = (P['fitness.types'] || []).filter(function (x) { return x.id === o.test_type_id; })[0]; return !t || !t.weights || t.weights[c.n] !== undefined; },
     existingKey: function (o) { return o.test_type_id && /^\d{4}-\d{2}-\d{2}$/.test(o.test_date) ? o.test_type_id + '|' + o.test_date : ''; },
@@ -228,19 +228,12 @@
     recVals: function (r) { return { score: r.score }; },
     createArgs: function (s, v, o, req) { return { courseId: S.course.id, data: { request_id: req, soldier_id: s.id, exam_id: o.exam_id, attempt: o.attempt, attempt_date: o.attempt_date, score: v.score } }; }
   };
-  /* ---- marksmanship: the regular score and YLM stay two SEPARATE group screens (YLM never enters the regular score) ---- */
-  function mkCfg(kind) {
-    var col = kind === 'ylm' ? 'ylm_score' : 'examiner_score';
-    return { domain: 'mk', back: 'd/mk', title: kind === 'ylm' ? 'הזנה קבוצתית — קליעה יל״מ' : 'הזנה קבוצתית — קליעה רגילה', table: 'MarksmanshipTests', createM: 'mk.create', pre: [],
-      shared: [{ n: 'test_date', l: 'תאריך', t: 'date', req: 1, def: 'today' }, { n: 'weapon_type', l: 'סוג נשק', t: 'text', req: 1, max_len: 50 }, { n: 'distance_m', l: 'מרחק ירי (מ׳)', t: 'number', req: 1, min: 1, max: 2000 }, { n: 'weapon_zeroed', l: 'הנשק מאופס', t: 'select', req: 1, o: function () { return [['true', 'כן'], ['false', 'לא']]; } }],
-      sharedEdit: [], cols: [{ n: col, l: kind === 'ylm' ? 'ציון יל״מ (0–100)' : 'ציון בוחן (0–100)', min: 0, max: 100, req: 1 }],
-      existingKey: function (o) { return /^\d{4}-\d{2}-\d{2}$/.test(o.test_date) && o.weapon_type ? o.test_date + '|' + o.weapon_type.trim().toLowerCase() : ''; },
-      existing: function (o, fresh) { return api('mk.list', { courseId: S.course.id, opts: {} }, fresh ? 'fresh' : undefined).then(function (r) { if (r.ok) r = { ok: true, data: (r.data || []).filter(function (x) { return String(x.test_date).slice(0, 10) === o.test_date && String(x.weapon_type).trim().toLowerCase() === o.weapon_type.trim().toLowerCase() && x[col] !== null && x[col] !== undefined && x[col] !== ''; }) }; return r; }); },
-      recVals: function (r) { var v = {}; v[col] = r[col]; return v; },
-      createArgs: function (s, v, o, req) { var d = { request_id: req, soldier_id: s.id, test_date: o.test_date, weapon_type: o.weapon_type.trim(), distance_m: numParse(o.distance_m).n, weapon_zeroed: o.weapon_zeroed === 'true', notes: '' }; d[col] = v[col]; return { courseId: S.course.id, data: d }; } };
+  function marksmanshipEventConfig(ev) {
+    return { domain: 'mk', back: 'd/mk', title: ev.name, description: 'אירוע קליעה · ' + inDate(ev.event_date) + (ev.notes ? ' · ' + ev.notes : ''), table: 'MarksmanshipTests', createM: 'mk.create', pre: [],
+      shared: [{ n: 'event_id', l: 'אירוע שנבחר', t: 'select', req: 1, single: 1, o: function () { return [[ev.id, ev.name]]; } }], sharedEdit: [], cols: [{ n: 'examiner_score', l: 'ציון מטווח', min: 0, max: 100, req: 1 }],
+      existingKey: function (o) { return o.event_id || ''; }, existing: function (o, fresh) { return api('mk.list', { courseId: S.course.id, opts: { eventId: ev.id } }, fresh ? 'fresh' : undefined); },
+      recVals: function (r) { return { examiner_score: r.examiner_score }; }, createArgs: function (s, v, o, req) { return { courseId: S.course.id, data: { request_id: req, event_id: ev.id, soldier_id: s.id, examiner_score: v.examiner_score } }; } };
   }
-  BULK.mk = mkCfg('regular'); BULK.ylm = mkCfg('ylm');
-
   /* ---- readiness: group status update (quick marking). A new status is a NEW record (history is kept); the activity-limit text never carries a diagnosis ---- */
   BULK.readiness = {
     domain: 'readiness', back: 'd/readiness', title: 'עדכון כשירות מבצעית — קבוצתי', table: 'ReadinessRecords', createM: 'readiness.assess', pre: [], noState: true, minFilled: 1,
