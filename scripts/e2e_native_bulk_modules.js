@@ -41,7 +41,7 @@ let pass = 0, fail = 0; const t = async (n, f) => { try { await f(); pass++; con
     const set = sol.slice(0, 5), name = 'אירוע קליעה E2E';
     await p.evaluate(() => { location.hash = '#/d/mk'; }); await p.click('button:has-text("אירוע קליעה חדש")');
     await p.fill('#mkEventName', name); await p.fill('#mkEventDate', DATE); await p.fill('#mkEventNotes', 'פרטים לדוגמה'); await p.click('#mkEventSave');
-    await p.waitForSelector('#beSave'); await p.waitForFunction(() => document.querySelectorAll('.be-row').length > 0 && !document.querySelector('#beSave').disabled);
+    await p.waitForSelector('#beSave'); await p.waitForFunction(() => document.querySelectorAll('.be-row').length > 0 && !/טוען/.test(document.querySelector('#beSave').textContent));
     const ev = (await API('mk.list', { courseId: cid, opts: { events: true } })).data.find(x => x.name === name); assert.ok(ev && ev.event_date === DATE);
     for (let i = 0; i < set.length; i++) await p.fill(cell(set[i], 'examiner_score'), String(i * 20));
     await saveAndWait(); assert.match(await p.textContent('#beSummary'), /ואומתו/);
