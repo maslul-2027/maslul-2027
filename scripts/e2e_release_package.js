@@ -72,7 +72,7 @@ let n = 0; const ok = m => console.log('ok', ++n, m), errs = [];
    ok('viewer: no "+", no deep-linked edit form, and direct meeting save refused by server');
   { // #80 edit-after-save through the packaged HTTPS server, driven by clicks: admin creates a march with two missing, reopens it, corrects one, reloads; commander can only request; viewer has no edit controls
     const api = (pg, m, a) => pg.evaluate(([m, a]) => window.appClient.api(m, a), [m, a]);
-    await A.goto(ORIGIN + '/#/home'); await A.waitForSelector('#k1'); await A.waitForSelector('text=מסע חדש'); await A.click('#view >> text=מסע חדש'); await A.waitForSelector('#x_location'); await A.fill('#x_march_date', '2026-11-12'); await A.fill('#x_location', 'מסע-חבילה-80');
+    await A.goto(ORIGIN + '/#/entry'); await A.waitForSelector('#eh_mar-p'); await A.click('#eh_mar-p'); await A.waitForSelector('#x_location'); await A.fill('#x_march_date', '2026-11-12'); await A.fill('#x_location', 'מסע-חבילה-80');
     const bx = A.locator('#x_absent input[type=checkbox]'); await bx.nth(0).check(); await bx.nth(1).check(); await A.click('button[type=submit]'); await A.waitForSelector('#view button.card:has-text("מסע-חבילה-80")', { timeout: 10000 });
     const cid2 = await A.evaluate(() => window.__app.state.course.id); const lst = async (pg, id) => (await api(pg, 'marches.list', { courseId: cid2, opts: { marchId: id, includeRoster: true } })).data[0].roster;
     const mid2 = (await api(A, 'marches.list', { courseId: cid2 })).data.find(x => x.location === 'מסע-חבילה-80').id; const r0 = await lst(A, mid2); assert.equal(r0.filter(x => !x.present).length, 2);
@@ -85,7 +85,7 @@ let n = 0; const ok = m => console.log('ok', ++n, m), errs = [];
     const vdeny = await api(V, 'record.edit', { table: 'MarchAttendance', id: r1[0].id, patch: { present: true }, reason: 'x' }); assert.equal(vdeny.ok, false); await V.goto(ORIGIN + '/#/d/marches'); await V.waitForSelector('#view'); assert.equal(await V.getByRole('button', { name: 'שינוי נוכחות' }).count(), 0);
     ok('#80 click-driven on the packaged HTTPS server: march with two missing → reopen → admin corrects one → reload → exactly one missing, no duplicate march/rows; commander has no direct edit; viewer denied'); }
   // real report export (Issue #72 part 1): the packaged server produces REAL PDF/XLSX files through the native UI (browser download event); commander gets no export controls
-  await A.click('[data-go=more]'); await A.click('text=דוחות וייצוא'); await A.waitForSelector('button:has-text("דוח אנליטי (PDF)")');
+  await A.goto(ORIGIN + '/#/d/reports'); await A.waitForSelector('button:has-text("דוח אנליטי (PDF)")');
   const dl1 = await Promise.all([A.waitForEvent('download', { timeout: 60000 }), A.click('button:has-text("דוח אנליטי (PDF)")')]).then(x => x[0]); const pdfF = path.join(tmp, 'rep-' + dl1.suggestedFilename()); await dl1.saveAs(pdfF); const pb = fs.readFileSync(pdfF);
   assert.ok(/\.pdf$/.test(dl1.suggestedFilename()) && pb.slice(0, 5).toString('latin1') === '%PDF-' && pb.slice(-8).toString('latin1').includes('%%EOF') && pb.length > 8000, 'real PDF'); ok('packaged server: admin downloads a REAL PDF through the UI (' + pb.length + ' bytes, %PDF… %%EOF)');
   const dl2 = await Promise.all([A.waitForEvent('download', { timeout: 60000 }), A.click('button:has-text("דוח חניכים (Excel)")')]).then(x => x[0]); const xf = path.join(tmp, 'rep-' + dl2.suggestedFilename()); await dl2.saveAs(xf); const xb = fs.readFileSync(xf);
