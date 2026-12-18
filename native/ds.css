@@ -198,3 +198,73 @@ button.card:active,.eh-tile:active,button.stat:active{transform:scale(.992)}
 @media(prefers-reduced-motion:reduce){
   .v3-home *,.v3-action,.v3-finding,.v3-hero-actions button,#view.route-in{animation:none!important;transition:none!important;transform:none!important}
 }
+
+
+/* MASLUL V4 — owner-approved white / neutral grey / red / burgundy system.
+   Preserve semantic warnings, role scopes, source-backed metrics and reduced motion. */
+:root{
+ --ink:#24232b;--muted:#686772;--bg:#f7f7f8;--surface:#ffffff;
+ --teal:#862945;--teal-d:#662038;--teal-l:#f7eaf0;--line:#e4dfe3;
+ --v3-ink:#24232b;--v3-muted:#6c6672;--v3-teal:#862945;
+ --v3-line:#e6dfe4;--v3-bg:#f7f7f8;--v3-soft:#f9eff2;
+ --sh:0 2px 6px #3b253010,0 8px 25px #3b25300b;
+}
+html,body{background:#f7f7f8;color:#24232b}
+body{background:radial-gradient(ellipse 110% 270px at 50% -110px,#f4dfe6,transparent 74%),#f7f7f8}
+.brand b,.arrow,.v3-finding-link{color:#7e2442}
+.pill,.notice{background:#f9eef2;color:#712540;border-color:#e6cbd5}
+.hero,.v3-home-hero{background:linear-gradient(125deg,#351d2b 0%,#63213b 57%,#8d2b4b 100%);color:white;box-shadow:0 15px 33px #531f3626}
+.v3-home-hero::after{background:radial-gradient(circle,#eeb8c929,transparent 70%)}
+.v3-eyebrow{color:#f8dce7}.v3-hero-desc{color:#f6e8ee}
+.v3-hero-primary{background:#f5d5df;border-color:#f5d5df;color:#5d1c35}
+.v3-hero-primary:hover{background:#fff1f6}
+.v3-hero-secondary{background:#ffffff13;color:white;border-color:#ffffff7a}
+.v4-profile-hero{grid-column:1/-1;width:100%;border:1px solid #fff;background:#fff;color:#642039}
+.v4-profile-hero:hover{background:#fbedf2}
+.v3-hero-actions .v4-profile-hero{min-height:48px}
+.primary{background:#832943;box-shadow:0 3px 0 #591d31;color:white}
+.primary:hover{background:#6d2039}
+.secondary{background:#fff;border-color:#e0bfc9;color:#72243f}
+.secondary:hover{background:#fbf2f5}
+.tab[aria-current=page],.chip.active,.chip[aria-pressed=true]{background:#f3e4ea;color:#681e3a;border-color:#e4bccc}
+.chip.active,.chip[aria-pressed=true]{background:#842945;color:white}
+.nav{border-color:#e8e1e5;box-shadow:0 -8px 25px #3f253313}
+.card,.stat,.v3-stat,.v3-finding,.v3-action,.eh-tile,.in-sheet{border-color:#e5e0e5;box-shadow:0 3px 16px #30242e0f}
+button.card:hover,.eh-tile:hover,button.stat:hover,.v3-finding:hover,.v3-action:hover{border-color:#c9879d;box-shadow:0 9px 24px #4d1f371d}
+.v3-stat strong{color:#432735}
+.v3-finding-type,.v3-empty-icon,.v3-action-symbol{background:#f6e7ed;color:#7a2745}
+.v3-finding-link,.v3-arrow{color:#872b49}
+.v3-action-main{background:#fbf0f4;border-color:#eacbd6}
+.v3-action-copy small{color:#66646f}
+.field input,.field select,.field textarea,.search{border-color:#dbd4da}
+.field input:focus,.field select:focus,.field textarea:focus,.search:focus{border-color:#892846;box-shadow:0 0 0 3px #9c355124}
+.av,.av-lg{background:#f1dbe3;color:#742641}
+.in-bv,.in-sheet .share i{fill:#8b2d4c;background:#8b2d4c}
+.in-bv.on{fill:#5c2036}
+.in-bar:focus-visible{outline-color:#792642}
+.in-sheet{border-color:#e6ccd5}
+.in-act{background:linear-gradient(#f7f7f800,#f7f7f8 28%)}
+.fixed-choice{background:#fbf3f6;border-color:#ead9df}
+:focus-visible{outline:3px solid #8b2b4a;outline-offset:3px}
+.v4-soldiers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.v4-soldier-card{display:flex;align-items:center;gap:11px;min-width:0;min-height:85px;padding:13px;border-radius:17px;border:1px solid #e7dde3;background:#fff;text-align:right;color:#24232b;box-shadow:0 3px 16px #30242e0f}
+.v4-soldier-card:hover{border-color:#bf8398;box-shadow:0 8px 22px #4d1f371b;transform:translateY(-2px)}
+.v4-soldier-card .av{width:43px;height:43px;border-radius:13px}
+.v4-soldier-card-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.v4-soldier-card-copy b{font-size:14px;overflow-wrap:anywhere}
+.v4-soldier-card-copy small{font-size:12px;line-height:1.35;color:#696773}
+.v4-soldier-card-arrow{font-weight:900;font-size:18px;color:#842744}
+.v4-soldiers-all{margin-top:9px;width:100%;min-height:48px;border:1px solid #e7c8d3;background:#fcf3f6;color:#7c2846;border-radius:14px;font-weight:850;font-size:14px}
+.v4-soldiers-all:hover{background:#f5e4eb}
+.v4-soldiers-heading{margin-top:18px}
+@media(max-width:540px){
+ .v3-hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .v3-hero-actions button{min-width:0}
+ .v4-soldiers-grid{gap:8px}
+ .v4-soldier-card{padding:11px 9px;gap:7px;min-height:91px}
+ .v4-soldier-card .av{width:34px;height:34px;font-size:13px}
+ .v4-soldier-card-copy b{font-size:12.5px}
+ .v4-soldier-card-copy small{font-size:11px}
+}
+@media(max-width:359px){.v4-soldier-card-arrow{display:none}.v4-soldier-card .av{width:31px;height:31px}}
+@media(prefers-reduced-motion:reduce){.v4-soldier-card{transform:none!important;transition:none!important}}
