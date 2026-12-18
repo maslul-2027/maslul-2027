@@ -11,7 +11,7 @@ const CASES=[
  {d:'exams',i:2,fill:{x_soldier_id:{i:1},x_exam_id:{i:1},x_attempt:'A',x_attempt_date:T,x_score:'85'},read:'ציון 85'},
  {d:'nav',i:2,fill:{x_name:'ניווט בדיקה'}},
  {d:'nav',i:1,fill:{x_soldier_id:{i:1},x_navigation_type_id:{i:1},x_test_date:T,x_distance_km:'3',x_plan_score:'4',x_debrief_score:'4',x_points_completed:'4',x_points_total:'5'},read:T},
- {d:'mk',i:2,fill:{x_soldier_id:{i:1},x_test_date:T,x_weapon_type:'M16',x_distance_m:'100',x_examiner_score:'80'},read:T},
+ {d:'mk',i:0,fill:{mkEventName:'אירוע קליעה — בדיקה',mkEventDate:T,mkEventNotes:'פרטים מדגמיים'},read:'אירוע קליעה — בדיקה'},
  {d:'marches',i:0,fill:{x_march_date:T,x_location:'מסע בדיקה',x_km_no_stretcher:'10',x_km_stretcher:'2'},tick:'#x_absent input',read:'מסע בדיקה'},
  {d:'readiness',i:1,fill:{x_soldier_id:{i:1},x_status:{i:1},x_start_date:T}},
  {d:'events',i:0,fill:{x_soldier_id:{i:1},x_event_date:T,x_event_type:'achievement',x_description:'הישג בדיקה'},read:'הישג בדיקה'},
@@ -24,7 +24,9 @@ await p.goto(base+'/');await p.waitForSelector('#v3Soldiers');let pass=0,fail=0;
 for(const c of CASES){const name=c.d+'#'+c.i;try{await p.evaluate(h=>{location.hash=h},'#/d/'+c.d+'/'+c.i);await p.waitForSelector('form',{timeout:8000});
  for(const[k,v] of Object.entries(c.fill)){const sel='#'+k;if(v&&v.i!==undefined){if(k==='x_test_type_id'&&!(await p.isVisible(sel))){{const vv=await p.inputValue(sel);if(!vv)throw new Error('single fitness type must be preselected');}}else await p.selectOption(sel,{index:v.i});}else if((await p.getAttribute(sel,'type'))==='date'||(await p.evaluate(s=>document.querySelector(s).tagName,sel))==='INPUT'||(await p.evaluate(s=>document.querySelector(s).tagName,sel))==='TEXTAREA')await p.fill(sel,v);else await p.selectOption(sel,v);}
  if(c.tick){await p.waitForSelector(c.tick,{timeout:8000});const bx=await p.$$(c.tick);assert.ok(bx.length,'missing-trainee checkboxes exist');await bx[0].check();if(c.d==='marches')assert.match(await p.textContent('#view'),/חסרים 1 מתוך/);}
- await p.click('button[type=submit]');await p.waitForFunction(()=>/#\/d\/[a-z]+$/.test(location.hash)||/#\/insight\/nav\//.test(location.hash)||document.querySelector('.msg.err'),null,{timeout:8000});
+ await p.click('button[type=submit]');
+ if(c.d==='mk'){await p.waitForSelector('#beSave');await p.waitForFunction(()=>document.querySelector('.be-row')&&!/טוען/.test(document.querySelector('#beSave').textContent)); const sid=await p.locator('.be-row').first().getAttribute('data-sid');await p.fill('#be_'+sid+'_examiner_score','80');await p.click('#beSave');await p.waitForFunction(()=>/ואומתו/.test(document.querySelector('#beSummary').textContent)); const evId=await p.evaluate(()=>decodeURIComponent(location.hash.split('/').pop())); const saved=await p.evaluate(id=>appClient.api('mk.list',{courseId:window.__app.state.course.id,opts:{eventId:id}}),evId);assert.ok(saved.ok);assert.equal(saved.data.length,1);assert.equal(saved.data[0].examiner_score,80);await p.click('#view .back');}
+ await p.waitForFunction(()=>/#\/d\/[a-z]+$/.test(location.hash)||/#\/insight\/nav\//.test(location.hash)||document.querySelector('.msg.err'),null,{timeout:8000});
  const err=await p.$('.msg.err');if(err)throw new Error('backend: '+(await err.textContent()));
  if(/#\/insight\/nav\//.test(await p.evaluate(()=>location.hash))){await p.waitForSelector('#inVerified.ok',{timeout:8000});await p.evaluate(()=>{location.hash='#/d/nav';});}
  await p.waitForSelector('.section',{timeout:5000});await p.waitForTimeout(400);
