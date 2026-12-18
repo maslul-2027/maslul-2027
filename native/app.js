@@ -180,6 +180,8 @@
       h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('insight'); } },
         [h('strong', { id: 'v3NavCount', text: '—' }), h('span', { text: 'תוצאות ניווט מדווחות' })])
     ]);
+    var peopleSpotlight = h('div', { class: 'v4-soldiers-grid', 'aria-live': 'polite' }, [skeleton(2)]);
+    var peopleLink = h('button', { class: 'v4-soldiers-all', type: 'button', onclick: function () { go('soldiers'); }, text: 'לכל כרטיסי הלוחמים ←' });
     var findings = h('div', { class: 'v3-findings', 'aria-live': 'polite', 'aria-busy': 'true' }, [skeleton(2)]);
     var updated = h('span', { class: 'v3-updated', text: 'בודק נתונים מקצועיים…' });
     var root = h('div', { class: 'v3-home' }, [
@@ -192,9 +194,16 @@
         h('p', { class: 'v3-hero-desc', text: roleText + '. התוצאות, המגמות והפעולות החשובות — במקום אחד.' }),
         h('div', { class: 'v3-hero-actions' }, [
           !isViewer ? h('button', { type: 'button', class: 'v3-hero-primary', onclick: function () { go('entry'); }, text: '＋ הזנת תוצאה' }) : null,
-          h('button', { type: 'button', class: 'v3-hero-secondary', onclick: function () { go('insight'); }, text: '◈ דוחות ותובנות' })
+          h('button', { type: 'button', class: 'v3-hero-secondary', onclick: function () { go('insight'); }, text: '◈ דוחות ותובנות' }),
+          h('button', { type: 'button', class: 'v4-profile-hero', onclick: function () { go('soldiers'); }, text: '◉ כרטיסי הלוחמים שלי ←' })
         ])
       ]),
+      h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
+        h('h2', { text: 'כרטיסי הלוחמים שלי' }),
+        h('span', { class: 'v3-section-aside', text: 'לצפייה אישית בלחיצה' })
+      ]),
+      peopleSpotlight,
+      peopleLink,
       h('div', { class: 'v3-section-title' }, [
         h('h2', { text: 'התמונה שלך' }),
         h('span', { class: 'v3-section-aside', text: 'נתונים בהיקף ההרשאה' })
@@ -225,7 +234,34 @@
       if (!live()) return;
       var count = r.ok && Array.isArray(r.data) ? r.data.length : null;
       value('v3Soldiers', count === null ? '—' : String(count));
-    }).catch(function () { value('v3Soldiers', '—'); });
+      peopleSpotlight.replaceChildren();
+      if (count === null) {
+        peopleSpotlight.append(h('div', { class: 'v3-empty', role: 'status',
+          text: 'לא ניתן לטעון כרגע את כרטיסי הלוחמים. אפשר להיכנס לרשימה המלאה.' }));
+      } else if (!count) {
+        peopleSpotlight.append(h('div', { class: 'v3-empty', role: 'status',
+          text: 'עדיין לא שויכו לך לוחמים. כרטיסים יופיעו כאן לאחר הקליטה והשיבוץ.' }));
+      } else {
+        r.data.slice(0, 4).forEach(function (soldier) {
+          var soldierName = String(soldier.full_name || '').trim();
+          if (!soldierName || soldier.id == null) return;
+          peopleSpotlight.append(h('button', { class: 'v4-soldier-card', type: 'button',
+            onclick: function () { go('soldier/' + soldier.id); } }, [
+              avatar(soldierName, soldier.id),
+              h('span', { class: 'v4-soldier-card-copy' }, [
+                h('b', { text: soldierName }),
+                h('small', { text: 'כרטיס אישי · מצב מקצועי' })
+              ]),
+              h('span', { class: 'v4-soldier-card-arrow', 'aria-hidden': 'true', text: '←' })
+            ]));
+        });
+      }
+      peopleLink.textContent = 'לכל ' + count + ' כרטיסי הלוחמים ←';
+    }).catch(function () {
+      value('v3Soldiers', '—');
+      if (live()) peopleSpotlight.replaceChildren(h('div', { class: 'v3-empty', role: 'status',
+        text: 'כרטיסי הלוחמים לא נטענו. אפשר לפתוח את הרשימה המלאה.' }));
+    });
     api('nav.summary', { courseId: cid }).then(function (r) {
       if (!live()) return;
       var count = r.ok && r.data && typeof r.data.count === 'number' ? r.data.count : null;
