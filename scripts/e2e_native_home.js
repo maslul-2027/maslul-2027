@@ -93,4 +93,4 @@ const srv=http.createServer((req,res)=>{
   assert.deepEqual(errors,[],'browser errors '+errors.join('; '));
   console.log('V3 HOME E2E PASS',passed);
   await browser.close();srv.close();
-})().catch(e=>{console.error('V3 HOME E2E FAIL:',e.stack||e);process.exitCode=1;try{srv.close()}catch(_){}});
+})().catch(e=>{console.error('V3 HOME E2E FAIL:',e.stack||e);try{srv.close()}catch(_){}process.exit(1);});
