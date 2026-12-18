@@ -6,6 +6,7 @@ body{font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg);-webki
 .top{padding:14px 0 4px}.brand{font-size:20px}.pill{font-size:12px;padding:6px 10px}
 .notice{font-size:12.5px;line-height:1.45;padding:7px 11px;margin:6px 0 10px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .notice{min-height:44px;display:block;padding:11px 12px;line-height:22px}.notice.open{white-space:normal;line-height:1.5}
+.notice{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;cursor:default;line-height:1.5}
 /* hierarchy */
 .section{margin:22px 0 10px}.section h2{font-size:19px;letter-spacing:-.1px}.section .count,.section span{font-size:13px;color:var(--muted)}
 h1.page{font-size:24px;line-height:1.25;margin:6px 0 4px}
@@ -453,7 +454,9 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
 .more-item .tile i{flex:none;display:grid;place-items:center;width:40px;height:40px;background:var(--v5-blush);border-radius:12px;font-size:20px;color:var(--v5-deep)}
 /* Entry tab mirrors settings navigation; large row targets, readable text, not a grid of cards. */
 #view .eh-grid,#view .eh-list{display:flex;flex-direction:column;gap:0;border:1px solid var(--v5-border);border-radius:18px;overflow:hidden}
-#view .eh-tile{border:0;border-bottom:1px solid var(--v5-border);border-radius:0;background:white;box-shadow:none;min-height:75px;padding:13px 15px;gap:12px}
+#view .eh-tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;border:0;border-bottom:1px solid var(--v5-border);border-radius:0;background:white;box-shadow:none;min-height:75px;padding:13px 15px;gap:12px}
+#view .eh-tile .arrow{align-self:center;flex:none}
+#view .eh-tx{min-width:0;flex:1 1 auto}
 #view .eh-tile:last-child{border-bottom:0}
 #view .eh-tile:hover{background:#faf5f7;transform:none;box-shadow:none}
 #view .eh-ic{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--v5-blush);font-size:21px}

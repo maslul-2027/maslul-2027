@@ -189,6 +189,7 @@ body{font-size:16px;line-height:1.5;color:var(--ink);background:var(--bg);-webki
 .top{padding:14px 0 4px}.brand{font-size:20px}.pill{font-size:12px;padding:6px 10px}
 .notice{font-size:12.5px;line-height:1.45;padding:7px 11px;margin:6px 0 10px;border-radius:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .notice{min-height:44px;display:block;padding:11px 12px;line-height:22px}.notice.open{white-space:normal;line-height:1.5}
+.notice{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;cursor:default;line-height:1.5}
 /* hierarchy */
 .section{margin:22px 0 10px}.section h2{font-size:19px;letter-spacing:-.1px}.section .count,.section span{font-size:13px;color:var(--muted)}
 h1.page{font-size:24px;line-height:1.25;margin:6px 0 4px}
@@ -636,7 +637,9 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
 .more-item .tile i{flex:none;display:grid;place-items:center;width:40px;height:40px;background:var(--v5-blush);border-radius:12px;font-size:20px;color:var(--v5-deep)}
 /* Entry tab mirrors settings navigation; large row targets, readable text, not a grid of cards. */
 #view .eh-grid,#view .eh-list{display:flex;flex-direction:column;gap:0;border:1px solid var(--v5-border);border-radius:18px;overflow:hidden}
-#view .eh-tile{border:0;border-bottom:1px solid var(--v5-border);border-radius:0;background:white;box-shadow:none;min-height:75px;padding:13px 15px;gap:12px}
+#view .eh-tile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;border:0;border-bottom:1px solid var(--v5-border);border-radius:0;background:white;box-shadow:none;min-height:75px;padding:13px 15px;gap:12px}
+#view .eh-tile .arrow{align-self:center;flex:none}
+#view .eh-tx{min-width:0;flex:1 1 auto}
 #view .eh-tile:last-child{border-bottom:0}
 #view .eh-tile:hover{background:#faf5f7;transform:none;box-shadow:none}
 #view .eh-ic{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--v5-blush);font-size:21px}
@@ -696,7 +699,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
   function go(route) { if (bulkLeave && bulkLeave.dirty()) { leaveAsk(function () { bulkLeave = null; go(route); }); return; } if (location.hash !== '#/' + route) location.hash = '#/' + route; else { forceTop = true; render(); } }
   function leaveAsk(cont) { dialog('שינויים שלא נשמרו', [h('p', { text: 'הוזנו נתונים שעדיין לא נשמרו. לעזוב את המסך בלי לשמור?' })], function () { cont(); return true; }, 'עזיבה בלי לשמור', true); }
   window.addEventListener('beforeunload', function (e) { if (bulkLeave && bulkLeave.dirty()) { e.preventDefault(); e.returnValue = ''; } });
-  (function () { var n = document.querySelector('.notice'); if (!n) return; n.setAttribute('role', 'button'); n.setAttribute('tabindex', '0'); n.setAttribute('aria-expanded', 'false'); n.setAttribute('aria-label', n.textContent.trim() + ' (הקשה להרחבה)'); var tg = function () { var o = n.classList.toggle('open'); n.setAttribute('aria-expanded', o ? 'true' : 'false'); }; n.addEventListener('click', tg); n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tg(); } }); })();
+  (function () { var n = document.querySelector('.notice'); if (n) n.setAttribute('role', 'note'); })();
   function setTab(name) { document.querySelectorAll('.tab').forEach(function (b) { if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); }
   /* gentle scroll reveal for content BELOW the fold only (never hides what is already visible; fail-safe un-hides everything after 1.5 s; none under reduced motion) */
   var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, rvIO = null, rvT = null;
@@ -1270,7 +1273,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
     nav: { title: 'ניווט', lists: [{ h: 'תוצאות', m: 'nav.list', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + fmtD(r.test_date), 'ציון סופי: ' + (r.final_score === null || r.final_score === undefined ? '—' : Math.round(r.final_score * 10) / 10)]; } }],
       forms: [{ t: 'הזנה קבוצתית — ניווט (ברירת מחדל)', m: 'nav.create', screen: function () { BulkEntry(BULK.nav); } }, { t: 'הזנת תוצאת ניווט בודדת', m: 'nav.create', pre: ['navtypes.list'], fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'navigation_type_id', l: 'סוג ניווט', t: 'select', req: 1, o: (P['navtypes.list'] || []).filter(function (t) { return t.active; }).map(function (t) { return [t.id, t.name]; }) }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1 }, { n: 'distance_km', l: 'מרחק משוער (ק״מ)', t: 'number', req: 1, step: '0.5' }, { n: 'plan_score', l: 'ציון תכנון (0–5)', t: 'number', req: 1, step: '0.5' }, { n: 'debrief_score', l: 'ציון תחקיר (0–5)', t: 'number', req: 1, step: '0.5' }, { n: 'points_completed', l: 'נקודות שנדקרו', t: 'number', req: 1 }, { n: 'points_total', l: 'סך נקודות', t: 'number', req: 1 }, { n: 'notes', l: 'הערות' }]; } }, { t: 'סוג ניווט חדש', admin: 1, m: 'navtypes.create', fields: function () { return [{ n: 'name', l: 'שם', req: 1 }]; }, build: function (x) { return { courseId: S.course.id, name: x.name }; }, raw: 1 }] },
     mk: { title: 'קליעה', lists: [
-      { h: 'אירועי קליעה', m: 'mk.list', a: function () { return { courseId: S.course.id, opts: { events: true } }; }, empty: 'עדיין לא נפתחו אירועי קליעה.', row: function (r) { return [r.name, inDate(r.event_date) + (r.notes ? ' · ' + r.notes : '')]; }, click: function (r) { go('mk-event/' + encodeURIComponent(r.id)); } },
+      { h: 'אירועי קליעה', eventList: true, m: 'mk.list', a: function () { return { courseId: S.course.id, opts: { events: true } }; }, empty: 'עדיין לא נפתחו אירועי קליעה.', row: function (r) { return [r.name, inDate(r.event_date) + (r.notes ? ' · ' + r.notes : '')]; }, click: function (r) { go('mk-event/' + encodeURIComponent(r.id)); } },
       { h: 'ציונים שנשמרו', m: 'mk.list', a: CID, row: function (r) { var score = r.examiner_score === null || r.examiner_score === undefined ? r.ylm_score : r.examiner_score; return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + inDate(r.test_date), (r.event_name || 'רשומה קודמת') + ' · ציון ' + (score === null || score === undefined ? '—' : score)]; } }
       ], forms: [{ t: 'אירוע קליעה חדש', m: 'mk.create', screen: function () { MarksmanshipNewEvent(); } }] },
     marches: { title: 'מסעות', lists: [{ h: 'מסעות', m: 'marches.list', a: CID, row: function (r) { return [(r.location || 'מסע') + ' · ' + fmtD(r.march_date), 'ק״מ ללא אלונקה ' + (r.km_no_stretcher || 0) + ' · עם אלונקה ' + (r.km_stretcher || 0) + ' · ' + marchCounts(r) + ' · לחצו לעריכת משתתפים']; }, click: function (r, reload) { participantEditor('marches', r, reload); } }],
@@ -1362,7 +1365,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
     var name = h('input', { id: 'mkEventName', required: true, maxlength: 120, placeholder: 'שם האירוע' }), dt = h('input', { id: 'mkEventDate', type: 'date', required: true, value: today() }), notes = h('textarea', { id: 'mkEventNotes', maxlength: 500, placeholder: 'פרטים כלליים (לא חובה)' });
     var save = h('button', { class: 'primary', type: 'submit', id: 'mkEventSave', text: 'פתיחת אירוע והזנת ציונים' });
     f.append(field('שם האירוע', name), field('תאריך האירוע', dt), field('הערות', notes), msg, h('div', { class: 'btns' }, [save]));
-    f.addEventListener('submit', function (e) { e.preventDefault(); if (save.disabled) return; msg.textContent = ''; if (!name.value.trim() || !dt.value) { msg.textContent = 'יש למלא שם ותאריך.'; return; } busy(save, true, 'פותח אירוע…'); api('mk.create', { courseId: S.course.id, mode: 'event', data: { name: name.value.trim(), event_date: dt.value, notes: notes.value.trim(), request_id: req } }).then(function (r) { busy(save, false, 'פתיחת אירוע והזנת ציונים'); if (!r.ok) { errMsg(msg, r); return; } toast('האירוע נשמר'); go('mk-event/' + encodeURIComponent(r.data.record.id)); }); });
+    f.addEventListener('submit', function (e) { e.preventDefault(); if (save.disabled) return; msg.textContent = ''; if (!name.value.trim() || !dt.value) { msg.textContent = 'יש למלא שם ותאריך.'; return; } busy(save, true, 'פותח אירוע…'); api('mk.create', { courseId: S.course.id, mode: 'event', data: { name: name.value.trim(), event_date: dt.value, notes: notes.value.trim(), request_id: req } }).then(function (r) { busy(save, false, 'פתיחת אירוע והזנת ציונים'); if (!r.ok) { errMsg(msg, r); return; } toast('האירוע נשמר'); if (!f.isConnected) return; go('mk-event/' + encodeURIComponent(r.data.record.id)); }); });
     mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go('d/mk'); }, text: '→ חזרה לקליעה' }), h('h1', { class: 'page', text: 'אירוע קליעה חדש' }), h('p', { class: 'muted', text: 'פותחים אירוע פעם אחת, ולאחר מכן מזינים ציון לכל משתתף. תאריך המטווח האחרון מתעדכן לאחר שמירת ציון.' }), f], 'קליעה');
   }
   function MarksmanshipOpen(id) {
@@ -1376,7 +1379,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
     mount('more', top, d.title);
     var bar = h('div', { class: 'btns', style: 'margin-top:0' }); (d.actions || []).forEach(function (ac) { if (ac.admin && !isAdmin()) return; if (ac.noViewer && !canCreateTasks()) return; bar.append(h('button', { class: 'secondary', type: 'button', text: ac.t, onclick: function (ev) { var btn = ev.currentTarget; busy(btn, true); ac.run().then(function (r) { busy(btn, false); if (!r.ok) { toast(msgOf(r) + (r.code === 'NOT_CONNECTED' ? '' : ''), 'err'); } else if (!r.silent) { toast(ac.ok || 'בוצע'); Domain(id); } }); } })); }); d.forms.forEach(function (f, i) { if (C.mode === 'server' && C.role === 'viewer' || f.admin && !isAdmin()) return; bar.append(h('button', { class: i ? 'secondary' : 'primary', type: 'button', text: '+ ' + f.t, onclick: function () { go('d/' + id + '/' + i); } })); }); if (bar.children.length) body.append(bar);
     ensureSoldiers().then(function () { d.lists.forEach(function (l) { if (l.role && (l.role === 'admin') !== isAdmin()) return; var box = h('div', {}, [h('h3', { text: l.h, style: 'margin:16px 0 4px;font-size:15px' }), skeleton(2)]); body.append(box);
-      function load() { api(l.m, l.a()).then(function (r) { box.replaceChildren(h('h3', { text: l.h, style: 'margin:16px 0 4px;font-size:15px' })); if (!r.ok) { box.append(errBox(r, load)); return; } var rows = Array.isArray(r.data) ? r.data : (r.data && (r.data.rows || r.data.items)) || []; if (!l.view && !rows.length) { box.append(emptyBox(l.empty || 'אין רשומות עדיין.')); return; } if (l.view) { l.view(r.data, box, load); return; } rows.slice(0, 100).forEach(function (x) { var t = l.row(x); box.append(card(t[0], t[1], t[2] || null, l.click ? function () { l.click(x, load); } : null)); }); if (rows.length > 100) box.append(h('p', { class: 'muted', text: 'מוצגות 100 ראשונות.' })); }); }
+      function load() { api(l.m, l.a()).then(function (r) { box.replaceChildren(h('h3', { text: l.h, style: 'margin:16px 0 4px;font-size:15px' })); if (!r.ok) { box.append(errBox(r, load)); return; } var rows = Array.isArray(r.data) ? r.data : (r.data && (r.data.rows || r.data.items)) || []; if (!l.view && !rows.length) { box.append(emptyBox(l.empty || 'אין רשומות עדיין.')); return; } if (l.view) { l.view(r.data, box, load); return; } rows.slice(0, 100).forEach(function (x) { var t = l.row(x); var row = card(t[0], t[1], t[2] || null, l.click ? function () { l.click(x, load); } : null); if (l.eventList) row.setAttribute('data-mk-event', x.id); box.append(row); }); if (rows.length > 100) box.append(h('p', { class: 'muted', text: 'מוצגות 100 ראשונות.' })); }); }
       load(); });
     });
   }
@@ -2012,7 +2015,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
     mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(cfg.back); }, text: '→ חזרה' }), h('h1', { class: 'page', text: cfg.title }), cfg.description ? h('p', { class: 'muted be-event-description', text: cfg.description }) : null, holder].filter(Boolean), cfg.title);
     Promise.all([ensureSoldiers()].concat((cfg.pre || []).map(function (m) { return api(m, CID()).then(function (r) { P[m] = r.ok ? r.data : []; }); }))).then(build);
     function sols() { return (cache.soldiers || []).filter(function (x) { return x.active && x.record_status !== 'cancelled'; }); }
-    function dirty() { if (saving) return false; return rows.some(function (r) { var k = statusOf(r).k; return k === 'new' || k === 'edited' || k === 'partial' || k === 'invalid' || k === 'failed' || (k === 'skip' && !r.rec); }); }
+    function dirty() { if (saving || !holder.isConnected) return false; return rows.some(function (r) { var k = statusOf(r).k; return k === 'new' || k === 'edited' || k === 'partial' || k === 'invalid' || k === 'failed' || (k === 'skip' && !r.rec); }); }
     function colVal(r, c) { return r.vals[c.n] === undefined ? '' : r.vals[c.n]; }
     function shared() { var o = {}; cfg.shared.forEach(function (f) { var el = $('#be_' + f.n); o[f.n] = el ? el.value : (sh[f.n] || ''); }); return o; }
     function sharedErr(o) { var e = ''; cfg.shared.forEach(function (f) { if (e) return; var v = o[f.n]; if (f.req && String(v).trim() === '') { e = 'יש למלא: ' + f.l; return; } if (f.t === 'number' && String(v).trim() !== '') { var p = numParse(v); if (p.bad) { e = f.l + ': ערך לא תקין'; return; } if (f.min !== undefined && p.n < f.min) e = f.l + ': מינימום ' + f.min; else if (f.max !== undefined && p.n > f.max) e = f.l + ': מקסימום ' + f.max; else if (f.int && !Number.isInteger(p.n)) e = f.l + ': מספר שלם'; else if (f.step && Math.abs(p.n / f.step - Math.round(p.n / f.step)) > 1e-9) e = f.l + ': בקפיצות של ' + f.step; } }); return e; }
@@ -2040,7 +2043,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
       var entered = cnt.saved + cnt.edited + cnt.new + cnt.locked + cnt.pending, prob = cnt.partial + cnt.invalid + cnt.failed;
       return { cnt: cnt, entered: entered, prob: prob, text: 'הוזנו ' + entered + ' מתוך ' + rows.length + ' · חסרים ' + cnt.empty + (cnt.skip ? ' · נעדרים/פטורים ' + cnt.skip : '') + ' · לשמירה ' + (cnt.new + cnt.edited) + (prob ? ' · דורשים תיקון ' + prob : '') };
     }
-    function refreshAll() { rows.forEach(paintRow); paintProgress(); }
+    function refreshAll() { if (!holder.isConnected) return; rows.forEach(paintRow); paintProgress(); }
     function paintProgress() { var p = pctLine(); progress.replaceChildren(h('strong', { text: p.text }), h('div', { class: 'be-bar', 'aria-hidden': 'true' }, [h('span', { style: 'width:' + Math.round(100 * p.entered / Math.max(1, rows.length)) + '%' })])); var sv = $('#beSave'); if (sv) { var n = p.cnt.new + p.cnt.edited, rf = p.cnt.failed; sv.disabled = saving || !loaded || (n === 0 && rf === 0); sv.textContent = saving ? 'שומר…' : !loaded ? 'טוען תוצאות שמורות…' : rf > 0 ? 'ניסיון חוזר ל-' + rf + ' שנכשלו' + (n ? ' + שמירת ' + n : '') : n ? 'שמירה (' + n + ' רשומות)' : 'אין שינויים לשמירה'; } }
     function paintRow(r) { var st = statusOf(r); r.node.className = 'be-row be-' + st.k; r.msg.textContent = st.t; r.msg.className = 'be-msg' + (st.k === 'invalid' || st.k === 'partial' || st.k === 'failed' ? ' err' : st.k === 'saved' ? ' ok' : ''); r.cells.forEach(function (x) { var e = cellErr(r, x.c, shared()); x.inp.setAttribute('aria-invalid', e ? 'true' : 'false'); var ap = !cfg.colApplies || cfg.colApplies(x.c, shared(), P); if (!ap && x.inp.value) { x.inp.value = ''; r.vals[x.c.n] = ''; } x.inp.disabled = !!r.state || (r.rec && !r.editable) || saving || !ap; x.inp.title = ap ? '' : 'הרכיב אינו חלק מסוג המבחן שנבחר'; }); r.sel.disabled = !!r.rec || saving; }
     function visible(r) { var s = r.s, t = filt.q.trim().toLowerCase(); if (filt.dep && s.department_id !== filt.dep) return false; if (filt.team && s.team_id !== filt.team) return false; if (t && !((s.full_name || '').toLowerCase().includes(t) || String(s.personal_number).includes(t))) return false; var k = statusOf(r).k; if (filt.st === 'missing') return k === 'empty'; if (filt.st === 'entered') return k === 'saved' || k === 'edited' || k === 'new' || k === 'locked' || k === 'pending'; if (filt.st === 'fix') return k === 'partial' || k === 'invalid' || k === 'failed'; return true; }
@@ -2069,11 +2072,12 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
     /* loadExisting: every call gets a sequence number; only the LATEST answer may touch the rows (quickly switching tester/test type/date can never paint an older test's results onto the new one).
        Rows are detached from the previous test's records immediately, and saving stays blocked until the matching saved list has really arrived. */
     function loadExisting() {
+      if (!holder.isConnected) return Promise.resolve();
       var seq = ++loadSeq, o = shared(), key = cfg.existingKey(o); loaded = false; existing = []; overlay(); refreshAll();
       if (!key) { loaded = true; existing = []; summary.replaceChildren(); refreshAll(); applyFilter(); return Promise.resolve(); }
       summary.replaceChildren(h('p', { class: 'muted', id: 'beLoading', role: 'status', text: 'טוען תוצאות שמורות…' }));
       return Promise.resolve().then(function () { return cfg.existing(o); }).then(function (r) {
-        if (seq !== loadSeq) return;
+        if (seq !== loadSeq || !holder.isConnected) return;
         if (!r || !r.ok) { loadFailed(r); return; }
         existing = r.data || []; var evNote = [];
         (cfg.sharedEdit || []).forEach(function (n) { var el = $('#be_' + n); if (!el) return;
@@ -2087,9 +2091,11 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
         var nAct = existing.filter(function (x) { return x.record_status !== 'cancelled'; }).length; if (nAct && evNote.some(function (x) { return x.t === 'ok'; })) summary.append(h('p', { class: 'muted', id: 'beRestored', role: 'status', text: 'הגדרות האירוע שוחזרו מהתוצאות השמורות (' + nAct + ' חניכים עם תוצאה).' }));
         evNote.filter(function (x) { return x.t !== 'ok'; }).forEach(function (x) { summary.append(h('div', { class: x.t === 'err' ? 'msg err' : 'msg', id: 'beEvent_' + x.n, role: x.t === 'err' ? 'alert' : 'status', text: x.m })); });
         overlay(); refreshAll(); applyFilter();
-      }, function () { if (seq === loadSeq) loadFailed(null); });
+      }, function () { if (seq === loadSeq && holder.isConnected) loadFailed(null); });
     }
     function build() {
+      // The user may have already switched screens while the roster was loading.
+      if (!holder.isConnected) return;
       holder.replaceChildren();
       if (!sols().length) { holder.append(emptyBox('אין חניכים פעילים בהרשאה שלכם.')); return; }
       var cfgShared = cfg.shared.map(function (f) { var inp; if (f.t === 'select') inp = h('select', { id: 'be_' + f.n }, [h('option', { value: '', text: 'בחרו…' })].concat(f.o(P).map(function (x) { return h('option', { value: x[0], text: x[1] }); }))); else { inp = h('input', { id: 'be_' + f.n, type: f.t === 'date' ? 'date' : 'text', maxlength: f.max_len || null, inputmode: f.t === 'number' ? (f.int ? 'numeric' : 'decimal') : null, autocomplete: 'off', value: f.def === 'today' ? today() : (f.def || '') }); }
@@ -2110,7 +2116,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
       rows = sols().map(makeRow); rows.forEach(function (r) { list.append(r.node); });
       var why = h('input', { id: 'beReason', maxlength: '300', placeholder: 'סיבת התיקון (נדרשת רק כשמתקנים תוצאות שנשמרו)', autocomplete: 'off', 'aria-label': 'סיבת התיקון' }); why.addEventListener('input', function () { reason = why.value; });
       var save = h('button', { class: 'primary', type: 'button', id: 'beSave', disabled: true, text: 'אין שינויים לשמירה', onclick: doSave });
-      holder.append(h('p', { class: 'muted', text: 'מגדירים פעם אחת את פרטי הבוחן, ואז מזינים תוצאות ברשימה. Enter — לחניך הבא. כל השמירות נשלחות בפעולה אחת; כל חניך נשמר בנפרד ואין שמירה אוטומטית. חניך שלא נבחן — משאירים ריק (לא נוצרת רשומה); סימון "נעדר/פטור" אינו נתמך במודל הנתונים ולכן לא מוצג.' }), h('div', { class: 'card be-card' }, [shHost]), h('div', { class: 'be-tools' }, [q, h('div', { class: 'be-two' }, [dep, team]), chips]), progress, list, h('div', { class: 'empty', id: 'beEmpty', hidden: true, text: 'לא נמצאו חניכים לפי הסינון.' }), h('div', { class: 'be-reasonrow' }, [field('סיבת תיקון', why)]), summary, h('div', { class: 'stickybar' }, [save]));
+      holder.append(h('p', { class: 'muted', text: cfg.instructions || 'מגדירים פעם אחת את פרטי האירוע, ואז מזינים תוצאות ברשימה. Enter — לחניך הבא. כל השמירות נשלחות בפעולה אחת; כל חניך נשמר בנפרד ואין שמירה אוטומטית. חניך שלא נבחן — משאירים ריק (לא נוצרת רשומה); סימון "נעדר/פטור" אינו נתמך במודל הנתונים ולכן לא מוצג.' }), h('div', { class: 'card be-card' }, [shHost]), h('div', { class: 'be-tools' }, [q, h('div', { class: 'be-two' }, [dep, team]), chips]), progress, list, h('div', { class: 'empty', id: 'beEmpty', hidden: true, text: 'לא נמצאו חניכים לפי הסינון.' }), h('div', { class: 'be-reasonrow' }, [field('סיבת תיקון', why)]), summary, h('div', { class: 'stickybar' }, [save]));
       bulkLeave = { dirty: dirty };
       loadExisting().then(function () { refreshAll(); applyFilter(); });
       refreshAll(); applyFilter();
@@ -2224,7 +2230,7 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
     createArgs: function (s, v, o, req) { return { courseId: S.course.id, data: { request_id: req, soldier_id: s.id, exam_id: o.exam_id, attempt: o.attempt, attempt_date: o.attempt_date, score: v.score } }; }
   };
   function marksmanshipEventConfig(ev) {
-    return { domain: 'mk', back: 'd/mk', title: ev.name, description: 'אירוע קליעה · ' + inDate(ev.event_date) + (ev.notes ? ' · ' + ev.notes : ''), table: 'MarksmanshipTests', createM: 'mk.create', pre: [],
+    return { domain: 'mk', back: 'd/mk', title: ev.name, instructions: 'הזינו ציון לכל משתתף. חניך שלא השתתף — השאירו ריק. תאריך המטווח האחרון מתעדכן לאחר שמירת הציון.', description: 'אירוע קליעה · ' + inDate(ev.event_date) + (ev.notes ? ' · ' + ev.notes : ''), table: 'MarksmanshipTests', createM: 'mk.create', pre: [],
       shared: [{ n: 'event_id', l: 'אירוע שנבחר', t: 'select', req: 1, single: 1, o: function () { return [[ev.id, ev.name]]; } }], sharedEdit: [], cols: [{ n: 'examiner_score', l: 'ציון מטווח', min: 0, max: 100, req: 1 }],
       existingKey: function (o) { return o.event_id || ''; }, existing: function (o, fresh) { return api('mk.list', { courseId: S.course.id, opts: { eventId: ev.id } }, fresh ? 'fresh' : undefined); },
       recVals: function (r) { return { examiner_score: r.examiner_score }; }, createArgs: function (s, v, o, req) { return { courseId: S.course.id, data: { request_id: req, event_id: ev.id, soldier_id: s.id, examiner_score: v.examiner_score } }; } };
