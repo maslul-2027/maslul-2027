@@ -36,7 +36,12 @@ const MEASURE44 = () => { const out = [], sel = 'button,a[href],input:not([type=
     await p.reload(); await ready(p); await p.waitForSelector('.be-row.be-saved'); assert.equal(await p.inputValue(scoreId),'0');
     await p.click('#view .back'); await p.waitForURL('**/#/d/mk'); await p.locator('[data-mk-event="' + ev.id + '"]').click(); await p.waitForURL('**/#/mk-event/' + ev.id); await p.waitForSelector('.be-row.be-saved'); assert.equal(await p.inputValue(scoreId),'0');
     if (SHOTS) await p.screenshot({path:path.join(SHOTS,ENGINE + '-3-range-event.png')});
-    await go(p, '#/soldier/' + sid); await p.waitForSelector('#lastRange'); assert.match(await p.textContent('#lastRange'),/18\.12\.2026/); if (SHOTS) await p.screenshot({path:path.join(SHOTS,ENGINE + '-4-soldier-range.png')});
+    await p.click('#view .back'); await p.waitForURL('**/#/d/mk');
+    const scores = (await API(p, 'mk.list', {courseId:cid,opts:{eventId:ev.id}})).data; assert.equal(scores.length,1);
+    await p.locator('[data-mk-score="' + scores[0].id + '"]').click(); await p.waitForSelector('dialog[open] #rcF'); await p.selectOption('#rcF','examiner_score'); await p.fill('#rcR','בדיקת תיקון'); await p.click('dialog[open] button[type=submit]'); await p.waitForSelector('dialog[open] .msg.err:has-text("ערך מספרי תקין")');
+    assert.equal((await API(p,'mk.list',{courseId:cid,opts:{eventId:ev.id}})).data[0].examiner_score,0);
+    await p.fill('#rcV','72'); await p.click('dialog[open] button[type=submit]'); await p.waitForFunction(()=>!document.querySelector('dialog[open]')); assert.equal((await API(p,'mk.list',{courseId:cid,opts:{eventId:ev.id}})).data[0].examiner_score,72);
+    await go(p, '#/soldier/' + sid); await p.waitForSelector('#lastRange'); assert.match(await p.textContent('#lastRange'),/18\.12\.2026/); if (SHOTS) { await p.locator('#lastRange').scrollIntoViewIfNeeded(); await p.screenshot({path:path.join(SHOTS,ENGINE + '-4-soldier-range.png')}); }
   });
   for (const w of [320, 390]) await t(ENGINE + ': RTL at ' + w + 'px — dir=rtl, four tabs render without horizontal overflow or blank page, every control ≥ 44×44', async () => {
     const q = await open(w); assert.equal(await q.evaluate(() => getComputedStyle(document.body).direction), 'rtl'); const small = [];
