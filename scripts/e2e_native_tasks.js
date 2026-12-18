@@ -63,6 +63,25 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     const q = await open(w); await toTasks(q); const fb = await q.evaluate(() => { const f = document.getElementById('taskFab').getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect(); return f.bottom <= n.top - 2 && f.left >= 0 && f.right <= innerWidth; }); assert.ok(fb);
     await q.click('#taskFab'); await q.waitForSelector('dialog #qtTitle'); await q.waitForTimeout(300); const small = await q.evaluate(() => [...document.querySelectorAll('dialog button,dialog input,dialog select')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.textContent)); assert.equal(small.join('|'), '', 'small dialog controls'); const ov = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(ov <= 1, 'overflow ' + ov); if (w === 320) await shot(q, 'quickadd_dialog_320'); await ESC(q);
     await go(q, '#/d/meetings/0'); await q.waitForSelector('#mtSubject'); for (let i = 0; i < 4; i++) await q.click('#mtAdd'); await q.waitForTimeout(200); const ov2 = await q.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(ov2 <= 1, 'editor overflow ' + ov2); const small2 = await q.evaluate(() => [...document.querySelectorAll('#view button,#view input,#view select')].filter(e => e.offsetParent && e.type !== 'hidden' && e.getBoundingClientRect().height < 43.5).map(e => e.id || e.textContent)); assert.equal(small2.join('|'), '', 'small editor controls'); if (w === 320) await shot(q, 'meeting_editor_320'); });
+  await t('quick add can be dismissed by Escape while assignee options are still loading; late responses do not reopen it', async () => {
+    await toTasks(p);
+    await p.evaluate(() => {
+      const original = appClient.api;
+      window.__restoreTaskAPI = () => { appClient.api = original; };
+      appClient.api = function (method, ...args) {
+        if (method !== 'meetings.options') return original.call(this, method, ...args);
+        return new Promise(resolve => { window.__releaseTaskOptions = () => resolve(original.call(this, method, ...args)); });
+      };
+    });
+    try {
+      await p.click('#taskFab'); await p.waitForSelector('dialog #qtSave:disabled');
+      await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('dialog'), null, { timeout: 4000 });
+      assert.equal(await p.evaluate(() => document.activeElement.id), 'taskFab');
+    } finally {
+      await p.evaluate(() => { if (window.__releaseTaskOptions) window.__releaseTaskOptions(); window.__restoreTaskAPI(); delete window.__releaseTaskOptions; delete window.__restoreTaskAPI; });
+    }
+    await p.waitForTimeout(250); assert.equal(await p.locator('dialog').count(), 0);
+  });
   await t('accessibility: dialog labelled, Escape returns focus to the +, Tab order reaches the +, editor rows are labelled fieldsets with named reorder/remove buttons, no page errors', async () => {
     await toTasks(p); await p.focus('#view'); let hit = false; for (let i = 0; i < 25 && !hit; i++) { await p.keyboard.press('Tab'); hit = await p.evaluate(() => document.activeElement && document.activeElement.id === 'taskFab'); } assert.ok(hit, 'keyboard reaches the +'); await p.keyboard.press('Enter'); await p.waitForSelector('dialog[aria-labelledby=qtT]'); await ESC(p); await p.waitForFunction(() => !document.querySelector('dialog')); assert.equal(await p.evaluate(() => document.activeElement.id), 'taskFab');
     await go(p, '#/d/meetings/0'); await p.waitForSelector('#mtAdd'); assert.ok(await p.locator('#mtTasks fieldset legend').count() >= 1); assert.ok(await p.getByRole('button', { name: /העברת משימה 1 למטה/ }).count() >= 1); assert.deepEqual(errs, []); });
