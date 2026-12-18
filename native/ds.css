@@ -336,3 +336,16 @@ button.card:hover,.eh-tile:hover,button.stat:hover,.v3-finding:hover,.v3-action:
 @media(prefers-reduced-motion:reduce){
  .v4-soldier-card{transform:none!important;transition:none!important}
 }
+
+/* Approved A across legacy score sheets and domain interaction surfaces. */
+.hero small{color:#a3253a}
+.chip{background:#fff6f7;color:#a8273c;border:1px solid #e9ccd0}
+.seg button[aria-pressed=true]{color:#a8273c;background:#fff}
+.b7wrap:focus-visible,.fab:focus-visible,.taskrow input:focus-visible,
+.taskrow select:focus-visible,.auth-card .field input:focus-visible,
+.be-in:focus-visible,.eh-tile:focus-visible{outline:3px solid #b4283c;outline-offset:2px}
+.eh-tile:hover,.be-new,.be-edited{border-color:#d6a0ab}
+.eh-g{background:linear-gradient(155deg,#fff4f6,#fff);border-color:#e9ccd0}
+.in-link,.linkbtn{color:#a3253a}
+.in-bar.on{fill:#8a192b}
+.v3-stat:hover,.v3-finding:hover,.v3-action:hover{border-color:#c88591}
