@@ -8,7 +8,7 @@ const READ = (p, m, a) => p.evaluate(([m, a]) => window.__app.api(m, a), [m, a])
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png') }); };
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port, b = await chromium.launch(), errs = [];
-  const open = async w => { const c = await b.newContext({ viewport: { width: w || 390, height: 844 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForSelector('#k1'); await p.waitForFunction(() => window.__app.state.course); return p; };
+  const open = async w => { const c = await b.newContext({ viewport: { width: w || 390, height: 844 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForSelector('#v3Soldiers'); await p.waitForFunction(() => window.__app.state.course); return p; };
   const go = async (p, h) => { await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForTimeout(80); await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(150); };
   const live = p => p.locator('#fitLive'); const liveText = async (p, re) => p.waitForFunction(r => new RegExp(r).test((document.getElementById('fitLive') || {}).textContent || ''), re.source, { timeout: 8000 });
   const p = await open(390), cid = await p.evaluate(() => window.__app.state.course.id);

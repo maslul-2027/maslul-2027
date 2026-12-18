@@ -15,7 +15,7 @@ const RELOAD=async p=>{await p.reload();await p.waitForFunction(()=>window.__app
 const closeAll=p=>p.evaluate(()=>document.querySelectorAll('dialog').forEach(d=>d.close()));
 const shot=async(p,n)=>{if(SHOTS)await p.screenshot({path:path.join(SHOTS,n+'.png')})};
 (async()=>{await new Promise(r=>srv.listen(0,r));const base='http://127.0.0.1:'+srv.address().port,b=await chromium.launch(),errs=[];
-const open=async(w,role)=>{const c=await b.newContext({viewport:{width:w||390,height:800}});const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.goto(base+'/');await p.waitForSelector('#k1');await p.waitForFunction(()=>window.__app.state.course);if(role==='commander'){await p.evaluate(()=>appClient.as('commander'));await p.waitForLoadState('load');await p.waitForSelector('#k1')}return p};
+const open=async(w,role)=>{const c=await b.newContext({viewport:{width:w||390,height:800}});const p=await c.newPage();p.on('pageerror',e=>errs.push(e.message));await p.goto(base+'/');await p.waitForSelector('#v3Soldiers');await p.waitForFunction(()=>window.__app.state.course);if(role==='commander'){await p.evaluate(()=>appClient.as('commander'));await p.waitForLoadState('load');await p.waitForSelector('#v3Soldiers')}return p};
 const p=await open(390);const cid=await p.evaluate(()=>window.__app.state.course.id);
 // ---------- fitness grading admin ----------
 await t('fitness types (click): weights must total 100; invalid refused with message; valid change saved, persisted after reload, reason required; saved scores are NOT recomputed',async()=>{

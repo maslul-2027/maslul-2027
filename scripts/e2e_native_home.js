@@ -46,11 +46,13 @@ const srv=http.createServer((req,res)=>{
   ok('home aggregate insights do not expose individual names');
   await o.page.locator('.v3-actions .v3-action-main').click();
   await o.page.waitForFunction(()=>location.hash==='#/entry');
+  await o.page.waitForSelector('.eh-tile');
   assert.ok(await o.page.locator('.eh-tile').count()>=8);
   const retired=await o.page.locator('[data-entry=rdy-g],[data-entry=rdy-p],[data-entry=evt-p]').count();
   assert.equal(retired,0);
   await o.page.locator('.tab[data-go=more]').click();
   await o.page.waitForFunction(()=>location.hash==='#/more');
+  await o.page.waitForSelector('button.card:has-text("טופס קליטת לוחם")');
   assert.ok(await o.page.locator('button.card:has-text("טופס קליטת לוחם")').count()>0);
   assert.ok(await o.page.locator('button.card:has-text("מרכז תובנות ודוחות")').count()>0);
   assert.equal(await o.page.locator('button.card:has-text("ניהול וישיבות")').count(),0);
@@ -63,7 +65,7 @@ const srv=http.createServer((req,res)=>{
   assert.equal(await o.page.textContent('#v3Soldiers'),'15');
   assert.match(await o.page.textContent('.v3-hero-desc'),/באחריותך/);
   const claims=await o.page.locator('.v3-finding').allTextContents();
-  claims.forEach(txt=>assert.ok(!/N=1|N=2|N=3|N=4/.test(txt)));
+  claims.forEach(txt=>assert.ok(!/N=[1-4]\b/.test(txt)));
   ok('commander-specific welcome and scoped data');
   await o.context.close();
   // Verify error states instead of silently inventing a number.
@@ -71,7 +73,7 @@ const srv=http.createServer((req,res)=>{
   await o.page.evaluate(()=>{const native=window.appClient.api;window.appClient.api=function(method,args,src){if(method==='analytics.insights')return Promise.resolve({ok:false,code:'NOT_CONNECTED',message:'בדיקת תקלה'});return native.call(this,method,args,src);};location.hash='#/more';});
   await o.page.waitForFunction(()=>location.hash==='#/more');
   await o.page.evaluate(()=>location.hash='#/home');
-  await o.page.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false');
+  await o.page.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false' && /לא הצלחתי לטעון/.test(document.querySelector('.v3-findings').textContent));
   assert.match(await o.page.textContent('.v3-findings'),/לא הצלחתי לטעון/);
   assert.equal(await o.page.textContent('#v3Findings'),'—');
   ok('unavailable insights are disclosed and not filled with invented scores');
@@ -91,6 +93,6 @@ const srv=http.createServer((req,res)=>{
   assert.ok(reduced.split(',').every(x=>parseFloat(x)===0),'transition must reduce: '+reduced);
   await o.context.close();ok('reduced motion honored');
   assert.deepEqual(errors,[],'browser errors '+errors.join('; '));
-  console.log('V3 HOME E2E PASS',passed);
+  console.log('HOME E2E pass='+passed+' fail=0');
   await browser.close();srv.close();
 })().catch(e=>{console.error('V3 HOME E2E FAIL:',e.stack||e);try{srv.close()}catch(_){}process.exit(1);});

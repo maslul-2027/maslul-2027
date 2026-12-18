@@ -796,7 +796,7 @@ button.card:hover,.eh-tile:hover,button.stat:hover,.v3-finding:hover,.v3-action:
             ]));
         });
       }
-      peopleLink.textContent = 'לכל ' + count + ' כרטיסי הלוחמים ←';
+      peopleLink.textContent = count === null ? 'לכל כרטיסי הלוחמים ←' : 'לכל ' + count + ' כרטיסי הלוחמים ←';
     }).catch(function () {
       value('v3Soldiers', '—');
       if (live()) peopleSpotlight.replaceChildren(h('div', { class: 'v3-empty', role: 'status',
@@ -1017,6 +1017,7 @@ button.card:hover,.eh-tile:hover,button.stat:hover,.v3-finding:hover,.v3-action:
     ]],
     ['תובנות, דוחות וכרטיסים', [
       ['◈', 'מרכז תובנות ודוחות', 'מדדים, מגמות ודוחות מקצועיים', 'insight', true],
+      ['📄', 'דוחות וייצוא', 'תצוגה מקדימה וייצוא בהתאם להרשאה', 'd/reports', true],
       ['📊', 'תמונת מצב קבוצתית', 'ניתוח בהיקף ההרשאה', 'd/insights', true],
       ['🎯', 'ניתוח קליעה', 'ניתוח רגילה ויל״מ', 'insight/shoot', true],
       ['🏃', 'ניתוח כש״ג', 'התפלגויות ומגמות', 'insight/fit', true],
@@ -1032,7 +1033,7 @@ button.card:hover,.eh-tile:hover,button.stat:hover,.v3-finding:hover,.v3-action:
       ['🧮', 'טבלאות ניקוד', 'עדכון גרסאות ניקוד מאושר', 'd/fitadmin', true],
       ['✔', 'אישור תיקונים', 'בקשות תיקון תוצאות', 'd/corrections', true],
       ['📜', 'יומן פעילות', 'היסטוריית עדכונים', 'd/audit', true],
-      ['💾', 'גיבוי', 'בדיקות וגיבוי מערכת', 'd/backup', true]
+      ['💾', 'גיבוי ובדיקות מערכת', 'גיבוי, שחזור ואימות מערכת למנהל', 'd/backup', true]
     ]]
   ];
   function More() {
