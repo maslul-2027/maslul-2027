@@ -83,9 +83,9 @@ body{background:radial-gradient(ellipse 120% 34% at 50% -18%,#e6f4f5 0%,transpar
 .subtitle{color:var(--v3-muted)}
 .section h2,h1.page{color:var(--v3-ink);letter-spacing:-.025em}
 .card,.stat,.eh-tile,.in-sheet{border-color:var(--v3-line);box-shadow:0 3px 14px #132e3710}
-.card,.eh-tile,.stat{transition:transform .2s var(--v3-ease),box-shadow .2s var(--v3-ease),border-color .2s var(--v3-ease),background-color .2s var(--v3-ease)}
+.card,.eh-tile,.stat{transition:transform var(--t-press) var(--v3-ease),box-shadow var(--t-press) var(--v3-ease),border-color var(--t-press) var(--v3-ease),background-color var(--t-press) var(--v3-ease)}
 button.card:hover,.eh-tile:hover,button.stat:hover{border-color:#9acaca;box-shadow:0 9px 24px #092d3420;transform:translateY(-2px)}
-button.card:active,.eh-tile:active,button.stat:active{transform:scale(.992)}
+button.card:active,.eh-tile:active,button.stat:active{transform:scale(.992);transition-duration:50ms}
 .primary{background:#0a797c;color:white;box-shadow:0 3px 0 #065b5c;font-weight:800}
 .primary:hover{background:#075f62}
 .secondary{color:#076b70;border-color:#b7dcda;background:white}
@@ -349,3 +349,14 @@ button.card:hover,.eh-tile:hover,button.stat:hover,.v3-finding:hover,.v3-action:
 .in-link,.linkbtn{color:#a3253a}
 .in-bar.on{fill:#8a192b}
 .v3-stat:hover,.v3-finding:hover,.v3-action:hover{border-color:#c88591}
+
+/* Reflow the approved home at 200% zoom; standard phone layouts stay unchanged. */
+@media(max-width:240px){
+ .v3-home-hero{padding:16px 12px;overflow-wrap:anywhere}
+ .v3-home-hero h1{font-size:24px}
+ .v3-hero-top{flex-wrap:wrap;gap:6px;margin-bottom:14px}
+ .v3-hero-status{white-space:normal;max-width:100%}
+ .v3-hero-actions,.v3-stats,.v3-actions,.v3-slim-links,.v4-soldiers-grid{grid-template-columns:minmax(0,1fr)}
+ .v3-home > *,.v3-finding,.v3-section-title > *{min-width:0;overflow-wrap:anywhere}
+ .v3-action-copy,.v3-action-copy small,.v4-soldier-card-copy small{overflow-wrap:anywhere}
+}
