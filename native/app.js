@@ -136,82 +136,174 @@
   var CTA = { followups: ['d/none', 'followups', 'למעקבים'], coverage: 'd/insights', trend: 'd/insights', attendance: 'd/attendance', group_gap: 'd/insights', distribution: 'd/insights' };
   function insightCard(o) { var b = h('div', { class: 'card', style: 'display:block' }, [h('h3', { text: o.title }), h('p', { text: o.text, style: 'line-height:1.6;margin:6px 0' }), o.chart || null, h('p', { class: 'muted', text: o.meta || '', style: 'margin:6px 0 8px' }), h('button', { class: 'secondary', type: 'button', text: o.cta + ' ←', onclick: function () { go(o.go); } })]); return b; }
   function Home() {
-    var kpi3 = function (id, label, to) { return h('button', { class: 'stat', type: 'button', onclick: function () { go(to); } }, [h('strong', { text: '…', id: id }), h('small', { text: label }), h('i', { class: 'go', 'aria-hidden': 'true', text: '←' })]); };
-    var kp = [kpi3('k1', 'חניכים', 'soldiers'), kpi3('k2', 'מעקבים פתוחים', 'followups'), kpi3('k3', 'התראות פתוחות', 'd/alerts')];
-    var hr = new Date().getHours(), greet = hr < 5 ? 'לילה טוב' : hr < 12 ? 'בוקר טוב' : hr < 17 ? 'צהריים טובים' : hr < 21 ? 'ערב טוב' : 'לילה טוב';
-    var rt = function (ico, t, sub, to) { return h('button', { class: 'rtile', type: 'button', onclick: function () { go(to); } }, [h('span', { class: 'ri', 'aria-hidden': 'true', text: ico }), h('b', { text: t }), h('small', { text: sub })]); };
-    var tiles = h('div', { class: 'rtiles' }, [rt('🧭', 'ניווטים', 'ציון, מגמה, סיווג', 'insight'), rt('📝', 'מבחנים', 'א׳ / ב׳ / ג׳', 'insight'), rt('🎯', 'קליעה', 'רגילה ויל״מ', 'insight/shoot'), rt('💪', 'כושר גופני', 'כש״ג לפי רכיב', 'insight/fit')]);
-    var today = h('div', { id: 'today', 'aria-busy': 'true' }, skeleton(2)), brief = h('div', { id: 'brief', 'aria-busy': 'true' }, skeleton(1)), more = h('div', { id: 'deep' }), ask = h('div', { id: 'askbox' }), upd = h('span', { class: 'count', id: 'upd', text: 'נתוני הדגמה' });
-    mount('home', [
-      h('div', { class: 'hero' }, [h('small', { text: greet }), h('h1', { text: 'הפעולה הבאה שלך' }), h('p', { id: 'heroWhy', text: 'אין כרגע משהו דחוף. אפשר להמשיך בחיפוש חניך או בהזנה.' }), h('button', { class: 'primary', id: 'heroCta', type: 'button', onclick: function () { go('soldiers'); }, text: 'מעבר לרשימת החניכים ←' })]),
-      sectionHead('תמונת מצב', 'נתוני הדגמה'), h('div', { class: 'stats' }, kp), sectionHead('דוחות ותובנות', 'לחיצה לפתיחה'), tiles,
-      h('div', { id: 'lastAct', 'aria-live': 'polite', style: 'min-height:88px' }),
-      h('div', { class: 'section' }, [h('h2', { text: 'מה חשוב לדעת היום' }), upd]), today,
-      sectionHead('תמונת מצב פיקודית', null), brief, more, ask,
-      sectionHead('גישה מהירה', 'הכי שימושי'),
-      card('חיפוש חניך', 'מוצאים אדם בשניות', h('span', { class: 'arrow', text: '←' }), function () { go('soldiers'); }),
-      card('מעקבים לטיפול', 'מה צריך לעשות היום?', h('span', { class: 'arrow', text: '←' }), function () { go('followups'); }),
-      (C.mode === 'server' && C.role === 'viewer') ? null : card('אירוע נוכחות חדש', 'בחרו סוג פעילות וסמנו רק את החניכים שחסרים', h('span', { class: 'arrow', text: '←' }), function () { go('d/attendance/0'); }),
-      (C.mode === 'server' && C.role === 'viewer') ? null : card('מסע חדש', 'מזינים פרטי מסע ובוחרים מי חסר', h('span', { class: 'arrow', text: '←' }), function () { go('d/marches/0'); }),
-      (C.mode === 'server' && !isAdmin()) ? null : card('הוספת חניך', 'כרטיס חדש בכמה שניות', h('span', { class: 'arrow', text: '←' }), function () { go('soldier-new'); })
-    ].filter(Boolean), 'בית');
+    /* V3: scope-aware professional cockpit. Never invent metrics or send soldier
+       notes/identifiers to a model. Cards use only server-visible data. */
+    var hr = new Date().getHours();
+    var salutation = hr < 5 ? 'לילה טוב' : hr < 12 ? 'בוקר טוב' : hr < 17 ? 'צהריים טובים' : hr < 21 ? 'ערב טוב' : 'לילה טוב';
+    var me = S.who || {}, profileName = String(me.displayName || me.name || (C.me && C.me.name) || '').trim();
+    var firstName = profileName.split(/\s+/)[0];
+    if (!firstName || /^(משתמש|מפקד|admin|user)$/i.test(firstName)) firstName = '';
+    var isViewer = C.mode === 'server' && C.role === 'viewer';
+    var roleText = isAdmin() ? 'תמונת הקורס המורשית שלך' : 'המצב המקצועי של הלוחמים באחריותך';
+    function action(icon, title, sub, route, strong) {
+      return h('button', { class: 'v3-action' + (strong ? ' v3-action-main' : ''), type: 'button',
+        onclick: function () { go(route); } }, [
+          h('span', { class: 'v3-action-symbol', 'aria-hidden': 'true', text: icon }),
+          h('span', { class: 'v3-action-copy' }, [h('b', { text: title }), h('small', { text: sub })]),
+          h('span', { class: 'v3-arrow', 'aria-hidden': 'true', text: '←' })
+        ]);
+    }
+    function insightRoute(i) {
+      if (i.kind === 'trend' || i.kind === 'coverage' || i.kind === 'group_gap') return 'insight';
+      if (i.kind === 'attendance') return 'd/attendance';
+      return 'd/insights';
+    }
+    function insightNode(item, generated) {
+      var src = Array.isArray(item.source) ? item.source.map(function (x) { return SRC[x] || x; }).join(' · ') : '';
+      var win = item.window && (item.window.from || item.window.to) ? ' · ' + [item.window.from, item.window.to].filter(Boolean).join('–') : '';
+      var m = ['מבוסס על ' + Number(item.n) + ' תצפיות', src && 'מקור: ' + src, win, generated && 'עודכן ' + hhmm(generated)]
+        .filter(Boolean).join(' · ').replace(/ ·  · /g, ' · ');
+      var label = item.kind === 'trend' ? 'מגמה מקצועית' : item.kind === 'coverage' ? 'שלמות דיווחים' : 'נתון שכדאי לבדוק';
+      return h('button', { class: 'v3-finding', type: 'button', onclick: function () { go(insightRoute(item)); } }, [
+        h('span', { class: 'v3-finding-type', text: label }),
+        h('strong', { text: String(item.title || 'תובנה מקצועית') }),
+        h('span', { class: 'v3-finding-body', text: String(item.text || '') }),
+        h('small', { class: 'v3-finding-source', text: m }),
+        h('span', { class: 'v3-finding-link', text: 'לנתונים ולדוח ←' })
+      ]);
+    }
+    var stats = h('div', { class: 'v3-stats', 'aria-label': 'תמונת מצב מקצועית' }, [
+      h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('soldiers'); } },
+        [h('strong', { id: 'v3Soldiers', text: '—' }), h('span', { text: 'חניכים באחריותי' })]),
+      h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('d/insights'); } },
+        [h('strong', { id: 'v3Findings', text: '—' }), h('span', { text: 'תובנות מקצועיות' })]),
+      h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('insight'); } },
+        [h('strong', { id: 'v3NavCount', text: '—' }), h('span', { text: 'תוצאות ניווט מדווחות' })])
+    ]);
+    var peopleSpotlight = h('div', { class: 'v4-soldiers-grid', 'aria-live': 'polite' }, [skeleton(2)]);
+    var peopleLink = h('button', { class: 'v4-soldiers-all', type: 'button', onclick: function () { go('soldiers'); }, text: 'לכל כרטיסי הלוחמים ←' });
+    var findings = h('div', { class: 'v3-findings', 'aria-live': 'polite', 'aria-busy': 'true' }, [skeleton(2)]);
+    var updated = h('span', { class: 'v3-updated', text: 'בודק נתונים מקצועיים…' });
+    var root = h('div', { class: 'v3-home' }, [
+      h('section', { class: 'v3-home-hero', 'aria-label': 'המרחב המקצועי שלי' }, [
+        h('div', { class: 'v3-hero-top' }, [
+          h('span', { class: 'v3-eyebrow', text: 'MASLUL / המרחב המקצועי שלי' }),
+          h('span', { class: 'v3-hero-status', text: '● סביבת TEST' })
+        ]),
+        h('h1', { text: salutation + (firstName ? ', ' + firstName : '') }),
+        h('p', { class: 'v3-hero-desc', text: roleText + '. התוצאות, המגמות והפעולות החשובות — במקום אחד.' }),
+        h('div', { class: 'v3-hero-actions' }, [
+          !isViewer ? h('button', { type: 'button', class: 'v3-hero-primary', onclick: function () { go('entry'); }, text: '＋ הזנת תוצאה' }) : null,
+          h('button', { type: 'button', class: 'v3-hero-secondary', onclick: function () { go('insight'); }, text: '◈ דוחות ותובנות' }),
+          h('button', { type: 'button', class: 'v4-profile-hero', onclick: function () { go('soldiers'); }, text: '◉ כרטיסי הלוחמים שלי ←' })
+        ])
+      ]),
+      h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
+        h('h2', { text: 'כרטיסי הלוחמים שלי' }),
+        h('span', { class: 'v3-section-aside', text: 'לצפייה אישית בלחיצה' })
+      ]),
+      peopleSpotlight,
+      peopleLink,
+      h('div', { class: 'v3-section-title' }, [
+        h('h2', { text: 'התמונה שלך' }),
+        h('span', { class: 'v3-section-aside', text: 'נתונים בהיקף ההרשאה' })
+      ]), stats,
+      h('div', { class: 'v3-section-title' }, [h('h2', { text: 'כדאי לך לבדוק' }), updated]),
+      findings,
+      h('div', { class: 'v3-section-title' }, [h('h2', { text: 'גישה מהירה' }), h('span', { class: 'v3-section-aside', text: 'בלי לחפש בתפריטים' })]),
+      h('div', { class: 'v3-actions' }, [
+        !isViewer ? action('✎', 'הזנת ציונים', 'ניווט, כש״ג, קליעה ומבחנים', 'entry', true) : null,
+        action('◈', 'תובנות ודוחות', 'מגמות, השוואות והפקת דוח', 'insight', false),
+        action('◉', 'כרטיסי לוחמים', 'נתונים אישיים והתקדמות מקצועית', 'soldiers', false),
+        action('⌕', 'קליעה', 'תוצאות רגילה ויל״מ', 'insight/shoot', false)
+      ].filter(Boolean)),
+      h('div', { class: 'v3-section-title' }, [h('h2', { text: 'הכלים של המסלול' })]),
+      h('div', { class: 'v3-slim-links' }, [
+        action('🧭', 'ניווטים', 'תוצאות והשוואת אירועים', 'd/nav'),
+        action('🏃', 'כש״ג', 'ביצועים לפי רכיב', 'insight/fit'),
+        action('📝', 'מבחנים', 'מועדים וציונים סופיים', 'd/exams'),
+        action('📄', 'טופס קליטת לוחם', 'עדכון פרטי לוחם קיים; קליטה חדשה טרם חוברה', 'd/forms')
+      ])
+    ]);
+    mount('home', [root], 'בית');
     if (!S.course) return;
-    var cid = S.course.id, st = { soldiers: null, follow: 0, tasks: 0, overdue: 0, alerts: null };
-    function setK(sel, t) { var e = $(sel); if (e) e.textContent = t; }   // the home view may already be gone when a slow answer arrives (user navigated / logged out)
-    var pS = api('soldiers.list', { courseId: cid, opts: { active: true } }).then(function (r) { st.soldiers = r.ok ? r.data.length : null; setK('#k1', r.ok ? String(r.data.length) : '—'); });
-    var pF = Promise.all([api('followups.list', { courseId: cid, opts: {} }), api('tasks.indicators', { courseId: cid })]).then(function (r) { st.follow = r[0].ok ? r[0].data.filter(function (x) { return x.status === 'open'; }).length : 0; st.tasks = r[1].ok ? (r[1].data.my_open || 0) : 0; st.overdue = r[1].ok ? (r[1].data.my_overdue || r[1].data.overdue || 0) : 0; setK('#k2', (r[0].ok || r[1].ok) ? String(st.follow + st.tasks) : '—'); });
-    var pA = api('alerts.counts', { courseId: cid }).then(function (r) { st.alerts = r.ok ? r.data.open : null; var k = $('#k3'); if (!k) return; k.textContent = r.ok ? String(r.data.open) : '—'; if (r.ok && r.data.red > 0) k.style.color = '#c52d36'; });
-    /* live strip: the newest event / march as saved on the server (counts only inside the caller's scope; suppressed small groups stay hidden) */
-    Promise.all([api('attendance.events', { courseId: cid, opts: {} }), api('marches.list', { courseId: cid })]).then(function (r) {
-      var box = $('#lastAct'); if (!box) return; var line = function (t, x, date) { return x.counts_suppressed ? t + ' · ' + fmtD(date) + ' · מוסתר (קבוצה קטנה)' : t + ' · ' + fmtD(date) + ' · נוכחים ' + (x.present !== undefined ? x.present : x.participants) + ' מתוך ' + x.total; };
-      var ev = r[0].ok && r[0].data[0], mr = r[1].ok && r[1].data[0], rows = [];
-      if (ev) rows.push(line('אירוע נוכחות אחרון: ' + (ev.type_name || ''), ev, ev.event_date)); if (mr) rows.push(line('מסע אחרון: ' + (mr.location || ''), mr, mr.march_date));
-      if (!rows.length) rows.push('אין עדיין אירוע נוכחות או מסע להצגה.'); box.replaceChildren(h('div', { class: 'card', role: 'group', 'aria-label': 'פעילות אחרונה', style: 'display:block;margin:8px 0;min-height:72px;box-sizing:border-box' }, rows.map(function (t) { return h('p', { class: 'muted', style: 'margin:3px 0', text: t }); })));
-    });
-    var pI = api('analytics.insights', { courseId: cid, f: {} });
-    Promise.all([pS, pF, pA, pI]).then(function (all) {
-      var ins = all[3], items = [], reason = '', gen = '';
-      if (ins.ok) { items = ins.data.items || []; gen = ins.data.generated_at; if (ins.data.small_group) reason = 'אין עדיין מספיק נתונים לניתוח (קבוצה קטנה מ-5 — מוסתר מטעמי פרטיות).'; } else reason = ins.code === 'FORBIDDEN' ? 'אין הרשאה לתובנות.' : 'התובנות אינן זמינות כרגע. ' + msgOf(ins);
-      if (gen) upd.textContent = 'עודכן ' + hhmm(gen);
-      /* ONE contextual next action (counts are the same group/role-scoped numbers shown in the tiles above; no names, no per-person data) */
-      (function () { var b = $('#heroCta'), w = $('#heroWhy'); if (!b) return; var t = null;
-        if (st.overdue > 0) t = { why: st.overdue + ' משימות באיחור דורשות טיפול.', text: 'לטיפול במשימות באיחור ←', go: 'mgmt' };
-        else if (st.follow + st.tasks > 0) t = { why: 'יש ' + (st.follow + st.tasks) + ' מעקבים/משימות פתוחים.', text: 'לטיפול במעקבים הפתוחים ←', go: 'followups' };
-        else if (st.alerts > 0) t = { why: st.alerts + ' התראות פתוחות.', text: 'לצפייה בהתראות ←', go: 'd/alerts' };
-        if (!t) return; b.textContent = t.text; b.onclick = function () { go(t.go); }; if (w) w.textContent = t.why; })();
-      var by = function (k) { return items.filter(function (i) { return i.kind === k; }); };
-      var cards = [];
-      if (st.follow + st.tasks + st.overdue > 0) cards.push({ title: 'יש מעקבים פתוחים', text: st.follow + ' מעקבים אישיים' + (st.tasks ? ' ו-' + st.tasks + ' משימות פתוחות' : '') + (st.overdue ? ' (' + st.overdue + ' באיחור)' : '') + ' ממתינים לטיפול.', meta: 'מקור: מעקבים ומשימות · עודכן עכשיו', cta: 'למעקבים', go: 'followups' });
-      by('coverage').slice(0, 1).forEach(function (i) { cards.push({ title: i.title, text: i.text.length > 150 ? i.text.slice(0, 147) + '…' : i.text, meta: 'N=' + i.n + ' · ' + (gen ? 'עודכן ' + hhmm(gen) : ''), cta: 'להשלמת נתונים', go: 'more' }); });
-      by('trend').sort(function (x, y) { var a = parseTrend(x), b = parseTrend(y); return Math.abs(b ? +b.delta : 0) - Math.abs(a ? +a.delta : 0); }).slice(0, 1).forEach(function (i) { var t = parseTrend(i); cards.push({ title: i.title, text: i.text, chart: t ? miniChart(t) : null, meta: 'חלון ' + (i.window.from || '') + '–' + (i.window.to || '') + ' · N=' + i.n + ' · פרשנות תיאורית, לא סיבתית', cta: 'לכל התובנות', go: 'd/insights' }); });
-      if (cards.length < 3) by('attendance').slice(0, 1).forEach(function (i) { cards.push({ title: i.title, text: i.text, meta: 'N=' + i.n, cta: 'לנוכחות', go: 'd/attendance' }); });
-      today.replaceChildren(); today.setAttribute('aria-busy', 'false');
-      if (!cards.length) today.append(emptyBox(reason || 'אין כרגע פריטים הדורשים תשומת לב.')); else { cards.slice(0, 3).forEach(function (c) { today.append(insightCard(c)); }); if (reason) today.append(h('p', { class: 'muted', role: 'status', text: reason })); }
-      /* command summary — fixed, verified templates only */
-      brief.replaceChildren(); brief.setAttribute('aria-busy', 'false');
-      if (!items.length) { brief.append(emptyBox(reason || 'אין עדיין מספיק נתונים לניתוח.')); }
-      else {
-        var parts = [(st.soldiers !== null ? 'בקורס ' + st.soldiers + ' חניכים פעילים. ' : '')];
-        by('trend').forEach(function (i) { parts.push(i.text + ' '); }); by('attendance').slice(0, 1).forEach(function (i) { parts.push(i.text + ' '); });
-        parts.push('פתוחים כעת: ' + (st.follow + st.tasks) + ' מעקבים/משימות' + (st.alerts !== null ? ' ו-' + st.alerts + ' התראות' : '') + '.');
-        var cov = by('coverage')[0]; if (cov) parts.push(' כדאי לבדוק היום: ' + cov.title + '.');
-        var from = items.map(function (i) { return i.window && i.window.from; }).filter(Boolean).sort()[0], to = items.map(function (i) { return i.window && i.window.to; }).filter(Boolean).sort().pop(), nmin = Math.min.apply(null, items.map(function (i) { return i.n || 0; }).filter(Boolean));
-        brief.append(h('div', { class: 'card', style: 'display:block' }, [h('p', { text: parts.join('').trim(), style: 'line-height:1.7;margin:0 0 8px' }), h('p', { class: 'muted', style: 'margin:0', text: 'חלון: ' + (from || '—') + '–' + (to || '—') + ' · N≥' + (isFinite(nmin) ? nmin : '—') + ' · מקור: ' + Array.from(new Set([].concat.apply([], items.map(function (i) { return (i.source || []).map(function (x) { return SRC[x] || x; }); })))).join(', ') + ' · נבנה מתבניות וכללים קבועים (לא AI גנרטיבי). זו פרשנות תיאורית; אינה קובעת סיבה ואינה הערכה אישית.' })]));
+    var cid = S.course.id;
+    function live() { return root.isConnected && S.course && S.course.id === cid; }
+    function value(id, text) { if (!live()) return; var el = root.querySelector('#' + id); if (el) el.textContent = text; }
+    api('soldiers.list', { courseId: cid, opts: { active: true } }).then(function (r) {
+      if (!live()) return;
+      var count = r.ok && Array.isArray(r.data) ? r.data.length : null;
+      value('v3Soldiers', count === null ? '—' : String(count));
+      peopleSpotlight.replaceChildren();
+      if (count === null) {
+        peopleSpotlight.append(h('div', { class: 'v3-empty', role: 'status',
+          text: 'לא ניתן לטעון כרגע את כרטיסי הלוחמים. אפשר להיכנס לרשימה המלאה.' }));
+      } else if (!count) {
+        peopleSpotlight.append(h('div', { class: 'v3-empty', role: 'status',
+          text: 'עדיין לא שויכו לך לוחמים. כרטיסים יופיעו כאן לאחר הקליטה והשיבוץ.' }));
+      } else {
+        r.data.slice(0, 4).forEach(function (soldier) {
+          var soldierName = String(soldier.full_name || '').trim();
+          if (!soldierName || soldier.id == null) return;
+          peopleSpotlight.append(h('button', { class: 'v4-soldier-card', type: 'button',
+            onclick: function () { go('soldier/' + soldier.id); } }, [
+              avatar(soldierName, soldier.id),
+              h('span', { class: 'v4-soldier-card-copy' }, [
+                h('b', { text: soldierName }),
+                h('small', { text: 'כרטיס אישי · מצב מקצועי' })
+              ]),
+              h('span', { class: 'v4-soldier-card-arrow', 'aria-hidden': 'true', text: '←' })
+            ]));
+        });
       }
-      /* all insights (expandable) */
-      var det = h('details', { class: 'card', style: 'display:block' }, [h('summary', { text: 'מגמות וניתוח — לכל התובנות (' + items.length + ')', style: 'font-weight:800;min-height:44px;display:flex;align-items:center;cursor:pointer' })]);
-      if (!items.length) det.append(h('p', { class: 'muted', text: reason || 'אין תובנות להצגה.' }));
-      items.forEach(function (i) { var t = i.kind === 'trend' ? parseTrend(i) : null; det.append(h('div', { style: 'border-top:1px solid #e6e9eb;padding:10px 0' }, [h('h3', { text: i.title, style: 'margin:0 0 4px;font-size:14px' }), h('p', { text: i.text, style: 'margin:0 0 4px;font-size:13px;line-height:1.6' }), t ? miniChart(t) : null, h('p', { class: 'muted', style: 'margin:4px 0 0;font-size:12px', text: 'N=' + i.n + ' · מקור: ' + (i.source || []).map(function (x) { return SRC[x] || x; }).join(', ') + (i.caveat ? ' · הסתייגות: ' + i.caveat : '') + (i.formula ? ' · נוסחה: ' + i.formula : '') })])); });
-      var sup = ins.ok ? (ins.data.suppressed || []) : []; if (sup.length) det.append(h('p', { class: 'muted', style: 'font-size:12px', text: 'לא מוצג (' + sup.length + '): ' + sup.slice(0, 4).map(function (x) { return x.reason; }).join(' | ') }));
-      more.replaceChildren(det);
+      peopleLink.textContent = count === null ? 'לכל כרטיסי הלוחמים ←' : 'לכל ' + count + ' כרטיסי הלוחמים ←';
+    }).catch(function () {
+      value('v3Soldiers', '—');
+      if (live()) peopleSpotlight.replaceChildren(h('div', { class: 'v3-empty', role: 'status',
+        text: 'כרטיסי הלוחמים לא נטענו. אפשר לפתוח את הרשימה המלאה.' }));
     });
-    /* ask the system — rule-based assistant, not generative AI */
-    ask.append(sectionHead('שאל את המערכת', 'עוזר תובנות מבוסס נתונים'));
-    var qi = h('input', { class: 'search', id: 'askq', type: 'search', placeholder: 'למשל: מה נוכחות?', 'aria-label': 'שאלה לעוזר התובנות', maxlength: '500' }), out = h('div', { 'aria-live': 'polite', id: 'askout' }), chips = h('div', { class: 'filters' });
-    function doAsk(q) { if (!q.trim()) return; out.replaceChildren(skeleton(1)); api('ai.ask', { courseId: cid, question: q, include_private: false }).then(function (r) { out.replaceChildren(); if (!r.ok) { out.append(errBox(r)); return; } var d = r.data, box = h('div', { class: 'card', style: 'display:block' }); (d.facts || []).forEach(function (f) { box.append(h('p', { text: f.text, style: 'margin:0 0 6px' })); }); if (!(d.facts || []).length) box.append(h('p', { text: d.note || 'לא נמצאה תשובה.', style: 'margin:0 0 6px' })); box.append(h('p', { class: 'muted', style: 'margin:6px 0 0;font-size:12px', text: 'מקור: ' + ((d.sources || []).join(', ') || '—') + ' · עודכן ' + hhmm(new Date().toISOString()) + ' · עוזר מבוסס כללים; אין בו מודל שפה.' })); out.append(box); }); }
-    ['כמה חיילים בקורס?', 'מה נוכחות?', 'מה מצב ההתראות?'].forEach(function (q) { chips.append(h('button', { class: 'chip', type: 'button', text: q, onclick: function () { qi.value = q; doAsk(q); } })); });
-    var af = h('form', { novalidate: 'true' }, [qi, h('button', { class: 'secondary', type: 'submit', text: 'שאלו', style: 'margin-top:8px' })]); af.addEventListener('submit', function (e) { e.preventDefault(); doAsk(qi.value); });
-    ask.append(chips, af, out);
+    api('nav.summary', { courseId: cid }).then(function (r) {
+      if (!live()) return;
+      var count = r.ok && r.data && typeof r.data.count === 'number' ? r.data.count : null;
+      /* A small aggregate is not surfaced just because the source has a count. */
+      value('v3NavCount', count !== null && count >= 5 ? String(count) : '—');
+    }).catch(function () { value('v3NavCount', '—'); });
+    api('analytics.insights', { courseId: cid, f: {} }).then(function (r) {
+      if (!live()) return;
+      findings.replaceChildren();
+      findings.setAttribute('aria-busy', 'false');
+      if (!r.ok) {
+        updated.textContent = 'תובנות לא זמינות כרגע';
+        findings.append(h('div', { class: 'v3-empty', role: 'status', text: 'לא הצלחתי לטעון תובנות מקצועיות. התוצאות וכרטיסי הלוחמים עדיין זמינים.' }),
+          h('button', { class: 'secondary', type: 'button', onclick: function () { Home(); }, text: 'רענון תובנות' }));
+        return;
+      }
+      var data = r.data || {};
+      var items = Array.isArray(data.items) ? data.items.filter(function (i) {
+        return i && !i.suppressed && typeof i.n === 'number' && i.n >= 5 && typeof i.text === 'string';
+      }) : [];
+      /* Only verified N>=5 insight projections; no client-side analysis of raw people. */
+      var weight = { coverage: 0, trend: 1, group_gap: 2, distribution: 3, attendance: 4 };
+      items.sort(function (a, b) { return (weight[a.kind] === undefined ? 9 : weight[a.kind]) - (weight[b.kind] === undefined ? 9 : weight[b.kind]); });
+      value('v3Findings', String(items.length));
+      updated.textContent = data.generated_at ? 'נבדק ' + hhmm(data.generated_at) : 'נתוני שרת מאומתים';
+      if (!items.length) {
+        findings.append(h('div', { class: 'v3-empty' }, [
+          h('span', { class: 'v3-empty-icon', 'aria-hidden': 'true', text: '✧' }),
+          h('strong', { text: 'אין עדיין מספיק נתונים לתובנה מקצועית' }),
+          h('p', { text: 'כשיצטברו מדידות מאומתות בקבוצה מתאימה, יוצגו כאן מגמות והמלצות לפתיחת דוחות. לא נציג מסקנות שאין להן בסיס.' }),
+          !isViewer ? h('button', { class: 'secondary', type: 'button', onclick: function () { go('entry'); }, text: 'הזנת תוצאה ←' }) : null
+        ]));
+      } else {
+        items.slice(0, 3).forEach(function (i) { findings.append(insightNode(i, data.generated_at)); });
+        if (items.length > 3) findings.append(h('button', { class: 'secondary v3-show-all', type: 'button', onclick: function () { go('d/insights'); }, text: 'כל התובנות המקצועיות (' + items.length + ') ←' }));
+      }
+    }).catch(function () {
+      if (!live()) return;
+      findings.replaceChildren(h('div', { class: 'v3-empty', text: 'לא ניתן לטעון תובנות כרגע. אפשר להמשיך להזנת ציונים ולכרטיסי הלוחמים.' }));
+      findings.setAttribute('aria-busy', 'false');
+      updated.textContent = 'לא זמין';
+    });
   }
 
   /* ---------- TRAINEES ---------- */
@@ -224,8 +316,8 @@
     function chip(label, val) { return h('button', { class: 'chip' + (S.filter === val ? ' active' : ''), type: 'button', 'aria-pressed': S.filter === val ? 'true' : 'false', onclick: function () { S.filter = val; chips.replaceChildren.apply(chips, mk()); draw(); } , text: label }); }
     function mk() { return [chip('הכול', 'all')].concat(((S.org || {}).departments || []).map(function (d) { return chip(d.name.replace(/\s*\(זמני\)/, ''), d.id); })); }
     chips.replaceChildren.apply(chips, mk());
-    var head = h('div', { class: 'section' }, [h('h2', { text: 'חניכים' }), count]);
-    mount('soldiers', [head, (C.mode === 'server' && !isAdmin()) ? null : h('div', { class: 'btns', style: 'margin:0 0 10px' }, [h('button', { class: 'primary', type: 'button', text: '+ הוספת חניך', onclick: function () { go('soldier-new'); } })]), (C.mode === 'server' && !isAdmin()) ? null : h('div', { class: 'btns', style: 'margin:0 0 10px' }, [h('button', { class: 'secondary', type: 'button', id: 'fuLink', text: '☑ מעקבים אישיים', onclick: function () { go('followups'); } })]), q, chips, list], 'חניכים');
+    var head = h('div', { class: 'section' }, [h('h2', { text: 'הלוחמים שלי' }), count]);
+    mount('soldiers', [head, !isAdmin() ? null : h('div', { class: 'btns', style: 'margin:0 0 10px' }, [h('button', { class: 'primary', type: 'button', text: '+ הוספת חניך', onclick: function () { go('soldier-new'); } })]), q, chips, list], 'חניכים');
     list.append(skeleton(4));
     function draw() {
       var all = cache.soldiers || [], t = q.value.trim().toLowerCase(); S.q = q.value;
@@ -243,18 +335,20 @@
   }
 
   function SoldierCard(id) {
-    mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), skeleton(2)], 'כרטיס חניך');
+    mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), skeleton(2)], 'כרטיס לוחם');
     api('soldiers.card', { id: id }).then(function (r) {
-      if (!r.ok) { mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), errBox(r, function () { SoldierCard(id); })], 'כרטיס חניך'); return; }
+      if (!r.ok) { mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), errBox(r, function () { SoldierCard(id); })], 'כרטיס לוחם'); return; }
       var c = r.data, s = c.soldier, cancelled = s.record_status === 'cancelled';
       var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['פק״ל', s.pakal || '—'], ['תאריך גיוס', s.enlistment_date || '—']].forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
       var btns = h('div', { class: 'btns' });
+      if (isAdmin()) {
       btns.append(h('button', { class: 'primary', type: 'button', disabled: cancelled, text: 'עריכה', onclick: function () { SoldierForm(s); } }));
       if (cancelled) btns.append(h('button', { class: 'secondary', type: 'button', text: 'שחזור', onclick: function () { reasonDialog('שחזור חניך', false, function (reason, msg) { return api('soldiers.restore', { id: s.id, reason: reason }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x); msg.className = 'msg err'; return false; } toast('החניך שוחזר'); SoldierCard(s.id); }); }); } }));
       else btns.append(h('button', { class: 'danger', type: 'button', text: 'ביטול חניך', onclick: function () { reasonDialog('ביטול חניך', true, function (reason, msg) { return api('soldiers.cancel', { id: s.id, reason: reason }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x); msg.className = 'msg err'; return false; } toast('החניך בוטל'); SoldierCard(s.id); }); }); } }));
+      }
       var nav = c.navigation, extra = [];
       if (nav && nav.count !== undefined) extra.push(h('div', { class: 'card' }, [h('div', {}, [h('h3', { text: 'ניווט' }), h('p', { text: nav.count ? ('ממוצע ' + (nav.mean_display || '—') + ' · ' + nav.count + ' מבחנים') : 'עדיין אין מבחני ניווט' })])]));
-      var priv = h('div', { id: 'priv' }, skeleton(1)), progBox = h('div', { id: 'progBox' }, skeleton(1)), emBox = h('div', { id: 'emBox' }), fuBox = (C.mode === 'server' && !isAdmin()) ? null : h('div', { id: 'fuCardBox' }, skeleton(1)); mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), h('div', { class: 'shero', id: 'sHero' }, [avatar(s.full_name, s.id, true), h('div', { class: 'shero-t' }, [h('h2', { text: s.full_name }), h('p', { text: [(c.department_name || '').replace(/\s*\(זמני\)/, ''), (c.team_name || '').replace(/\s*\(זמני\)/, '')].filter(Boolean).join(' · ') })]), cancelled ? status('מבוטל', true) : status(s.active ? 'פעיל' : 'לא פעיל', !s.active)]), h('div', { class: 'card kvcard', style: 'display:block' }, [kv]), isAdmin() ? emBox : null, btns, progBox].filter(Boolean).concat(extra, [fuBox, priv]).filter(Boolean), s.full_name); if (isAdmin()) emergencyBlock(s, emBox); SoldierExtras(s, priv, cancelled); soldierProgress(s, progBox); if (fuBox) soldierFollowups(s, fuBox, cancelled);
+      var priv = h('div', { id: 'priv' }, skeleton(1)), progBox = h('div', { id: 'progBox' }, skeleton(1)), emBox = h('div', { id: 'emBox' }), fuBox = null; mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), h('div', { class: 'shero', id: 'sHero' }, [avatar(s.full_name, s.id, true), h('div', { class: 'shero-t' }, [h('h2', { text: s.full_name }), h('p', { text: [(c.department_name || '').replace(/\s*\(זמני\)/, ''), (c.team_name || '').replace(/\s*\(זמני\)/, '')].filter(Boolean).join(' · ') })]), cancelled ? status('מבוטל', true) : status(s.active ? 'פעיל' : 'לא פעיל', !s.active)]), h('div', { class: 'card kvcard', style: 'display:block' }, [kv]), isAdmin() ? emBox : null, isAdmin() ? btns : null, progBox].filter(Boolean).concat(extra, [fuBox, priv]).filter(Boolean), s.full_name); if (isAdmin()) emergencyBlock(s, emBox); SoldierExtras(s, priv, cancelled); soldierProgress(s, progBox); if (fuBox) soldierFollowups(s, fuBox, cancelled);
     });
   }
   /* ---------- soldier card extras (batch 4): reassign / active, private notes, assessments, favourite, emergency contact ---------- */
@@ -275,23 +369,23 @@
   }
   function SoldierExtras(s, box, cancelled) {
     var cid = S.course.id, reload = function () { SoldierCard(s.id); };
-    box.replaceChildren(sectionHead('פעולות נוספות', null));
-    var bar = h('div', { class: 'btns', style: 'margin-top:0' }); box.append(bar);
+    box.replaceChildren(sectionHead('ניהול כרטיס לוחם', null));
+    var bar = h('div', { class: 'btns', style: 'margin-top:0' }); if (isAdmin()) box.append(bar);
     if (isAdmin()) bar.append(h('button', { class: 'secondary', type: 'button', id: 'favBtn', text: '☆ מועדף', onclick: function (e) { var b = e.currentTarget; busy(b, true); api('favorites.toggle', { courseId: cid, soldierId: s.id }).then(function (r) { busy(b, false); if (!r.ok) { toast(msgOf(r), 'err'); return; } toast(r.data && r.data.favorite ? 'נוסף למועדפים' : 'הוסר מהמועדפים'); b.textContent = (r.data && r.data.favorite ? '★' : '☆') + ' מועדף'; }); } }));
     if (isAdmin()) api('favorites.list', { courseId: cid }).then(function (r) { if (r.ok && (r.data || []).some(function (f) { return f.soldier_id === s.id; })) $('#favBtn').textContent = '★ מועדף'; });
-    if (!cancelled) {
+    if (isAdmin() && !cancelled) {
       bar.append(h('button', { class: 'secondary', type: 'button', text: 'שינוי שיוך', onclick: function () {
         var dep = h('select', { id: 'rsDep' }, ((S.org || {}).departments || []).map(function (d) { return h('option', { value: d.id, text: d.name.replace(/\s*\(זמני\)/, '') }); })), team = h('select', { id: 'rsTeam' }), rs = h('input', { id: 'rsWhy' }), ex = h('input', { id: 'rsEx', type: 'checkbox', style: 'width:auto;min-height:24px' });
         function teams() { team.replaceChildren.apply(team, (S.org.teams || []).filter(function (t) { return t.department_id === dep.value; }).map(function (t) { return h('option', { value: t.id, text: t.name.replace(/\s*\(זמני\)/, '') }); })); } dep.value = s.department_id; dep.addEventListener('change', teams); teams(); team.value = s.team_id;
         dialog('שינוי שיוך חניך', [field('מחלקה', dep), field('צוות', team), field('סיבה (חובה)', rs), field('חריג מאושר (אחרי תחילת הקורס)', ex)], function (msg) { if (!rs.value.trim()) { msg.textContent = 'יש לציין סיבה.'; msg.className = 'msg err'; return false; } return api('soldiers.reassign', { id: s.id, target: { department_id: dep.value, team_id: team.value, approved_exception: ex.checked }, expected_updated_at: s.updated_at, reason: rs.value.trim() }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x) + (x.code === 'CONFLICT' ? ' — רעננו את הכרטיס.' : ''); msg.className = 'msg err'; return false; } cache.soldiers = null; toast('השיוך עודכן'); reload(); }); }, 'שמירה'); } }));
     }
-    bar.append(h('button', { class: 'secondary', type: 'button', text: s.active ? 'סימון כלא פעיל' : 'סימון כפעיל', onclick: function () { var rs = h('input', { id: 'saWhy' }); dialog(s.active ? 'סימון כלא פעיל' : 'סימון כפעיל', [field('סיבה (חובה)', rs)], function (msg) { if (!rs.value.trim()) { msg.textContent = 'יש לציין סיבה.'; msg.className = 'msg err'; return false; } return api('soldiers.setActive', { id: s.id, active: !s.active, expected_updated_at: s.updated_at, reason: rs.value.trim() }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x) + (x.code === 'CONFLICT' ? ' — רעננו את הכרטיס.' : ''); msg.className = 'msg err'; return false; } cache.soldiers = null; toast('הסטטוס עודכן'); reload(); }); }, 'שמירה', !s.active ? false : true); } }));
+    if (isAdmin()) bar.append(h('button', { class: 'secondary', type: 'button', text: s.active ? 'סימון כלא פעיל' : 'סימון כפעיל', onclick: function () { var rs = h('input', { id: 'saWhy' }); dialog(s.active ? 'סימון כלא פעיל' : 'סימון כפעיל', [field('סיבה (חובה)', rs)], function (msg) { if (!rs.value.trim()) { msg.textContent = 'יש לציין סיבה.'; msg.className = 'msg err'; return false; } return api('soldiers.setActive', { id: s.id, active: !s.active, expected_updated_at: s.updated_at, reason: rs.value.trim() }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x) + (x.code === 'CONFLICT' ? ' — רעננו את הכרטיס.' : ''); msg.className = 'msg err'; return false; } cache.soldiers = null; toast('הסטטוס עודכן'); reload(); }); }, 'שמירה', !s.active ? false : true); } }));
     /* private notes */
-    var nb = h('div', { id: 'notesBox' }), ab = h('div', { id: 'assessBox' }); if (isAdmin()) box.append(sectionHead('הערות פרטיות', null), nb); box.append(sectionHead('הערכות מפקד', null), ab);
+    var nb = h('div', { id: 'notesBox' }), ab = h('div', { id: 'assessBox' }); if (isAdmin()) box.append(sectionHead('הערת מפקד', null), nb); box.append(sectionHead('הערכות מקצועיות', null), ab);
     function loadNotes() { api('notes.list', { courseId: cid, soldierId: s.id }).then(function (r) { nb.replaceChildren(h('button', { class: 'secondary', type: 'button', text: '+ הערה פרטית', onclick: function () { var ta = h('textarea', { id: 'pnTxt' }); dialog('הערה פרטית', [field('הערה', ta)], function (msg) { if (!ta.value.trim()) { msg.textContent = 'הערה ריקה.'; msg.className = 'msg err'; return false; } return api('notes.save', { courseId: cid, data: { soldier_id: s.id, note_text: ta.value.trim() } }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x); msg.className = 'msg err'; return false; } toast('נשמר'); loadNotes(); }); }, 'שמירה'); } })); if (!r.ok) { nb.append(errBox(r)); return; } if (!(r.data || []).length) nb.append(emptyBox('אין הערות.')); (r.data || []).forEach(function (n) { nb.append(card(n.note_text, fmtD(n.created_at) + (n.revision > 1 ? ' · גרסה ' + n.revision : ''), null)); }); }); }
     function loadAssess() { api('assess.list', { courseId: cid, soldierId: s.id }).then(function (r) { ab.replaceChildren(h('button', { class: 'secondary', type: 'button', text: '+ הערכה', onclick: function () { var st = h('textarea', { id: 'asSt' }), im = h('textarea', { id: 'asIm' }), dm = h('input', { id: 'asDm' }); dialog('הערכת מפקד', [field('חוזקות', st), field('נקודות לשיפור', im), field('תחום', dm)], function (msg) { if (!st.value.trim() && !im.value.trim()) { msg.textContent = 'נדרשת חוזקה או נקודה לשיפור.'; msg.className = 'msg err'; return false; } return api('assess.add', { courseId: cid, data: { soldier_id: s.id, strengths: st.value.trim(), improvement_areas: im.value.trim(), domain: dm.value.trim() } }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x); msg.className = 'msg err'; return false; } toast('נשמר'); loadAssess(); }); }, 'שמירה'); } })); if (!r.ok) { ab.append(errBox(r)); return; } if (!(r.data || []).length) ab.append(emptyBox('אין הערכות.')); (r.data || []).forEach(function (a) { ab.append(card((a.domain || 'הערכה') + ' · ' + fmtD(a.assessment_date), [a.strengths && 'חוזקות: ' + a.strengths, a.improvement_areas && 'לשיפור: ' + a.improvement_areas].filter(Boolean).join(' | '), null)); }); }); }
     if (isAdmin()) loadNotes(); loadAssess();
-    bar.append(h('button', { class: 'secondary', type: 'button', id: 'privFile', text: 'תיק פרטי מאוחד', onclick: function () { var out = h('div', { 'aria-live': 'polite' }, [skeleton(2)]); dialog('תיק פרטי — ' + s.full_name, [out], function () { }, 'סגירה'); api('soldiers.private', { courseId: cid, soldierId: s.id }).then(function (r) { out.replaceChildren(); if (!r.ok) { out.append(errBox(r)); return; } var d = r.data || {}; out.append(h('p', { class: 'muted', text: 'מידע אישי — מוצג רק כאן, אינו נכלל בסיכומים קבוצתיים.' }), h('h3', { text: 'מועדף: ' + (d.favorite ? 'כן' : 'לא') }), h('h3', { text: 'הערות פרטיות (' + (d.notes || []).length + ')' })); (d.notes || []).forEach(function (n) { out.append(h('p', { text: (n.created_at ? String(n.created_at).slice(0, 10) + ' · ' : '') + (n.text || n.note || '') })); }); out.append(h('h3', { text: 'מעקבים אישיים (' + (d.follow_ups || []).length + ')' })); (d.follow_ups || []).forEach(function (f) { out.append(h('p', { text: f.what_to_check + (f.due_date ? ' · עד ' + String(f.due_date).slice(0, 10) : '') + ' · ' + ({ open: 'פתוח', done: 'הושלם', cancelled: 'בוטל' }[f.status] || f.status) })); }); out.append(h('h3', { text: 'הערכות מפקד (' + (d.assessments || []).length + ')' })); (d.assessments || []).forEach(function (a) { out.append(h('p', { text: (a.text || a.note || a.assessment || '') })); }); }); } }));
+
   }
   /* Emergency contact — top of the soldier card, admin only (the server's emergency.get is private.read; nothing here widens access). A valid number gets a real tel: link: the phone's dialer opens on tap and the person confirms the call — nothing ever dials by itself. */
   function telHref(raw) { var d = String(raw || '').replace(/[\s\-().]/g, ''); return /^\+?\d{8,15}$/.test(d) ? 'tel:' + d : null; }
@@ -313,6 +407,7 @@
     dialog(title, [field(required ? 'סיבה (חובה)' : 'סיבה (לא חובה)', ta)], function (msg) { if (required && !ta.value.trim()) { msg.textContent = 'יש לציין סיבה.'; msg.className = 'msg err'; return false; } return run(ta.value.trim(), msg); }, 'אישור', required);
   }
   function SoldierForm(s) {
+    if (!isAdmin()) { toast('עריכת פרטי לוחם — למנהל בלבד', 'err'); return Soldiers(); }
     var edit = !!s, f = h('form', { novalidate: 'true' }), msg = h('div', { role: 'alert' });
     var name = h('input', { id: 'fName', value: s ? s.full_name : '', autocomplete: 'off' }), pn = h('input', { id: 'fPn', inputmode: 'numeric', dir: 'ltr', value: s ? s.personal_number : '', maxlength: '12' }), gender = h('select', { id: 'fGender' }, [h('option', { value: 'M', text: 'זכר' }), h('option', { value: 'F', text: 'נקבה' })]);
     if (s) gender.value = s.gender; var pakal = h('input', { id: 'fPakal', value: s ? s.pakal : '' }), reason = h('input', { id: 'fReason' });
@@ -371,18 +466,47 @@
   }
 
   /* ---------- MORE ---------- */
+  /* V3: professional-only discoverability. Legacy routes remain for rollback,
+     but general meetings, CRM tasks, medical and document hubs are not advertised. */
   var DOMAINS = [
-    ['ביצוע ומעקב', [['👥', 'חניכים', 'כרטיסים, הוספה, עריכה, ביטול ושחזור', 'soldiers', true], ['☑', 'מעקבי חניכים', 'מעקבים אישיים של חניכים', 'followups', true], ['📅', 'נוכחות ואירועים', 'אירועים, היעדרויות, יציאות מוקדמות', 'd/attendance', true], ['⚠', 'התראות', 'התראות פתוחות וטיפול בהן', 'd/alerts', true], ['🗓', 'ניהול וישיבות', 'סיכומי ישיבות, כל המשימות ומשימות באחריותי', 'mgmt', true], ['📊', 'לוח קורס', 'סקירה קבוצתית, מחלקות/צוותים והשוואת קורסים', 'd/dash', true], ['🧠', 'תמונת מצב קבוצתית', 'מדדים ותובנות ברמת קבוצה בלבד', 'd/insights', true], ['🏃', 'כשירות גופנית', 'הזנת מבחן וציונים', 'd/fitness', true], ['🧭', 'ניווט', 'מבחני ניווט', 'd/nav', true], ['🎯', 'קליעה', 'תוצאות קליעה', 'd/mk', true], ['📝', 'מבחנים עיוניים', 'ניסיונות ותוצאות', 'd/exams', true], ['🥾', 'מסעות', 'מסעות ותוצאות', 'd/marches', true], ['🩺', 'כשירות מבצעית', 'סטטוס כשירות ומגבלות', 'd/readiness', true], ['🏅', 'אירועים והישגים', 'אירועים והישגים לחניך', 'd/events', true], ['🎖', 'הסמכות', 'הגדרת הסמכות ויעדים', 'd/qual', true], ['🗒', 'הערות פרטיות', 'הערות מפקד', 'd/notes', true]]],
-    ['דוחות ונתונים', [['📊', 'תובנות ודוחות', 'ניתוח אירוע ניווט, מגמות, PDF ו-Excel', 'insight', true], ['📄', 'דוחות וייצוא', 'תצוגה קבוצתית בלבד (N≥5); ייצוא חסום', 'd/reports', true], ['📎', 'ייבוא ומסמכים', 'ייבוא CSV עם תצוגה מקדימה, אישור וביטול', 'd/imports', true], ['📑', 'מסמכים וקישורים', 'בקשות קישור, אישורן וראיות להסמכות', 'd/docs', true], ['ℹ️', 'אודות / מידע מקצועי', 'טבלאות ניקוד כש״ג — לקריאה בלבד', 'd/fitref', true], ['🔎', 'OCR לבדיקה', 'טיוטות חילוץ ואישור שורה-שורה (מנהל)', 'd/ocr', true], ['✉', 'טפסי חיילים', 'קישורי טפסים ואישור עדכונים', 'd/forms', true], ['✔', 'תיקונים', 'בקשות תיקון ואישורן', 'd/corrections', true]]],
-    ['ניהול', [['🏫', 'קורסים', 'יצירה, ארכוב, פתיחה מחדש', null, false], ['🔐', 'משתמשים וקורסים', 'משתמשים, תפקידים וקורס חדש', 'd/admin', true], ['🧩', 'שיוך מפקדים', 'שיוך מפקד לקורס, מחלקה או צוות', 'd/assign', true], ['🏷', 'שמות מחלקות וצוותים', 'שינוי שמות יחידות', 'd/org', true], ['⚙', 'הגדרות', 'פרמטרים מקצועיים והיסטוריה', 'd/settings', true], ['💾', 'גיבוי ובדיקות מערכת', 'גיבוי, Preflight', 'd/backup', true], ['📜', 'יומן פעולות', 'Audit', 'd/audit', true], ['📈', 'סיכומי תחומים', 'סיכומים קבוצתיים לכל תחום', 'd/summaries', true], ['🧮', 'גרסאות ניקוד כש״ג', 'טיוטה, אימות ואישור טבלאות', 'd/fitadmin', true], ['📥', 'ייבוא ו-OCR', 'ייבוא קבצים וטיוטות OCR', null, false]]]
+    ['ציונים והתקדמות', [
+      ['🧭', 'ניווטים', 'הזנה, ציונים והשוואה', 'd/nav', true],
+      ['🏃', 'כש״ג', 'תוצאות וביצועים לפי רכיב', 'd/fitness', true],
+      ['🎯', 'קליעה', 'מטווחים, רגילה ויל״מ', 'd/mk', true],
+      ['📝', 'מבחנים', 'מועדים וציונים סופיים', 'd/exams', true],
+      ['🥾', 'מסעות', 'השתתפות ומדדים מקצועיים', 'd/marches', true],
+      ['📅', 'נוכחות', 'נוכחות באירועים מקצועיים בלבד', 'd/attendance', true],
+      ['🎖', 'הסמכות', 'הסמכות מקצועיות', 'd/qual', true]
+    ]],
+    ['תובנות, דוחות וכרטיסים', [
+      ['◈', 'מרכז תובנות ודוחות', 'מדדים, מגמות ודוחות מקצועיים', 'insight', true],
+      ['📄', 'דוחות וייצוא', 'תצוגה מקדימה וייצוא בהתאם להרשאה', 'd/reports', true],
+      ['📊', 'תמונת מצב קבוצתית', 'ניתוח בהיקף ההרשאה', 'd/insights', true],
+      ['🎯', 'ניתוח קליעה', 'ניתוח רגילה ויל״מ', 'insight/shoot', true],
+      ['🏃', 'ניתוח כש״ג', 'התפלגויות ומגמות', 'insight/fit', true],
+      ['📘', 'טבלאות ייחוס לכש״ג', 'טבלאות הניקוד ומצב אישורן — לקריאה בלבד', 'd/fitref', true],
+      ['👥', 'כרטיסי לוחמים', 'פרטים, ציר זמן מקצועי והערות מפקד', 'soldiers', true],
+      ['✉', 'טופס קליטת לוחם', 'עדכון פרטי לוחם קיים; קליטה חדשה טרם חוברה', 'd/forms', true],
+      ['🗒', 'הערות מפקד', 'הערות מקצועיות בהרשאה בלבד', 'd/notes', true]
+    ]],
+    ['ניהול מערכת', [
+      ['🔐', 'משתמשים והרשאות', 'חשבונות והרשאות מפקדים', 'd/admin', true],
+      ['🧩', 'שיוך מפקדים ללוחמים', 'שיוך לפי מסגרת והרשאה', 'd/assign', true],
+      ['🏷', 'הגדרת מסגרות', 'שיוכים ושמות', 'd/org', true],
+      ['⚙', 'הגדרות מקצועיות', 'הגדרות הקורס וכללי הניקוד', 'd/settings', true],
+      ['🧮', 'טבלאות ניקוד', 'עדכון גרסאות ניקוד מאושר', 'd/fitadmin', true],
+      ['✔', 'אישור תיקונים', 'בקשות תיקון תוצאות', 'd/corrections', true],
+      ['📜', 'יומן פעילות', 'היסטוריית עדכונים', 'd/audit', true],
+      ['💾', 'גיבוי ובדיקות מערכת', 'גיבוי, שחזור ואימות מערכת למנהל', 'd/backup', true]
+    ]]
   ];
   function More() {
-    var nodes = [sectionHead('עוד', null)], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { 'aria-live': 'polite' });
+    var nodes = [sectionHead('תובנות ודוחות', 'תמונה מקצועית בכל רגע'), card('◈ מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', h('span', { class: 'arrow', text: '←' }), function () { go('insight'); }), card('📈 מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', h('span', { class: 'arrow', text: '←' }), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null)], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { 'aria-live': 'polite' });
     if (S.courses.length > 1) { var sel = h('select', { id: 'courseSel', 'aria-label': 'קורס' }, S.courses.map(function (c) { return h('option', { value: c.id, text: c.name }); })); sel.value = S.course.id; sel.addEventListener('change', function () { S.course = S.courses.filter(function (c) { return c.id === sel.value; })[0]; cache.soldiers = null; loadContext().then(function () { toast('הקורס הוחלף'); More(); }); }); nodes.push(field('קורס פעיל', sel)); }
     nodes.push(q, out);
     function draw() {
       var t = q.value.trim(); out.replaceChildren();
-      DOMAINS.forEach(function (g) { var items = g[1].filter(function (i) { return (i[3] !== 'd/access' || (C.mode === 'server' && isAdmin())) && (!t || (i[1] + ' ' + i[2]).includes(t)); }); if (!items.length) return; out.append(sectionHead(g[0], null));
+      DOMAINS.forEach(function (g) { if (g[0] === 'ניהול מערכת' && !isAdmin()) return; var items = g[1].filter(function (i) { return (i[3] !== 'd/access' || (C.mode === 'server' && isAdmin())) && (!t || (i[1] + ' ' + i[2]).includes(t)); }); if (!items.length) return; out.append(sectionHead(g[0], null));
         items.forEach(function (i) { var right = i[4] ? h('span', { class: 'arrow', text: '←' }) : h('span', { class: 'badge', text: 'בהכנה' });
           var d = h('div', { class: 'tile' }, [h('i', { text: i[0], 'aria-hidden': 'true' }), h('div', {}, [h('h3', { text: i[1] }), h('p', { text: i[4] ? i[2] : i[2] + ' · טרם הועבר למסך מובנה' })])]);
           var b = h('button', { class: 'card' + (i[4] ? '' : ' off'), type: 'button', 'aria-disabled': i[4] ? null : 'true', onclick: function () { if (i[4]) go(i[3]); else toast('המסך הזה עדיין בהכנה', 'err'); } }, [d, right]); out.append(b); }); });
@@ -422,16 +546,16 @@
     if (!S.course) { var adm = C.cf && isAdmin(), emp = [h('div', { class: 'hero' }, [h('small', { text: adm ? 'שלב ראשון' : 'ממתינים להגדרה' }), h('h1', { text: adm ? 'הסביבה מוכנה — חסר רק קורס' : 'עדיין אין קורס זמין עבורכם' }),
         h('p', { id: 'heroWhy', text: adm ? 'אין עדיין נתונים בסביבת הבדיקה המשותפת. טענו קורס סינתטי כדי שכל ארבע הלשוניות יתמלאו בנתונים מומצאים, ואז אפשר להזמין מפקדים.' : 'החשבון שלכם פעיל, אך המנהל טרם שייך אתכם לקורס. פנו אליו; לא נדרשת פעולה נוספת מצדכם.' })])];
       if (adm) { emp[0].append(h('button', { class: 'primary', id: 'seedBtn', type: 'button', text: 'טעינת קורס סינתטי (נתונים מומצאים בלבד)', onclick: function () { this.disabled = true; this.setAttribute('aria-busy', 'true'); var b = this; api('gw:seed', {}).then(function (x) { if (!x.ok) { b.disabled = false; b.removeAttribute('aria-busy'); toast(msgOf(x), 'err'); return; } toast('הקורס הסינתטי נטען'); location.reload(); }); } }));
-        emp.push(sectionHead('מה יקרה אחרי הטעינה', null), card('חניכים וצוותים', 'רשימה, חיפוש וסינון לפי מחלקה', null), card('מעקבים ומסעות', 'משימות, מסע עם חסרים ועריכת משתתפים אחרי שמירה', null), card('הזמנת מפקדים', 'בלשונית "עוד" → אישור בקשות; כל מפקד רואה רק את הצוות שלו', null)); }
+        emp.push(sectionHead('מה יקרה אחרי הטעינה', null), card('חניכים וצוותים', 'רשימה, חיפוש וסינון לפי מחלקה', null), card('תוצאות מקצועיות', 'הזנת ניווט, כש״ג, מבחנים וקליעה; כרטיסי לוחמים ותובנות', null), card('הזמנת מפקדים', 'בלשונית "עוד" → אישור בקשות; כל מפקד רואה רק את הצוות שלו', null)); }
       mount('home', emp); return; }
     var m = /^soldier\/(.+)$/.exec(r); if (m) return SoldierCard(m[1]); var mt = /^meeting\/(.+)$/.exec(r); if (mt) return MeetingView(mt[1]); if (r === 'mgmt') return Mgmt(); if (r === 'entry') return EntryHub(); if (r === 'insight') return InsightHub(); if (r === 'insight/shoot') return ShootInsight(); if (r === 'insight/fit') return FitInsight(); var ie = /^insight\/exam\/([A-Za-z0-9-]+)$/.exec(r); if (ie) return ExamInsight(ie[1]); var ci = /^insight\/course(?:\/([a-z]+))?$/.exec(r); if (ci) return CourseInsight(ci[1] || 'all'); var ni = /^insight\/nav\/([^\/]+)\/(\d{4}-\d{2}-\d{2})(?:\/([^\/]+))?$/.exec(r); if (ni) return NavInsight(ni[1], ni[2], ni[3]); if (r === 'followups' || r === 'tasks') return Tasks(); var fn = /^followup-new\/(.+)$/.exec(r); if (fn) return FollowForm(fn[1]); var dm = /^d\/([a-z]+)(?:\/(\d+))?$/.exec(r); if (dm) return dm[2] === undefined ? Domain(dm[1]) : DomainForm(dm[1], +dm[2]); (ROUTES[r] || Home)();
   }
   /* Read warm-up (server mode only): the data a tab needs is requested on touch-down (before the click completes) and once when the app is ready; the client's short read memo hands it over, so the screen paints real content instead of a skeleton. Reads only, same arguments as the screens use. */
-  var WARM = { soldiers: [['soldiers.list', { opts: {} }]], tasks: [['followups.list', { opts: {} }], ['tasks.list', { opts: {} }], ['soldiers.list', { opts: {} }]] };
+  var WARM = { soldiers: [['soldiers.list', { opts: {} }]] };
   function warm(tab) { if (C.mode !== 'server' || !S.course || !WARM[tab]) return; WARM[tab].forEach(function (w) { var a = { courseId: S.course.id, opts: w[1].opts }; api(w[0], a, 'direct'); }); }
   document.querySelectorAll('.tab').forEach(function (b) { b.addEventListener('pointerdown', function () { warm(b.dataset.go); }, { passive: true }); b.addEventListener('click', function () { go(b.dataset.go); }); });
   window.addEventListener('hashchange', function () { if (dlgGuard.skip > 0) { dlgGuard.skip--; return; } render(); });
   window.__app = { api: function (m, a) { return api(m, a, 'direct'); },   /* test hook: calls through it are recorded as DIRECT (not UI) in the evidence ledger */ state: S, insightProvider: INSIGHT, groupSafePayload: groupSafePayload };
   view.replaceChildren(skeleton(3));
-  C.ready.then(loadContext).then(function () { $('#ctx').textContent = ctxLine(); render(); setTimeout(function () { warm('soldiers'); warm('tasks'); }, 400); }).catch(function (e) { view.replaceChildren(errBox(e && e.message ? e : { message: 'לא ניתן לטעון את האפליקציה.' }, function () { location.reload(); })); });
+  C.ready.then(loadContext).then(function () { $('#ctx').textContent = ctxLine(); render(); setTimeout(function () { warm('soldiers'); }, 400); }).catch(function (e) { view.replaceChildren(errBox(e && e.message ? e : { message: 'לא ניתן לטעון את האפליקציה.' }, function () { location.reload(); })); });
 })();

@@ -8,14 +8,37 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port, b = await chromium.launch(), errs = [], perf = {}; let n = 0; const ok = m => console.log('ok', ++n, m);
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  const open = async (w, opts) => { const c = await b.newContext(Object.assign({ viewport: { width: w || 390, height: 800 } }, opts || {})); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForFunction(() => document.getElementById('k1') && /\d/.test(document.getElementById('k1').textContent)); return p; };
+  const open = async (w, opts) => { const c = await b.newContext(Object.assign({ viewport: { width: w || 390, height: 800 } }, opts || {})); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForFunction(() => document.getElementById('v3Soldiers') && /\d/.test(document.getElementById('v3Soldiers').textContent)); return p; };
   const noOverflow = async (p, m) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'overflow ' + m);
-  // 1. contextual hero CTA: ONE primary next action, deep-links to a real screen
-  { const p = await open(390); await p.waitForFunction(() => document.getElementById('heroCta') && document.getElementById('heroCta').textContent !== 'מעבר לרשימת החניכים ←', null, { timeout: 8000 }).catch(() => {}); const t = await p.textContent('#heroCta'), why = await p.textContent('#heroWhy');
-    assert.equal(await p.locator('.hero .primary').count(), 1, 'exactly one primary CTA in the hero'); assert.ok(t.length > 4 && why.length > 4); const before = await p.evaluate(() => location.hash); await p.click('#heroCta'); await p.waitForFunction(h => location.hash !== h, before); const hash = await p.evaluate(() => location.hash); assert.ok(/\#\/(tasks|followups|mgmt|d\/alerts|soldiers)/.test(hash), hash); await p.waitForSelector('#view h1, #view h2'); ok('home has ONE contextual CTA ("' + t + '") that opens the real next screen (' + hash + ')'); await p.context().close(); }
-  // 2. home insights are group-level (N>=5), at most 3 cards, no soldier names anywhere on the home DOM
-  { const p = await open(390); await p.waitForFunction(() => !document.querySelector('#today[aria-busy=true]'), null, { timeout: 8000 }); const names = await p.evaluate(async () => (await window.__app.api('soldiers.list', { courseId: (await window.__app.api('courses.list', {})).data[0].id, opts: {} })).data.map(s => s.full_name)); const txt = await p.textContent('#view');
-    assert.ok(names.length >= 50); assert.deepEqual(names.filter(x => txt.includes(x)), [], 'no trainee name on the home screen'); const cards = await p.locator('#today .card, #deep .card').count(); assert.ok(cards <= 6 && cards >= 1, 'cards=' + cards); const ns = [...txt.matchAll(/N=(\d+)/g)].map(m => +m[1]); assert.ok(ns.every(x => x >= 5), 'every shown insight has N>=5: ' + ns.join(',')); ok('home: group-level insights only (N≥5: ' + ns.join(',') + '), no individual names'); await p.context().close(); }
+  // 1. owner-approved Palette A is visible in the REAL app DOM, not only a mockup.
+  { const p = await open(390);
+    const palette = await p.evaluate(() => { const hero = document.querySelector('.v3-home-hero'),
+      cta = document.querySelector('.v3-hero-primary'), cs = getComputedStyle(hero);
+      return {hero:cs.backgroundColor, top:cs.borderTopColor, width:cs.borderTopWidth,
+        text:getComputedStyle(hero.querySelector('h1')).color, primary:getComputedStyle(cta).backgroundColor}; });
+    assert.equal(palette.hero,'rgb(255, 255, 255)');
+    assert.equal(palette.top,'rgb(180, 40, 60)');
+    assert.equal(palette.width,'5px');
+    assert.equal(palette.primary,'rgb(173, 37, 55)');
+    assert.ok(await p.locator('.v4-soldiers-grid .v4-soldier-card').count()>0);
+    await p.click('.v3-hero-primary');await p.waitForFunction(()=>location.hash==='#/entry');
+    await p.click('.tab[data-go=home]');await p.click('.v3-hero-secondary');
+    await p.waitForFunction(()=>location.hash==='#/insight');
+    ok('approved A palette is in computed styles; home opens real professional input and reports');await p.context().close(); }
+  // 2. privacy contract: soldier names only in own explicit cards, never inside group insights.
+  { const p = await open(390);
+    await p.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false');
+    const names = await p.evaluate(async () => (await window.__app.api('soldiers.list', {
+      courseId: (await window.__app.api('courses.list', {})).data[0].id, opts: {active:true}
+    })).data.map(s => s.full_name));
+    const shown = await p.locator('.v4-soldier-card').count();
+    assert.ok(shown > 0 && shown <= 4);
+    const insightText = await p.locator('.v3-findings').innerText();
+    assert.deepEqual(names.filter(n=>insightText.includes(n)),[],'no personal name in group insights');
+    const small = [...insightText.matchAll(/N=(\d+)/g)].map(m=>+m[1]);
+    assert.ok(small.every(n=>n>=5),'disclosed group <5');
+    assert.ok(await p.locator('.v3-finding').count()<=3);
+    ok('scoped soldier cards are intentionally visible; aggregates remain group-only');await p.context().close(); }
   // 3. motion budget (computed from the live CSS) + reduced motion switches everything off
   { const p = await open(390); const v = await p.evaluate(() => { const cs = getComputedStyle(document.documentElement), ms = x => parseFloat(cs.getPropertyValue(x)); return { press: ms('--t-press'), dialog: ms('--t-dialog'), view: ms('--t-view'), reveal: ms('--t-reveal') }; });
     assert.ok(v.press >= 120 && v.press <= 180, 'press ' + v.press); assert.ok(v.dialog >= 160 && v.dialog <= 220, 'dialog ' + v.dialog); assert.ok(v.reveal >= 180 && v.reveal <= 280, 'reveal ' + v.reveal); assert.ok(v.view <= 220); const tr = await p.evaluate(() => getComputedStyle(document.querySelector('button.tab, .tab')).transitionDuration); assert.ok(/0\.15s/.test(tr), tr);
@@ -25,8 +48,19 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
   // 5. dialogs: opens quickly, focus moves in, Escape closes, focus returns to the opener
   { const p = await open(390); await p.click('[data-go=soldiers]'); await p.waitForSelector('#people .card'); await p.click('text=+ הוספת חניך'); await p.waitForSelector('#fName'); await p.fill('#fName', 'דיאלוג בדיקה'); await p.fill('#fPn', '7770777'); await p.click('button[type=submit]'); await p.waitForSelector('dl.kv'); await p.click('text=ביטול חניך'); await p.waitForSelector('dialog[open]'); const inside = await p.evaluate(() => document.querySelector('dialog').contains(document.activeElement)); assert.ok(inside, 'focus moves into the dialog'); await ESC(p); await p.waitForFunction(() => !document.querySelector('dialog'));
     const back = await p.evaluate(() => (document.activeElement && document.activeElement.textContent || '').trim()); assert.ok(/ביטול חניך/.test(back), 'focus restored to the opener, got: ' + back); const t0 = Date.now(); await p.click('text=ביטול חניך'); await p.waitForSelector('dialog[open] textarea, dialog[open] input, dialog[open] select'); perf.dialogOpenMs = Date.now() - t0; ok('dialog: focus inside, Escape closes, focus restored to opener (open→interactive ' + perf.dialogOpenMs + ' ms incl. Playwright overhead)'); await p.context().close(); }
-  // 6. success only after the commit (toast appears after the API success, not before) + aria-live
-  { const p = await open(390); await p.click('[data-go=soldiers]');await p.waitForSelector('#fuLink');await p.click('#fuLink');  await p.waitForSelector('#view .card'); await p.click('text=+ מעקב חדש'); await p.waitForSelector('#fuS'); assert.ok(await p.locator('[aria-live], [role=status], [role=alert]').count() >= 1, 'live regions present'); const calls0 = await p.evaluate(() => (JSON.parse(sessionStorage.getItem('maslul_calls') || '{}')['followups.create'] || {}).ok || 0); await p.selectOption('#fuS', { index: 1 }); await p.fill('#fuW', 'בדיקת ux'); await p.click('form button[type=submit]'); await p.waitForSelector('text=בדיקת ux', { timeout: 8000 }); const calls1 = await p.evaluate(() => (JSON.parse(sessionStorage.getItem('maslul_calls') || '{}')['followups.create'] || {}).ok || 0); assert.equal(calls1, calls0 + 1, 'the result is shown only after the server commit was counted'); ok('the new item is shown only after the write was committed (API success counted first); live regions present'); await p.context().close(); }
+  // 6. UI submission is shown after an API-backed soldier-card creation.
+  { const p=await open(390);
+    await p.click('[data-go=soldiers]');await p.waitForSelector('#people .card');
+    const pre=await p.evaluate(()=> (JSON.parse(sessionStorage.getItem('maslul_calls')||'{}')['soldiers.create']||{}).ok||0);
+    await p.click('text=+ הוספת חניך');await p.waitForSelector('#fName');
+    await p.fill('#fName','חניך UX סינתטי');await p.fill('#fPn','8800771');
+    await p.click('button[type=submit]');await p.waitForSelector('dl.kv');
+    const post=await p.evaluate(()=> (JSON.parse(sessionStorage.getItem('maslul_calls')||'{}')['soldiers.create']||{}).ok||0);
+    assert.equal(post,pre+1,'result visible only after server-engine commit');
+    assert.equal(await p.locator('.shero h2').innerText(),'חניך UX סינתטי');
+    assert.match(await p.locator('dl.kv').innerText(),/8800771/);
+    assert.ok(await p.locator('[aria-live], [role=status], [role=alert]').count()>0);
+    ok('committed soldier profile write with visible result and live regions');await p.context().close(); }
   // 7. AA contrast on every tab (computed colours vs effective background; large text 3:1)
   { const p = await open(390); const scan = () => p.evaluate(() => { const lum = c => { const a = c.match(/[\d.]+/g).map(Number); const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(a[0]) + .7152 * f(a[1]) + .0722 * f(a[2]); };
     const bg = el => { for (let e = el; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, m = c.match(/[\d.]+/g); if (m && (m.length < 4 || +m[3] >= .99) && c !== 'rgba(0, 0, 0, 0)') return c; } return 'rgb(255,255,255)'; };

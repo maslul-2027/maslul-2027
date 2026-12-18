@@ -8,7 +8,7 @@ const READ = (p, m, a) => p.evaluate(([m, a]) => window.__app.api(m, a), [m, a])
 const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png') }); };
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port, b = await chromium.launch(), errs = [];
-  const open = async w => { const c = await b.newContext({ viewport: { width: w || 390, height: 844 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForSelector('#k1'); await p.waitForFunction(() => window.__app.state.course); return p; };
+  const open = async w => { const c = await b.newContext({ viewport: { width: w || 390, height: 844 } }); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForSelector('#v3Soldiers'); await p.waitForFunction(() => window.__app.state.course); return p; };
   const go = async (p, h) => { await p.evaluate(() => { location.hash = '#/home'; }); await p.waitForTimeout(80); await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(150); };
   const live = p => p.locator('#fitLive'); const liveText = async (p, re) => p.waitForFunction(r => new RegExp(r).test((document.getElementById('fitLive') || {}).textContent || ''), re.source, { timeout: 8000 });
   const p = await open(390), cid = await p.evaluate(() => window.__app.state.course.id);
@@ -24,7 +24,7 @@ const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(S
     await liveText(p, /אין טבלאות ניקוד מאושרות/); const tx = await live(p).textContent(); assert.ok(/לא ניתן לחשב ציון סופי/.test(tx) && /טבלאות חסרות/.test(tx) && /מתח/.test(tx) && /לניהול גרסאות הניקוד/.test(tx), tx); assert.ok(await p.locator('#fitLive .notice').count() >= 1);
     assert.equal((await READ(p, 'fitness.list', { courseId: cid, opts: {} })).data.length, base0, 'preview wrote nothing'); await shot(p, 'fitness_no_tables_390'); });
   await t('FIXTURE: import the draft transcription and approve it through the admin path; reference screen flips from "לא מאושרות" to the approved version', async () => {
-    await go(p, '#/more'); await p.getByRole('button', { name: /אודות \/ מידע מקצועי/ }).click(); await p.waitForFunction(() => /טבלאות לא מאושרות|גרסת ניקוד מאושרת/.test(document.getElementById('view').textContent), null, { timeout: 8000 });
+    await go(p, '#/more'); await p.getByRole('button', { name: /טבלאות ייחוס לכש״ג/ }).click(); await p.waitForFunction(() => /טבלאות לא מאושרות|גרסת ניקוד מאושרת/.test(document.getElementById('view').textContent), null, { timeout: 8000 });
     let v = document => 0; const tx = await p.textContent('#view'); assert.ok(/טבלאות לא מאושרות/.test(tx) && /טיוטה/.test(tx), 'unapproved warning visible'); const cap0 = await p.locator('#view caption').count(); assert.ok(cap0 >= 7, 'draft tables are shown for reading: ' + cap0); await shot(p, 'fitness_reference_unapproved_390');
     const imp = await READ(p, 'fitness.importDraft', { courseId: cid, data: { label: 'FIXTURE' } }); assert.ok(imp.ok, JSON.stringify(imp)); const ap = await READ(p, 'fitness.approve', { versionId: imp.data.id, data: { verified_against_source: true, reason: 'TEST FIXTURE ONLY' } }); assert.ok(ap.ok, JSON.stringify(ap)); });
   await t('reference screen (approved fixture): version + weights + tables read-only; boys + girls × five components; headers/captions, no inputs, no personal data; matches the server reference', async () => {

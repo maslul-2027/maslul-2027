@@ -680,24 +680,29 @@
   }
   function openQuickTask(opener) {
     if (!canCreateTasks()) { toast('צפייה בלבד — אי אפשר להוסיף משימה', 'err'); return; }
-    var dlg = h('dialog', { 'aria-labelledby': 'qtT', class: 'sheet' }), f = h('form', { novalidate: 'true' }), msg = h('div', { role: 'alert' }), added = h('p', { class: 'muted', 'aria-live': 'polite' }), count = 0, key = newKey(), lastTitle = '', ctxTxt = h('p', { class: 'muted', id: 'qtCtxTxt' });
+    var saving = false, dlg = h('dialog', { 'aria-labelledby': 'qtT', class: 'sheet' }), f = h('form', { novalidate: 'true' }), msg = h('div', { role: 'alert' }), added = h('p', { class: 'muted', 'aria-live': 'polite' }), count = 0, key = newKey(), lastTitle = '', ctxTxt = h('p', { class: 'muted', id: 'qtCtxTxt' });
     var title = h('input', { id: 'qtTitle', maxlength: '300', autocomplete: 'off', enterkeyhint: 'done' }), due = h('input', { id: 'qtDue', type: 'date', value: plusDays(7) }), pri = h('select', { id: 'qtPri' }, PRI.map(function (p) { return h('option', { value: p[0], text: p[1] }); })), who = h('select', { id: 'qtWho' }), ctx = h('select', { id: 'qtCtx' });
     var fT = field('כותרת המשימה *', title), fW = field('אחראי', who), fD = field('תאריך יעד (נדרש בשרת — ברירת מחדל שבוע)', due), fP = field('עדיפות', pri), fC = field('שיוך לסיכום ישיבה', ctx), opts = null;
     var save = h('button', { class: 'primary', type: 'submit', id: 'qtSave', text: 'שמירה' }), more = h('button', { class: 'secondary', type: 'button', id: 'qtMore', text: 'שמירה והוספת עוד' }), cancel = h('button', { class: 'secondary', type: 'button', text: 'סגירה', onclick: function () { dlg._req(); } });
-    f.append(dlgHead(h('h2', { id: 'qtT', text: 'משימה חדשה' }), dlg), fT, fW, fD, fP, fC, ctxTxt, added, msg, h('div', { class: 'btns' }, [save, more, cancel])); dlg.append(f); document.body.append(dlg); dlgKit(dlg, f, save);
+    f.append(dlgHead(h('h2', { id: 'qtT', text: 'משימה חדשה' }), dlg), fT, fW, fD, fP, fC, ctxTxt, added, msg, h('div', { class: 'btns' }, [save, more, cancel])); dlg.append(f); document.body.append(dlg); dlgKit(dlg, f, { get disabled() { return saving; } });
+    // Loading disables submission, not dismissal. Only an actual in-flight write locks dismissal.
+    // A fast tap must not submit before the assignee/context options arrive.
+    save.disabled = true; more.disabled = true; ctxTxt.textContent = 'טוען אפשרויות שיוך…';
     function setCtxTxt() { ctxTxt.textContent = ctx.value ? 'המשימה תישמר בסיכום הנבחר.' : 'המשימה תישמר תחת הסיכום "' + ONGOING + '" שלך (נוצר אוטומטית בפעם הראשונה ונראה ברשימת הישיבות).'; }
     Promise.all([api('meetings.options', CID()), api('meetings.list', CID())]).then(function (r) {
+      if (!dlg.isConnected || !dlg.open) return;
       if (!r[0].ok) { msg.textContent = msgOf(r[0]); msg.className = 'msg err'; return; } opts = r[0].data;
       var tmp = assigneeSelect('x', opts), tv = tmp.value; who.replaceChildren.apply(who, [].slice.call(tmp.children)); who.value = tv;
-      ctx.replaceChildren(h('option', { value: '', text: ONGOING + ' (ברירת מחדל)' })); (r[1].ok ? r[1].data : []).filter(function (m) { return String(m.author_email).toLowerCase() === String((S.who || {}).email).toLowerCase() && m.subject !== ONGOING; }).slice(0, 20).forEach(function (m) { ctx.append(h('option', { value: m.id, text: m.subject + ' · ' + fmtD(m.meeting_at) })); }); setCtxTxt();
+      ctx.replaceChildren(h('option', { value: '', text: ONGOING + ' (ברירת מחדל)' })); (r[1].ok ? r[1].data : []).filter(function (m) { return String(m.author_email).toLowerCase() === String((S.who || {}).email).toLowerCase() && m.subject !== ONGOING; }).slice(0, 20).forEach(function (m) { ctx.append(h('option', { value: m.id, text: m.subject + ' · ' + fmtD(m.meeting_at) })); }); setCtxTxt(); save.disabled = false; more.disabled = false;
     });
     ctx.addEventListener('change', setCtxTxt);
     function submit(addMore) {
+      if (save.disabled) return;
       clearErr(f); msg.textContent = ''; msg.className = ''; var t = title.value.trim(); if (!t) { fieldErr(fT, 'יש להזין כותרת.'); title.focus(); return; } if (!opts) { msg.textContent = 'הנתונים עדיין נטענים — נסו שוב.'; msg.className = 'msg err'; return; }
       if (!due.value) { fieldErr(fD, 'יש לבחור תאריך יעד.'); return; } if (t !== lastTitle) { key = newKey(); lastTitle = t; }     // same draft retried (e.g. after an error) keeps its key: the server never creates a second task
-      busy(save, true, 'שמירה'); more.disabled = true;
+      saving = true; busy(save, true, 'שמירה'); more.disabled = true;
       quickSaveTask({ client_key: key, title: t, assignee_email: who.value, due_date: due.value, due_time: '', priority: pri.value, notes: '' }, ctx.value || '', opts).then(function (r) {
-        busy(save, false, 'שמירה'); more.disabled = false;
+        saving = false; busy(save, false, 'שמירה'); more.disabled = false;
         if (!r.ok) { msg.textContent = msgOf(r) + ' הטיוטה נשמרה — אפשר לנסות שוב.'; msg.className = 'msg err'; return; }     // nothing is shown as saved until the server confirmed it
         count++; key = newKey(); lastTitle = ''; if (S.reloadTasks) S.reloadTasks();
         if (addMore) { title.value = ''; dlg._clean(); added.textContent = 'נשמרו ' + count + ' משימות. אפשר להוסיף עוד.'; title.focus(); toast('המשימה נשמרה'); } else { dlg.close(); toast(count > 1 ? 'נשמרו ' + count + ' משימות' : 'המשימה נשמרה'); }
