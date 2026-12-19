@@ -13,6 +13,34 @@
     [].concat(kids || []).forEach(function (c) { if (c === null || c === undefined || c === false) return; e.append(c.nodeType ? c : document.createTextNode(String(c))); });
     return e;
   }
+  // One line-icon family for the workspaces; text labels always remain visible.
+  var V6_PATHS = {
+    home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+    people:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2',
+    entry:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 7v10M7 12h10',
+    insight:'M4 20V12m8 8V4m8 16v-11',
+    nav:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm4-14-2 6-6 2 2-6z',
+    fitness:'M4 12h3l3-7 4 14 3-7h3',
+    exams:'M6 3h9l4 4v14H6zM15 3v5h4M9 12h7M9 16h7',
+    mk:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-5a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0-5h.01',
+    qual:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+    attendance:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 15l3 3 5-5',
+    marches:'M4 19h16M4 16l5-9 4 5 2-4 5 8',
+    forms:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
+    settings:'M4 7h16M4 12h16M4 17h16M8 5v4m7 1v4m-5 1v4',
+    reports:'M5 3h14v18H5zM8 17v-4m4 4v-8m4 8v-6'
+  };
+  function uiIcon(key) {
+    var ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');
+    svg.setAttribute('class','ui-icon'); svg.setAttribute('viewBox','0 0 24 24'); svg.setAttribute('aria-hidden','true'); svg.setAttribute('focusable','false');
+    path.setAttribute('d',V6_PATHS[key]||V6_PATHS.forms); svg.append(path); return svg;
+  }
+  function iconFor(route) {
+    if (route==='soldiers') return 'people'; if (route==='entry') return 'entry';
+    if (route==='insight/shoot') return 'mk'; if (route==='insight/fit') return 'fitness';
+    if (route.indexOf('insight')===0) return 'insight';
+    var key=route.replace(/^d\//,'').split('/')[0]; return V6_PATHS[key]?key:(key==='access'||key==='mgmt'?'settings':'forms');
+  }
   var view = $('#view'), toastT;
   /* connectivity: a saved-state is only ever shown after a real server answer; while offline say so, plainly */
   (function () { function sync() { var b = document.getElementById('offBar'); if (navigator.onLine === false) { if (!b) { b = document.createElement('div'); b.id = 'offBar'; b.setAttribute('role', 'status'); b.style.cssText = 'position:sticky;top:0;z-index:30;background:#9d202b;color:#fff;padding:8px 14px;text-align:center;font-size:14px'; b.textContent = 'אין חיבור — שינויים לא יישמרו עד שהחיבור יחזור'; document.body.prepend(b); } } else if (b) b.remove(); } window.addEventListener('offline', sync); window.addEventListener('online', sync); })();
@@ -148,7 +176,7 @@
     function action(icon, title, sub, route, strong) {
       return h('button', { class: 'v3-action' + (strong ? ' v3-action-main' : ''), type: 'button',
         onclick: function () { go(route); } }, [
-          h('span', { class: 'v3-action-symbol', 'aria-hidden': 'true', text: icon }),
+          h('span', { class: 'v3-action-symbol', 'aria-hidden': 'true' }, [uiIcon(iconFor(route))]),
           h('span', { class: 'v3-action-copy' }, [h('b', { text: title }), h('small', { text: sub })]),
           h('span', { class: 'v3-arrow', 'aria-hidden': 'true', text: '←' })
         ]);
@@ -186,30 +214,26 @@
     var updated = h('span', { class: 'v3-updated', text: 'בודק נתונים מקצועיים…' });
     var root = h('div', { class: 'v3-home' }, [
       h('section', { class: 'v3-home-hero', 'aria-label': 'המרחב המקצועי שלי' }, [
-        h('div', { class: 'v3-hero-top' }, [
-          h('span', { class: 'v3-eyebrow', text: 'MASLUL / המרחב המקצועי שלי' }),
-          h('span', { class: 'v3-hero-status', text: '● סביבת TEST' })
-        ]),
         h('h1', { text: salutation + (firstName ? ', ' + firstName : '') }),
         h('p', { class: 'v3-hero-desc', text: roleText + '.' }),
         h('div', { class: 'v3-hero-actions' }, [
-          !isViewer ? h('button', { type: 'button', class: 'v3-hero-primary', onclick: function () { go('entry'); }, text: '＋ הזנת תוצאה' }) : null,
-          h('button', { type: 'button', class: 'v3-hero-secondary', onclick: function () { go('insight'); }, text: '◈ דוחות ותובנות' }),
-          h('button', { type: 'button', class: 'v4-profile-hero', onclick: function () { go('soldiers'); }, text: '◉ כרטיסי הלוחמים שלי ←' })
+          !isViewer ? h('button', { type: 'button', class: 'v3-hero-primary', onclick: function () { go('entry'); }, text: '+ הזנת תוצאה' }) : null,
+          h('button', { type: 'button', class: 'v3-hero-secondary', onclick: function () { go('insight'); }, text: 'דוחות ותובנות' }),
+          h('button', { type: 'button', class: 'v4-profile-hero', onclick: function () { go('soldiers'); }, text: 'כרטיסי הלוחמים שלי ←' })
         ])
       ]),
-      h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
-        h('h2', { text: 'החניכים שלי' }),
-        h('span', { class: 'v3-section-aside', text: '' })
-      ]),
-      peopleSpotlight,
-      peopleLink,
       h('div', { class: 'v3-section-title' }, [
         h('h2', { text: 'תמונת מצב' }),
         h('span', { class: 'v3-section-aside', text: 'נתונים בהיקף ההרשאה' })
       ]), stats,
       h('div', { class: 'v3-section-title' }, [h('h2', { text: 'תובנות' }), updated]),
       findings,
+      h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
+        h('h2', { text: 'החניכים שלי' }),
+        h('span', { class: 'v3-section-aside', text: '' })
+      ]),
+      peopleSpotlight,
+      peopleLink,
       h('div', { class: 'v3-section-title' }, [h('h2', { text: 'גישה מהירה' }), h('span', { class: 'v3-section-aside', text: '' })]),
       h('div', { class: 'v3-actions' }, [
         !isViewer ? action('✎', 'הזנת ציונים', 'ניווט, כש״ג, קליעה ומבחנים', 'entry', true) : null,
@@ -509,7 +533,7 @@
       var t = q.value.trim(); out.replaceChildren();
       DOMAINS.forEach(function (g) { if (g[0] === 'ניהול מערכת' && !isAdmin()) return; var items = g[1].filter(function (i) { return (i[3] !== 'd/access' || (C.mode === 'server' && isAdmin())) && (!t || (i[1] + ' ' + i[2]).includes(t)); }); if (!items.length) return; var group = h('section', { class: 'more-group' }), groupList = h('div', { class: 'more-group-list' }); group.append(sectionHead(g[0], null), groupList); out.append(group);
         items.forEach(function (i) { var right = i[4] ? h('span', { class: 'arrow', text: '←' }) : h('span', { class: 'badge', text: 'בהכנה' });
-          var d = h('div', { class: 'tile' }, [h('i', { text: i[0], 'aria-hidden': 'true' }), h('div', {}, [h('h3', { text: i[1] }), h('p', { text: i[4] ? i[2] : i[2] + ' · טרם הועבר למסך מובנה' })])]);
+          var d = h('div', { class: 'tile' }, [h('i', { 'aria-hidden': 'true' }, [uiIcon(iconFor(i[3]))]), h('div', {}, [h('h3', { text: i[1] }), h('p', { text: i[4] ? i[2] : i[2] + ' · טרם הועבר למסך מובנה' })])]);
           var b = h('button', { class: 'card more-item' + (i[4] ? '' : ' off'), type: 'button', 'aria-disabled': i[4] ? null : 'true', onclick: function () { if (i[4]) go(i[3]); else toast('המסך הזה עדיין בהכנה', 'err'); } }, [d, right]); groupList.append(b); }); });
       if (!out.children.length) out.append(emptyBox('לא נמצא תחום תואם.'));
     }
