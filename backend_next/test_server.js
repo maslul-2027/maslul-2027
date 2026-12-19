@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), https = require('https'), crypto = require('crypto'), cp = require('child_process');
 const { gateway, toHttp } = require('./gateway'), store = require('./store'), engineHost = require('./engine_host'), routeTable = require('./route_table'), privateNet = require('./private_net');
 const root = path.join(__dirname, '..');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.woff': 'font/woff', '.txt': 'text/plain; charset=utf-8' };
 function secretsIn(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); const f = path.join(dir, 'secrets.json');
   if (!fs.existsSync(f)) fs.writeFileSync(f, JSON.stringify({ pepper: crypto.randomBytes(24).toString('hex'), storeKey: crypto.randomBytes(32).toString('hex'), bootstrap: crypto.randomBytes(24).toString('hex') }), { mode: 0o600 });

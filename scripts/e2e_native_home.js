@@ -30,8 +30,10 @@ const srv=http.createServer((req,res)=>{
   let o=await create(390);
   const external=[];o.page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:'))external.push(r.url());});
   await ready(o.page);
-  assert.match(await o.page.textContent('.v3-home-hero h1'),/בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/);
+  assert.match(await o.page.textContent('.v7-greeting'),/בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/);
   assert.equal(await o.page.textContent('#v3Soldiers'),'60');
+  assert.match(await o.page.textContent('.v3-home-hero h1'),/הקורס.*במבט אחד/);
+  assert.ok(await o.page.locator('#v7ActionSearch').count());
   assert.ok(await o.page.locator('.v3-finding').count()>0);
   assert.ok(await o.page.locator('.v3-finding').count()<=3);
   const readback=await o.page.locator('.v3-finding').first().innerText();

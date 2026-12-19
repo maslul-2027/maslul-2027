@@ -3,28 +3,34 @@ const ESC=async p=>{await p.keyboard.press('Escape');await p.waitForTimeout(150)
 // dialog focus/Escape/restore, AA contrast, 200% zoom, 320/360/390/414 RTL, 44px targets, interaction timings. SYNTHETIC DATA. Timing numbers are MEASURED here, not Meniv's.
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'); const { chromium } = require('playwright');
 const OUT = process.env.E2E_CALLS_OUT, dir = path.resolve(process.argv[2] || 'preview'), SHOTS = process.argv[3];
-const M = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const M = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff': 'font/woff' };
 const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = path.join(dir, u === '/' ? 'index.html' : u); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(''); } r.setHeader('content-type', M[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port, b = await chromium.launch(), errs = [], perf = {}; let n = 0; const ok = m => console.log('ok', ++n, m);
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   const open = async (w, opts) => { const c = await b.newContext(Object.assign({ viewport: { width: w || 390, height: 800 } }, opts || {})); const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + '/'); await p.waitForFunction(() => document.getElementById('v3Soldiers') && /\d/.test(document.getElementById('v3Soldiers').textContent)); return p; };
   const noOverflow = async (p, m) => assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'overflow ' + m);
-  // 1. owner-approved Palette A is visible in the REAL app DOM, not only a mockup.
+  // 1. V7 signature title, real group aggregate panel, local Hebrew fonts and actual navigation.
   { const p = await open(390);
-    const palette = await p.evaluate(() => { const hero = document.querySelector('.v3-home-hero'),
-      cta = document.querySelector('.v3-hero-primary'), cs = getComputedStyle(hero);
-      return {hero:cs.backgroundColor, top:cs.borderTopColor, width:cs.borderTopWidth,
-        text:getComputedStyle(hero.querySelector('h1')).color, primary:getComputedStyle(cta).backgroundColor}; });
+    const palette = await p.evaluate(async () => { await document.fonts.load('700 32px "Miriam Libre"','הקורס'); await document.fonts.load('400 16px Alef','תוצאות'); await document.fonts.ready; const hero = document.querySelector('.v3-home-hero'), panel=document.querySelector('.v7-nav-summary'),cta=document.querySelector('.v3-hero-primary');
+      return {hero:getComputedStyle(hero).backgroundColor,panel:getComputedStyle(panel).backgroundColor,
+        text:getComputedStyle(hero.querySelector('h1')).color,accent:getComputedStyle(hero.querySelector('.v7-heading-accent')).color,primary:getComputedStyle(cta).backgroundColor,body:getComputedStyle(document.body).backgroundColor,font:getComputedStyle(hero.querySelector('h1')).fontFamily,
+        fonts:[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/["']/g,'')),icons:document.querySelectorAll('.tab .ui-icon').length,metricsFirst:!!(document.querySelector('.v3-stats').compareDocumentPosition(document.querySelector('.v4-soldiers-grid'))&Node.DOCUMENT_POSITION_FOLLOWING)}; });
+    assert.equal(palette.body,'rgb(255, 255, 255)');
     assert.equal(palette.hero,'rgb(255, 255, 255)');
-    assert.equal(palette.top,'rgb(180, 40, 60)');
-    assert.equal(palette.width,'5px');
-    assert.equal(palette.primary,'rgb(173, 37, 55)');
+    assert.equal(palette.panel,'rgb(25, 43, 49)');
+    assert.equal(palette.text,'rgb(23, 34, 41)');
+    assert.equal(palette.accent,'rgb(141, 32, 57)');
+    assert.equal(palette.primary,'rgb(141, 32, 57)');
+    assert.match(palette.font,/Miriam Libre/); assert.ok(palette.fonts.includes('Miriam Libre'));assert.ok(palette.fonts.includes('Alef'));assert.equal(palette.icons,4);assert.equal(palette.metricsFirst,true);
     assert.ok(await p.locator('.v4-soldiers-grid .v4-soldier-card').count()>0);
     await p.click('.v3-hero-primary');await p.waitForFunction(()=>location.hash==='#/entry');
     await p.click('.tab[data-go=home]');await p.click('.v3-hero-secondary');
     await p.waitForFunction(()=>location.hash==='#/insight');
-    ok('approved A palette is in computed styles; home opens real professional input and reports');await p.context().close(); }
+    await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');await p.locator('.v7-action-result').filter({hasText:'מסע'}).click();await p.waitForSelector('#x_location');
+    await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','zzzzzz');assert.equal(await p.locator('.v7-action-result').count(),0);
+    await p.locator('#v7ActionSearch').press('Escape');assert.equal(await p.locator('#v7ActionSearch').inputValue(),'');
+    ok('V7 white workspace, graphite group panel, wine action, both locally loaded Hebrew fonts, line icons, earlier metrics, direct action finder and real home actions verified');await p.context().close(); }
   // 2. privacy contract: soldier names only in own explicit cards, never inside group insights.
   { const p = await open(390);
     await p.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false');
