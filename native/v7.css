@@ -163,3 +163,35 @@ body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-hei
 .v7-recent:hover{background:var(--v6-quiet)}
 .v7-recent:active{transform:scale(.992);transition-duration:50ms}
 @media(max-width:240px){.v7-recent{gap:4px}.v7-recent>.ui-icon:last-child{display:none}}
+/* Visual review: stop inherited hero full-span rule from stacking the two
+   metrics; use wide screens as a two-column workspace instead of a stretched phone. */
+#view .v3-stats .v7-stat-people,#view .v3-stats .v7-stat-findings{grid-column:auto;width:100%}
+#view .v3-stats .v7-nav-summary .v7-nav-data,#view .v3-stats .v7-nav-summary .v7-nav-link{width:100%}
+#view .v3-stats .v7-nav-summary{width:100%}
+#view .v3-home-hero{padding-top:7px}
+.top{padding-block:10px 9px;min-height:54px}
+.subtitle{margin-block:4px 1px}
+.notice{min-height:0;padding-block:4px 6px;margin-block-end:4px}
+#view .v7-greeting{margin-block-end:3px}
+#view .v3-home-hero .v3-hero-desc{margin-block-end:12px}
+#view .v3-stats{margin-block-start:13px}
+@media(max-width:729px){
+ #view .v3-home-hero h1{font-size:clamp(34px,9.7vw,43px);margin-block-end:6px}
+ #view .v3-home-hero .v3-hero-primary{min-height:58px;padding-block:9px}
+ #view .v3-stats .v7-nav-summary{min-height:156px;padding-block:13px 9px}
+ #view .v3-stats .v7-nav-summary .v7-nav-data{padding-block:7px 9px}
+ #view .v3-stats .v7-stat-people,#view .v3-stats .v7-stat-findings{min-height:84px;padding-block:11px}
+}
+@media(max-width:240px){#view .v3-home-hero h1{font-size:28px}}
+@media(min-width:1180px){
+ #view .v3-home{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 30px;align-items:start}
+ #view .v3-home>*{grid-column:1/-1;min-width:0}
+ #view .v3-home-hero{grid-column:1;grid-row:1;margin-top:0;padding-top:12px}
+ #view .v3-home-hero h1{font-size:clamp(36px,4.15vw,54px);line-height:1.16}
+ #view .v3-home .v3-stats{grid-column:2;grid-row:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-block:12px 0}
+ #view .v3-home .v3-stats .v7-nav-summary{grid-column:1/-1;min-height:180px}
+ #view .v3-home .v3-stats .v7-stat-people,#view .v3-home .v3-stats .v7-stat-findings{min-height:105px;padding:16px 7px}
+ #view .v3-home .v3-stats .v7-stat-people{border-inline-end:1px solid var(--v6-line)}
+ #view:has(.eh-grid)>.section:first-child{flex-direction:column;align-items:start}
+ #view .eh-grid,#view .eh-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 25px}
+}
