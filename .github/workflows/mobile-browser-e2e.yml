@@ -27,6 +27,27 @@ on:
       - 'scripts/e2e_native_batch5.js'
       - 'scripts/e2e_native_ux.js'
       - 'scripts/e2e_native_motion.js'
+      - 'scripts/e2e_native_sheets.js'
+      - 'scripts/e2e_native_bulk_nav.js'
+      - 'scripts/e2e_native_bulk_modules.js'
+      - 'scripts/e2e_native_mgmt.js'
+      - 'scripts/e2e_native_bulk_reliability.js'
+      - 'scripts/e2e_native_entry.js'
+      - 'scripts/e2e_native_insight.js'
+      - 'scripts/e2e_native_course_privacy.js'
+      - 'scripts/e2e_native_exam_insight.js'
+      - 'scripts/e2e_native_shoot_insight.js'
+      - 'scripts/e2e_native_fit_insight.js'
+      - 'scripts/e2e_native_cover_privacy.js'
+      - 'native/insight_exams.js'
+      - 'native/insight_shoot.js'
+      - 'native/insight_fit.js'
+      - 'scripts/e2e_native_insight_privacy.js'
+      - 'scripts/test_reportkit.js'
+      - 'scripts/lib/reportkit_node.js'
+      - 'native/entry.js'
+      - 'scripts/test_hebrew_lint.js'
+      - 'native/mgmt.js'
       - 'scripts/e2e_native_qa.js'
       - 'scripts/e2e_native_batch6.js'
       - 'scripts/e2e_native_batch7.js'
@@ -54,7 +75,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Checkout pinned original PR 10 visual reference
@@ -76,31 +97,65 @@ jobs:
       - run: node scripts/test_unified_mobile_contract.cjs
       - run: mkdir -p artifacts
       - run: E2E_CALLS_OUT=artifacts/calls_native.json node scripts/e2e_native.js preview
+        id: gate_01
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_domains.json node scripts/e2e_native_domains.js preview
+        id: gate_02
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_roles.json node scripts/e2e_native_roles.js preview
+        id: gate_03
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_home.json node scripts/e2e_native_home.js preview artifacts/home_screens
+        id: gate_04
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_batch3.json node scripts/e2e_native_batch3.js preview artifacts/batch3_screens
+        id: gate_05
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_card.json node scripts/e2e_native_card.js preview
+        id: gate_06
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_batch5.json node scripts/e2e_native_batch5.js preview
+        id: gate_07
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_qa.json node scripts/e2e_native_qa.js preview artifacts/qa_screens
+        id: gate_08
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_batch6.json node scripts/e2e_native_batch6.js preview artifacts/batch6_screens
+        id: gate_09
+        continue-on-error: true
       - run: E2E_CALLS_OUT=artifacts/calls_native_batch7.json node scripts/e2e_native_batch7.js preview artifacts/batch7_screens
+        id: gate_10
+        continue-on-error: true
       - name: Meniv-inspired flows (#76) — guided creation, review, saved roster, states, motion, keyboard, 200% zoom
+        id: gate_11
+        continue-on-error: true
         run: E2E_CALLS_OUT=artifacts/calls_native_flows.json node scripts/e2e_native_flows.js preview artifacts/flows_screens
       - name: March roster + scope (#79) — Home → new march → missing → persisted roster; scoped commander
+        id: gate_12
+        continue-on-error: true
         run: E2E_CALLS_OUT=artifacts/calls_native_marches.json node scripts/e2e_native_marches.js preview
       - name: Owner-acceptance regression (event edit-after-save, double submit, refresh persistence, commander/approval, foreign scope, offline, RTL 320-414, 200% zoom, keyboard, reduced motion)
+        id: gate_13
+        continue-on-error: true
         run: node scripts/e2e_native_acceptance.js preview
       - name: Upgrade and rollback keep the owner's local data (baseline 7a81b07 -> candidate -> baseline, same origin)
+        id: gate_14
+        continue-on-error: true
         run: |
           git fetch -q --depth=1 origin 7a81b0794a83053c2d2db5ac217507c56cda44a5
           node scripts/e2e_upgrade_rollback_data.js 7a81b0794a83053c2d2db5ac217507c56cda44a5 preview
       - name: Fitness regular-only entry, live preview, scoring reference (Issue #66)
+        id: gate_15
+        continue-on-error: true
         run: |
           node tests/fitness_regular.js
           E2E_CALLS_OUT=artifacts/calls_native_fitness.json node scripts/e2e_native_fitness.js preview artifacts/fitness_screens
       - run: E2E_CALLS_OUT=artifacts/calls_native_tasks.json node scripts/e2e_native_tasks.js preview artifacts/tasks_screens
+        id: gate_16
+        continue-on-error: true
       - name: Private TEST server — secure API tests over real TLS (Issue #43)
+        id: gate_17
+        continue-on-error: true
         run: |
           node scripts/build_native_app.js --server
           node tests/route_table.js
@@ -108,39 +163,167 @@ jobs:
           node tests/private_net.js
           node tests/private_test_launch.js
       - name: Private TEST server — browser E2E over real TLS, admin/commander/viewer at 320/360/390/414 (Issue #43)
+        id: gate_18
+        continue-on-error: true
         run: |
           node scripts/build_native_app.js --server
           SHOTS_DIR=artifacts/secure_screens node scripts/e2e_secure_browser.js
       - name: Real report export (Issue #72 part 1) — admin clicks the native UI, the browser performs a REAL PDF/XLSX download; commander/viewer get nothing
+        id: gate_19
+        continue-on-error: true
         run: |
           node scripts/build_native_app.js --server
           DL_DIR=artifacts/report_downloads SHOTS_DIR=artifacts/report_screens E2E_CALLS_OUT=artifacts/secure_calls_reports.json node scripts/e2e_report_export_browser.js
       - name: Real backup / restore (Issue #72 part 2) — through the native UI on the private TEST server: state + report files, plan, verify, confirmed restore, prune, recover, role denial
+        id: gate_20
+        continue-on-error: true
         run: |
           node scripts/build_native_app.js --server
           SHOTS_DIR=artifacts/backup_screens E2E_CALLS_OUT=artifacts/secure_calls_backup.json node scripts/e2e_backup_restore_browser.js
       - name: Secure documents (Issue #72 part 3) — real upload through the file picker, content guard refusals, real byte-identical download, role denial
+        id: gate_21
+        continue-on-error: true
         run: |
           node scripts/build_native_app.js --server
           E2E_CALLS_OUT=artifacts/secure_calls_documents.json node scripts/e2e_documents_browser.js
       - run: node scripts/e2e_native_ux.js preview artifacts/ux_screens
+        id: gate_22
+        continue-on-error: true
       - run: node scripts/e2e_native_motion.js preview
+        id: gate_23
+        continue-on-error: true
+      - run: node scripts/e2e_native_sheets.js preview
+        id: gate_24
+        continue-on-error: true
+      - run: BULK_OUT=artifacts/bulk_nav_metrics.json node scripts/e2e_native_bulk_nav.js preview artifacts/bulk_screens
+        id: gate_25
+        continue-on-error: true
+      - run: node scripts/e2e_native_bulk_modules.js preview
+        id: gate_26
+        continue-on-error: true
+      - run: node scripts/test_hebrew_lint.js
+        id: gate_27
+        continue-on-error: true
+      - run: node scripts/e2e_native_mgmt.js preview
+        id: gate_28
+        continue-on-error: true
+      - run: node scripts/e2e_native_bulk_reliability.js preview
+        id: gate_29
+        continue-on-error: true
+      - run: node scripts/e2e_native_entry.js preview
+        id: gate_30
+        continue-on-error: true
+      - name: PDF/XLSX verification tools (qpdf, poppler, openpyxl) — real files are opened and parsed, not assumed
+        id: gate_31
+        continue-on-error: true
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qpdf poppler-utils python3-openpyxl
+      - run: node scripts/test_reportkit.js
+        id: gate_32
+        continue-on-error: true
+      - run: E2E_CALLS_OUT=artifacts/calls_native_insight.json node scripts/e2e_native_insight.js preview artifacts/insight_screens
+        id: gate_33
+        continue-on-error: true
+      - run: node scripts/e2e_native_insight_privacy.js preview
+        id: gate_34
+        continue-on-error: true
+      - run: node scripts/e2e_native_course_privacy.js preview
+        id: gate_35
+        continue-on-error: true
+      - run: node scripts/e2e_native_exam_insight.js preview artifacts/exam_screens
+        id: gate_36
+        continue-on-error: true
+      - run: node scripts/e2e_native_shoot_insight.js preview artifacts/shoot_screens
+        id: gate_37
+        continue-on-error: true
+      - run: node scripts/e2e_native_fit_insight.js preview artifacts/fit_screens
+        id: gate_38
+        continue-on-error: true
+      - run: node scripts/e2e_native_cover_privacy.js preview artifacts/cover_screens
+        id: gate_39
+        continue-on-error: true
       - name: One-action TEST package (Issue #70) — Linux E2E of a clean extraction (the distributable ZIP + Windows proof are built by release-package.yml)
+        id: gate_40
+        continue-on-error: true
         run: |
           node tests/selfsigned.js
           node scripts/e2e_release_package.js artifacts/package_screens
       - name: Route evidence ledger (generated from the browser runs)
+        id: gate_41
+        continue-on-error: true
         run: node scripts/build_route_ledger.js artifacts artifacts/ledger
       - name: Enforce truthful route ledger counts and native-screen evidence
+        id: gate_42
+        continue-on-error: true
         run: |
           node scripts/check_route_ledger.js artifacts/ledger/route-evidence-ledger.json
           node scripts/check_route_ledger.js docs/route-evidence-ledger.json
           node scripts/check_contract_route_parity.js
           node scripts/build_env_ledger.js --check
       - name: Design parity screenshots (original PR #10 vs native)
+        id: gate_43
+        continue-on-error: true
         run: |
           test -s golden-source/preview/index.html
           node scripts/native_screenshots.js golden-source/preview/index.html preview artifacts/design_parity
+      # Execute every independent check even after a regression, but keep the job
+      # strictly failing for ANY failed, cancelled, missing or skipped test.
+      - name: Require every collected regression gate to have passed
+        if: always()
+        env:
+          OUTCOMES: |
+            gate_01=${{ steps.gate_01.outcome }}
+            gate_02=${{ steps.gate_02.outcome }}
+            gate_03=${{ steps.gate_03.outcome }}
+            gate_04=${{ steps.gate_04.outcome }}
+            gate_05=${{ steps.gate_05.outcome }}
+            gate_06=${{ steps.gate_06.outcome }}
+            gate_07=${{ steps.gate_07.outcome }}
+            gate_08=${{ steps.gate_08.outcome }}
+            gate_09=${{ steps.gate_09.outcome }}
+            gate_10=${{ steps.gate_10.outcome }}
+            gate_11=${{ steps.gate_11.outcome }}
+            gate_12=${{ steps.gate_12.outcome }}
+            gate_13=${{ steps.gate_13.outcome }}
+            gate_14=${{ steps.gate_14.outcome }}
+            gate_15=${{ steps.gate_15.outcome }}
+            gate_16=${{ steps.gate_16.outcome }}
+            gate_17=${{ steps.gate_17.outcome }}
+            gate_18=${{ steps.gate_18.outcome }}
+            gate_19=${{ steps.gate_19.outcome }}
+            gate_20=${{ steps.gate_20.outcome }}
+            gate_21=${{ steps.gate_21.outcome }}
+            gate_22=${{ steps.gate_22.outcome }}
+            gate_23=${{ steps.gate_23.outcome }}
+            gate_24=${{ steps.gate_24.outcome }}
+            gate_25=${{ steps.gate_25.outcome }}
+            gate_26=${{ steps.gate_26.outcome }}
+            gate_27=${{ steps.gate_27.outcome }}
+            gate_28=${{ steps.gate_28.outcome }}
+            gate_29=${{ steps.gate_29.outcome }}
+            gate_30=${{ steps.gate_30.outcome }}
+            gate_31=${{ steps.gate_31.outcome }}
+            gate_32=${{ steps.gate_32.outcome }}
+            gate_33=${{ steps.gate_33.outcome }}
+            gate_34=${{ steps.gate_34.outcome }}
+            gate_35=${{ steps.gate_35.outcome }}
+            gate_36=${{ steps.gate_36.outcome }}
+            gate_37=${{ steps.gate_37.outcome }}
+            gate_38=${{ steps.gate_38.outcome }}
+            gate_39=${{ steps.gate_39.outcome }}
+            gate_40=${{ steps.gate_40.outcome }}
+            gate_41=${{ steps.gate_41.outcome }}
+            gate_42=${{ steps.gate_42.outcome }}
+            gate_43=${{ steps.gate_43.outcome }}
+        run: |
+          node - <<'NODE'
+          const lines = process.env.OUTCOMES.trim().split(/\r?\n/);
+          const failed = lines.filter(line => !/^[a-z_0-9]+=success$/.test(line));
+          if (lines.length !== 43 || failed.length) {
+            console.error('Regression gates not passed:', failed.join(', '));
+            process.exit(1);
+          }
+          console.log('Every regression gate passed:', lines.length);
+          NODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:

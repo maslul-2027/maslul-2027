@@ -1,30 +1,100 @@
-// Smart-home E2E (task #46): data-rich, error/unavailable, N<5, commander scope, no external requests, provider off, speed, overflow at 4 widths. Screenshots -> out dir (arg 3).
-const OUT=process.env.E2E_CALLS_OUT;const http=require('http'),fs=require('fs'),path=require('path'),assert=require('assert/strict');const {chromium}=require('playwright');
-const dir=path.resolve(process.argv[2]||'preview'),shots=process.argv[3]?path.resolve(process.argv[3]):null,M={'.html':'text/html;charset=utf-8','.js':'text/javascript','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
-const srv=http.createServer((q,r)=>{const u=q.url.split('?')[0],f=path.join(dir,u==='/'?'index.html':u);if(!fs.existsSync(f)){r.statusCode=404;return r.end('')}r.setHeader('content-type',M[path.extname(f)]||'application/octet-stream');r.end(fs.readFileSync(f))});
-let pass=0,fail=0;const t=async(n,f)=>{try{await f();pass++;console.log('PASS',n)}catch(e){fail++;console.log('FAIL',n,String(e.message).split('\n')[0])}};
-const ready=p=>p.waitForFunction(()=>document.querySelector('#today .card,#today .empty')&&document.querySelector('#brief .card,#brief .empty'),null,{timeout:10000});
-(async()=>{if(shots)fs.mkdirSync(shots,{recursive:true});await new Promise(r=>srv.listen(0,r));const base='http://127.0.0.1:'+srv.address().port,b=await chromium.launch();
-const mk=async(w,role)=>{const c=await b.newContext({viewport:{width:w,height:844},deviceScaleFactor:2}),p=await c.newPage();p.__ext=[];p.__err=[];p.on('pageerror',e=>p.__err.push(e.message));p.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:'))p.__ext.push(r.url())});if(role)await p.addInitScript(r=>{try{localStorage.setItem('maslul_native_role',r)}catch(e){}},role);return p};
-let p=await mk(390);const t0=Date.now();await p.goto(base+'/');await p.waitForSelector('.hero');const heroMs=Date.now()-t0;await ready(p);
-await t('data-rich: hero first, KPIs computed, <=3 insight cards, command summary with window/N/source and no-generative label',async()=>{assert.ok(heroMs<3000,'hero '+heroMs+'ms');assert.equal(await p.textContent('#k1'),'60');assert.ok(await p.locator('#today .card').count()<=3);assert.ok(await p.locator('#today .card').count()>=1);const br=await p.textContent('#brief');assert.match(br,/חלון:/);assert.match(br,/N≥/);assert.match(br,/מקור:/);assert.match(br,/לא AI גנרטיבי/);assert.match(await p.textContent('#askbox'),/עוזר תובנות מבוסס נתונים/)});
-await t('every actionable card navigates somewhere real',async()=>{const n=await p.locator('#today .card button').count();assert.ok(n>=1);for(let i=0;i<n;i++){await p.evaluate(()=>{location.hash='#/home'});await ready(p);await p.locator('#today .card button').nth(i).click();await p.waitForFunction(()=>location.hash!=='#/home');await p.waitForSelector('#view h1,#view h2');}await p.evaluate(()=>{location.hash='#/home'});await ready(p)});
-await t('all-insights details expands with source/caveat; trend mini-chart is labelled',async()=>{await p.click('#deep summary');const tx=await p.textContent('#deep');assert.match(tx,/הסתייגות/);assert.ok(await p.locator('#deep svg[role=img]').count()>=1)});
-await t('ask the system: grounded answer with source; unknown topic does not invent',async()=>{await p.click('.chip:has-text("מה נוכחות?")');await p.waitForFunction(()=>/מקור:/.test(document.getElementById('askout').textContent));assert.match(await p.textContent('#askout'),/נוכחות/);await p.fill('#askq','מה מזג האוויר');await p.press('#askq','Enter');await p.waitForFunction(()=>/לא זיהיתי נושא/.test(document.getElementById('askout').textContent))});
-await t('insight provider is OFF, payload helper strips to group fields, nothing leaves the page',async()=>{assert.equal(await p.evaluate(()=>window.__app.insightProvider.enabled),false);const x=await p.evaluate(()=>window.__app.groupSafePayload([{kind:'k',title:'t',text:'x',n:9,window:{},soldier_id:'S1',source:['a']}]));assert.deepEqual(Object.keys(x[0]).sort(),['kind','n','text','title','window']);assert.deepEqual(p.__ext,[])});
-if(shots)await p.screenshot({path:path.join(shots,'smart-home-390-full.png'),fullPage:true});
-await t('no personal data on Home: no trainee name appears in insights/brief',async()=>{const names=await p.evaluate(()=>window.__app.api('soldiers.list',{courseId:window.__app.state.course.id,opts:{}}).then(r=>r.data.slice(0,60).map(s=>s.full_name)));const txt=(await p.textContent('#today'))+(await p.textContent('#brief'))+(await p.textContent('#deep'));for(const n of names)assert.ok(!txt.includes(n),'name leaked: '+n)});
-if(OUT)fs.writeFileSync(OUT,JSON.stringify(await p.evaluate(()=>appClient.calls)));
-await p.context().close();
-p=await mk(390);await p.addInitScript(()=>{window.__brk=1});await p.goto(base+'/');await p.waitForFunction(()=>window.appClient);await p.evaluate(()=>{const o=appClient.api;appClient.api=function(m,a){return m==='analytics.insights'?Promise.resolve({ok:false,code:'NOT_CONNECTED',message:'טרם חובר להדגמה'}):o(m,a)}});await p.evaluate(()=>{location.hash='#/more'});await p.waitForSelector('#refresh-app');await p.evaluate(()=>{location.hash='#/home'});await ready(p);
-await t('insights failure: Home still renders, KPIs intact, reason shown',async()=>{assert.equal(await p.textContent('#k1'),'60');assert.match(await p.textContent('#today'),/אינן זמינות/);assert.match(await p.textContent('#brief'),/אינן זמינות/)});
-if(shots)await p.screenshot({path:path.join(shots,'smart-home-390-error-state.png'),fullPage:true});await p.context().close();
-p=await mk(390);await p.goto(base+'/');await p.waitForSelector('.hero');await p.evaluate(async()=>{const r=await window.__app.api('courses.create',{name:'קורס קטן',start_date:'2099-03-01'});await window.__app.api('soldiers.create',{courseId:r.data.id,data:{full_name:'חניך א',personal_number:'5550001',gender:'M'}}).catch(()=>{});});await p.reload();await p.waitForSelector('.hero');
-await p.evaluate(()=>{location.hash='#/more'});await p.waitForSelector('#courseSel');await p.selectOption('#courseSel',{label:'קורס קטן'});await p.waitForFunction(()=>window.__app.state.course.name==='קורס קטן');await p.evaluate(()=>{location.hash='#/home'});await ready(p);
-await t('N<5 course: "not enough data", no numbers invented, no 0-fallback',async()=>{const tx=(await p.textContent('#today'))+(await p.textContent('#brief'));assert.match(tx,/אין עדיין מספיק נתונים|אין כרגע פריטים/);assert.ok(!/ממוצע/.test(await p.textContent('#brief')))});
-if(shots)await p.screenshot({path:path.join(shots,'smart-home-390-small-group.png'),fullPage:true});await p.context().close();
-p=await mk(390,'commander');await p.goto(base+'/');await p.waitForSelector('.hero');await ready(p);
-await t('commander (team scope 15): Home scoped, insights respect N>=5 and no admin leak',async()=>{assert.equal(await p.textContent('#k1'),'15');const tx=(await p.textContent('#today'))+(await p.textContent('#brief'));assert.ok(!/undefined|null|NaN/.test(tx))});
-await p.context().close();
-for(const w of[320,360,390,414]){p=await mk(w);await p.goto(base+'/');await ready(p);await t('no horizontal overflow, targets>=44px @'+w,async()=>{assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);const small=await p.evaluate(()=>[...document.querySelectorAll('#view button,#view input,#view summary')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<44).map(e=>e.textContent.slice(0,16)));assert.deepEqual(small,[],JSON.stringify(small))});if(shots)await p.screenshot({path:path.join(shots,'smart-home-'+w+'.png'),fullPage:false});assert.deepEqual(p.__err,[]);await p.context().close()}
-console.log('HOME E2E pass='+pass+' fail='+fail);await b.close();srv.close();process.exit(fail?1:0)})();
+// MASLUL V3: home is a scoped professional decision cockpit, not a task manager.
+// Synthetic data only; uses real browser clicks and the existing engine / permissions.
+'use strict';
+const OUT=process.env.E2E_CALLS_OUT, http=require('http'), fs=require('fs'), path=require('path'), assert=require('assert/strict');
+const {chromium}=require('playwright');
+const dir=path.resolve(process.argv[2]||'preview'), shots=process.argv[3]?path.resolve(process.argv[3]):null;
+const TYPES={'.html':'text/html;charset=utf-8','.js':'text/javascript','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+const srv=http.createServer((req,res)=>{
+  const loc=req.url.split('?')[0], file=path.join(dir,loc==='/'?'index.html':loc);
+  if(!fs.existsSync(file)){res.statusCode=404;res.end('');return;}
+  res.setHeader('content-type',TYPES[path.extname(file)]||'application/octet-stream');res.end(fs.readFileSync(file));
+});
+(async()=>{
+  if(shots)fs.mkdirSync(shots,{recursive:true});
+  await new Promise(r=>srv.listen(0,r));const base='http://127.0.0.1:'+srv.address().port,browser=await chromium.launch();
+  let passed=0;const errors=[];
+  async function create(width,role,reducedMotion){
+    const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:2,reducedMotion:reducedMotion||'no-preference'});
+    const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+    if(role)await page.addInitScript(r=>localStorage.setItem('maslul_native_role',r),role);
+    return {page,context};
+  }
+  async function ready(page,valid){
+    await page.goto(base+'/');
+    await page.waitForSelector('.v3-home-hero');
+    await page.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false');
+    if(valid!==false)await page.waitForFunction(()=>document.getElementById('v3Soldiers')?.textContent!=='—');
+  }
+  function ok(label){passed++;console.log('PASS',label);}
+  let o=await create(390);
+  const external=[];o.page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('data:'))external.push(r.url());});
+  await ready(o.page);
+  assert.match(await o.page.textContent('.v7-greeting'),/בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/);
+  assert.equal(await o.page.textContent('#v3Soldiers'),'60');
+  assert.match(await o.page.textContent('.v3-home-hero h1'),/הקורס.*במבט אחד/);
+  assert.ok(await o.page.locator('#v7ActionSearch').count());
+  assert.ok(await o.page.locator('.v3-finding').count()>0);
+  assert.ok(await o.page.locator('.v3-finding').count()<=3);
+  const readback=await o.page.locator('.v3-finding').first().innerText();
+  assert.match(readback,/מבוסס על \d+ תצפיות/);
+  assert.ok(!/לא AI גנרטיבי/.test(await o.page.textContent('.v3-home-hero')));
+  assert.equal(await o.page.locator('.v3-home #fuLink').count(),0);
+  assert.equal(await o.page.evaluate(()=>window.__app.insightProvider.enabled),false);
+  assert.deepEqual(external,[]);ok('authenticated-role greeting, live KPI, sourced top findings, no fake AI or external traffic');
+  const people=await o.page.evaluate(async()=>{let a=await window.__app.api('soldiers.list',{courseId:window.__app.state.course.id,opts:{}});return a.data.map(x=>x.full_name);});
+  const insightText=await o.page.textContent('.v3-findings');
+  for(const n of people)assert.ok(!insightText.includes(n),'unscoped name in aggregate: '+n);
+  ok('home aggregate insights do not expose individual names');
+  await o.page.locator('.v3-actions .v3-action-main').click();
+  await o.page.waitForFunction(()=>location.hash==='#/entry');
+  await o.page.waitForSelector('.eh-tile');
+  assert.ok(await o.page.locator('.eh-tile').count()>=8);
+  const retired=await o.page.locator('[data-entry=rdy-g],[data-entry=rdy-p],[data-entry=evt-p]').count();
+  assert.equal(retired,0);
+  await o.page.locator('.tab[data-go=more]').click();
+  await o.page.waitForFunction(()=>location.hash==='#/more');
+  await o.page.waitForSelector('button.card:has-text("טופס קליטת לוחם")');
+  assert.ok(await o.page.locator('button.card:has-text("טופס קליטת לוחם")').count()>0);
+  assert.ok(await o.page.locator('button.card:has-text("מרכז תובנות ודוחות")').count()>0);
+  assert.equal(await o.page.locator('button.card:has-text("ניהול וישיבות")').count(),0);
+  ok('entry is scores-first, soldier intake remains, meetings and medical shortcuts absent');
+  if(shots){await o.page.goto(base+'/');await ready(o.page);await o.page.screenshot({path:path.join(shots,'v3-home-390.png'),fullPage:true});}
+  if(OUT)fs.writeFileSync(OUT,JSON.stringify(await o.page.evaluate(()=>window.appClient.calls)));
+  await o.context.close();
+  // Commander sees only their assigned synthetic roster, not all 60.
+  o=await create(390,'commander');await ready(o.page);
+  assert.equal(await o.page.textContent('#v3Soldiers'),'15');
+  assert.match(await o.page.textContent('.v3-hero-desc'),/באחריותך/);
+  const claims=await o.page.locator('.v3-finding').allTextContents();
+  claims.forEach(txt=>assert.ok(!/N=[1-4]\b/.test(txt)));
+  ok('commander-specific welcome and scoped data');
+  await o.context.close();
+  // Verify error states instead of silently inventing a number.
+  o=await create(390);await ready(o.page);
+  await o.page.evaluate(()=>{const native=window.appClient.api;window.appClient.api=function(method,args,src){if(method==='analytics.insights')return Promise.resolve({ok:false,code:'NOT_CONNECTED',message:'בדיקת תקלה'});return native.call(this,method,args,src);};location.hash='#/more';});
+  await o.page.waitForFunction(()=>location.hash==='#/more');
+  await o.page.evaluate(()=>location.hash='#/home');
+  await o.page.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false' && /לא הצלחתי לטעון/.test(document.querySelector('.v3-findings').textContent));
+  assert.match(await o.page.textContent('.v3-findings'),/לא הצלחתי לטעון/);
+  assert.equal(await o.page.textContent('#v3Findings'),'—');
+  ok('unavailable insights are disclosed and not filled with invented scores');
+  await o.context.close();
+  // Mobile accessibility, no horizontal scroll, touch controls and no page errors.
+  for(const width of [320,360,390,414]){
+    o=await create(width);await ready(o.page);
+    assert.equal(await o.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'horizontal overflow '+width);
+    const small=await o.page.evaluate(()=>[...document.querySelectorAll('.v3-home button')]
+      .filter(x=>x.offsetParent&&x.getBoundingClientRect().height<44).map(x=>x.textContent.trim().slice(0,25)));
+    assert.deepEqual(small,[],'short touch target '+width+': '+JSON.stringify(small));
+    if(shots)await o.page.screenshot({path:path.join(shots,'v3-home-'+width+'.png')});
+    await o.context.close();ok('mobile width '+width+' — no overflow / controls >=44px');
+  }
+  o=await create(390,null,'reduce');await ready(o.page);
+  const reduced=await o.page.evaluate(()=>getComputedStyle(document.querySelector('.v3-action')).transitionDuration);
+  assert.ok(reduced.split(',').every(x=>parseFloat(x)===0),'transition must reduce: '+reduced);
+  await o.context.close();ok('reduced motion honored');
+  assert.deepEqual(errors,[],'browser errors '+errors.join('; '));
+  console.log('HOME E2E pass='+passed+' fail=0');
+  await browser.close();srv.close();
+})().catch(e=>{console.error('V3 HOME E2E FAIL:',e.stack||e);try{srv.close()}catch(_){}process.exit(1);});
