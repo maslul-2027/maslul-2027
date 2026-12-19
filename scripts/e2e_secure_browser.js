@@ -85,7 +85,7 @@ let n = 0; const ok = m => console.log('ok', ++n, m), errs = [];
     await p.waitForSelector('.v3-home-hero');
     const cta = who === 'view' ? '.v3-hero-secondary' : '.v3-hero-primary', target = who === 'view' ? '#/insight' : '#/entry';
     if (who === 'view') assert.equal(await p.locator('.v3-hero-primary').count(), 0, 'viewer has no write CTA');
-    if(who==='view'){await p.fill('#v7ActionSearch','מסע');assert.equal(await p.locator('.v7-action-result').count(),0,'viewer finder must not expose a writable march form');await p.locator('#v7ActionSearch').press('Escape');}
+    if(who==='view'){assert.equal(await p.locator('.v7-shortcut').count(),2);assert.equal(await p.locator('[data-shortcut=mar-p],[data-shortcut=mk-g]').count(),0);await p.fill('#v7ActionSearch','אני רוצה לפתוח מסע חדש');assert.equal(await p.locator('.v7-action-result').count(),0,'viewer finder must not expose a writable march form');await p.locator('#v7ActionSearch').press('Escape');}
     await p.click(cta); await p.waitForFunction(path => location.hash === path, target);
     await p.waitForSelector(who === 'view' ? '#view h2, #view h1' : '.eh-tile');
     assert.equal(await p.locator('#view .msg.err, #view [role=alert]:not(:empty)').count(), 0, who + ' CTA destination shows no error / forbidden message');

@@ -41,7 +41,7 @@ body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-hei
 .v7-action-field:focus-within{border-color:var(--v6-wine);box-shadow:0 0 0 3px #8d20391c}
 .v7-action-field>.ui-icon{flex:none;color:var(--v6-wine);width:21px;height:21px}
 .v7-action-input{min-height:48px;border:0!important;background:transparent!important;color:var(--v6-ink);font-size:16px;min-width:0;width:100%;padding:8px 0;outline-offset:0}
-.v7-action-input:focus-visible{outline:none}
+.v7-action-input:focus-visible{outline:2px solid var(--v6-wine)!important;outline-offset:1px;border-radius:5px}
 .v7-action-input::placeholder{color:#657176;opacity:1}
 .v7-action-results[hidden]{display:none}
 .v7-action-results{margin-block-start:7px;border:1px solid var(--v6-line);border-radius:10px;background:white;padding:0 10px}
@@ -195,3 +195,15 @@ body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-hei
  #view:has(.eh-grid)>.section:first-child{flex-direction:column;align-items:start}
  #view .eh-grid,#view .eh-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 25px}
 }
+
+/* Quick start, without making the action finder resemble a chat service. */
+.v7-shortcuts{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin-block-start:9px}
+.v7-shortcuts[hidden]{display:none}
+.v7-shortcut{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 10px;min-height:44px;min-width:44px;
+ color:var(--v6-ink);background:var(--v6-quiet);border:1px solid #d9e1df;border-radius:9px;font-family:Alef,sans-serif;font-size:14px;font-weight:700;box-shadow:none;line-height:1.35}
+.v7-shortcut .ui-icon{width:17px;height:17px;flex:none;color:var(--v6-wine)}
+.v7-shortcut:hover{background:var(--v6-blush);border-color:#d8a9b6}
+.v7-shortcut:focus-visible{outline:3px solid var(--v6-wine);outline-offset:2px}
+.v7-shortcut:active{transform:scale(.985);transition-duration:50ms}
+@media(max-width:359px){.v7-shortcut{font-size:13px;padding-inline:7px;gap:4px}}
+@media(max-width:240px){.v7-shortcut{max-width:100%;overflow-wrap:anywhere}}

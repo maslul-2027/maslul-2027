@@ -49,3 +49,18 @@ local fonts, staged allowlist, Cloudflare static, and unified mobile contract
 must pass. Full browser regression + visual inspection before release.
 No physical-device or complete WCAG conformance claim. Synthetic TEST only;
 existing Cloudflare deployment manual approval gate is not bypassed.
+
+
+## V7.1 — quick-start and keyboard correction
+Full V7 CI detected the focused search field had no outline even though its
+wrapper changed appearance (native gates 08/13 and strict synthetic suite).
+Restore a visible 2px wine outline on the focusable input itself; retain the
+unmodified gates. See WCAG 2.4.7 Focus Visible:
+https://www.w3.org/WAI/WCAG21/Understanding/focus-visible.html
+The three role-filtered quick-start shortcuts open the existing screens
+directly. Recognize a bounded Hebrew verb/filler vocabulary (e.g. "אני רוצה
+לפתוח מסע חדש"), distinguish write/read requests, and open only an existing
+authorized action. Escape restores the shortcuts; no automatic saving, model,
+person search, external telemetry, or new endpoint. Two read-only shortcuts
+for a viewer. Cross-engine tests exercise shortcuts, phrase, Enter, Escape,
+focus indicator, and read/write separation.

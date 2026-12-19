@@ -179,30 +179,45 @@
       { title:'ניתוח כש״ג', sub:'ניתוח תוצאות כושר', route:'insight/fit', words:'כשג כושר כשירות תובנות' }
     ];
     if (!viewer) {
-      index.unshift({title:'הזנת תוצאות',sub:'בחירת מקצוע או אירוע',route:'entry',words:'ציונים ציון דיווח הזנה'});
+      index.unshift({title:'הזנת תוצאות',sub:'בחירת מקצוע או אירוע',route:'entry',words:'ציונים ציון דיווח הזנה',write:true});
       EH_ITEMS.forEach(function(it) {
         var pos=ehResolve(it); if (pos===null) return;
         var mode=it.kind==='g'?'הזנה קבוצתית':'הזנה אישית';
-        index.push({title:it.name+' · '+mode,sub:it.desc,route:'d/'+it.dom+'/'+pos,words:'ציון ציונים תוצאות אירוע '+(it.dom==='mk'?'מטווח קליעה':it.dom==='fitness'?'כשג כושר':it.dom==='attendance'?'נוכחות חסרים נוכח':it.dom==='marches'?'מסע מסעות':it.dom==='nav'?'ניווט ניווטים':''),open:function(){ehOpen(it,pos);}});
+        index.push({id:it.id,write:true,title:it.name+' · '+mode,sub:it.desc,route:'d/'+it.dom+'/'+pos,words:'ציון ציונים תוצאות אירוע '+(it.dom==='mk'?'מטווח קליעה':it.dom==='fitness'?'כשג כושר':it.dom==='attendance'?'נוכחות חסרים נוכח':it.dom==='marches'?'מסע מסעות':it.dom==='nav'?'ניווט ניווטים':''),open:function(){ehOpen(it,pos);}});
       });
     }
-    function norm(text){return String(text||'').toLowerCase().replace(/[״׳"'.־–-]/g,'').trim();}
-    var input=h('input',{id:'v7ActionSearch',type:'search',class:'v7-action-input',placeholder:'למשל: קליעה, מסע, דוחות',autocomplete:'off','aria-controls':'v7ActionResults'});
+    function norm(text){return String(text||'').toLowerCase().replace(/[״׳"'.־–-]/g,'').replace(/[?!,:;()]/g,' ').trim();}
+    // Recognize a small, explicit vocabulary of action phrases; never infer or execute a write.
+    var writeWords=['פתח','לפתוח','פתיחת','הוסף','להוסיף','הוספת','הזן','להזין','הזנת','עדכן','לעדכן','עדכון','דווח','לדווח','רשום','לרשום'];
+    var readWords=['הצג','להציג','תראה','לראות','לצפות','מצא','למצוא'];
+    var filler=['אני','רוצה','אפשר','איך','מה','את','לי','של','בבקשה','חדש','חדשה'];
+    function openAction(i){if(i.open)i.open();else go(i.route);}
+    var suggestions=(viewer ? [{route:'soldiers',label:'כרטיסי לוחמים'},{route:'insight',label:'דוחות ותובנות'}] :
+      [{id:'mar-p',label:'פתיחת מסע'},{id:'mk-g',label:'אירוע קליעה'},{route:'insight',label:'דוחות'}])
+      .map(function(q){var i=index.find(function(x){return q.id?x.id===q.id:x.route===q.route;});return i?{item:i,label:q.label}:null;}).filter(Boolean);
+    var input=h('input',{id:'v7ActionSearch',type:'search',class:'v7-action-input',placeholder:'למשל: לפתוח מסע חדש',autocomplete:'off','aria-controls':'v7ActionResults'});
     var results=h('div',{id:'v7ActionResults',class:'v7-action-results','aria-live':'polite',hidden:true});
+    var shortcuts=h('div',{class:'v7-shortcuts','aria-label':'פעולות מהירות'},suggestions.map(function(q){
+      return h('button',{type:'button',class:'v7-shortcut','data-shortcut':q.item.id||q.item.route,onclick:function(){openAction(q.item);}},[uiIcon(iconFor(q.item.route)),h('span',{text:q.label})]);
+    }));
     var found=[];
     function run(){
-      var t=norm(input.value), words=t.split(/\s+/).filter(Boolean);
+      var t=norm(input.value), tokens=t.split(/\s+/).filter(Boolean);
+      var writeIntent=tokens.some(function(w){return writeWords.includes(w);}), readIntent=tokens.some(function(w){return readWords.includes(w);});
+      var words=tokens.filter(function(w){return !filler.includes(w)&&!writeWords.includes(w)&&!readWords.includes(w);});
       results.replaceChildren(); found=[];
+      shortcuts.hidden=!!t;
       if(!t){results.hidden=true;return;}
       results.hidden=false;
-      found=index.filter(function(i){var text=norm(i.title+' '+i.sub+' '+i.words);return words.every(function(w){return text.includes(w);});});
+      found=index.filter(function(i){if(writeIntent&&!i.write||readIntent&&!writeIntent&&i.write)return false;
+        var text=norm(i.title+' '+i.sub+' '+i.words);return words.length>0&&words.every(function(w){return text.includes(w);});});
       if(!found.length){results.append(h('p',{class:'v7-action-none',text:'לא נמצאה פעולה מתאימה. נסו שם של מקצוע או דוח.'}));return;}
-      found.slice(0,7).forEach(function(i){results.append(h('button',{type:'button',class:'v7-action-result',onclick:function(){if(i.open)i.open();else go(i.route);}},[uiIcon(iconFor(i.route)),h('span',{},[h('strong',{text:i.title}),h('small',{text:i.sub})]),uiIcon('arrow')]));});
+      found.slice(0,7).forEach(function(i){results.append(h('button',{type:'button',class:'v7-action-result',onclick:function(){openAction(i);}},[uiIcon(iconFor(i.route)),h('span',{},[h('strong',{text:i.title}),h('small',{text:i.sub})]),uiIcon('arrow')]));});
       if(found.length>7)results.append(h('p',{class:'v7-action-none',text:'אפשר לדייק את החיפוש כדי לראות תוצאות נוספות.'}));
     }
     input.addEventListener('input',run);
-    input.addEventListener('keydown',function(e){if(e.key==='Escape'){input.value='';run();}else if(e.key==='Enter'&&found.length===1){e.preventDefault();if(found[0].open)found[0].open();else go(found[0].route);}});
-    return h('div',{class:'v7-action-finder'},[h('label',{for:'v7ActionSearch',text:'מה תרצו לעשות?'}),h('div',{class:'v7-action-field'},[uiIcon('search'),input]),results]);
+    input.addEventListener('keydown',function(e){if(e.key==='Escape'){input.value='';run();}else if(e.key==='Enter'&&found.length===1){e.preventDefault();openAction(found[0]);}});
+    return h('div',{class:'v7-action-finder'},[h('label',{for:'v7ActionSearch',text:'מה תרצו לעשות?'}),h('div',{class:'v7-action-field'},[uiIcon('search'),input]),shortcuts,results]);
   }
   function Home() {
     /* V3: scope-aware professional cockpit. Never invent metrics or send soldier
