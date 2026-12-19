@@ -51,7 +51,8 @@ var RK = (function () {
   function Pdf(opts) {
     opts = opts || {};
     var PW = 595.28, PH = 841.89, MX = 36, MTOP = 62, MBOT = 50, W = PW - 2 * MX, X = PW - MX, pages = [], ops, y, title = String(opts.title || 'דוח'), logos = (opts.logos || []).slice(0, 3), self = {};
-    function newPage() { ops = []; pages.push(ops); y = PH - MTOP; ops.push(rg(TEAL) + '0 ' + f2(PH - 5) + ' ' + f2(PW) + ' 5 re f ' + rg(RED) + f2(PW - 90) + ' ' + f2(PH - 5) + ' 90 5 re f 0 g'); }
+    var themeAccent = opts.theme === 'signature' ? [0.55,0.13,0.24] : TEAL;
+    function newPage() { ops = []; pages.push(ops); y = PH - MTOP; ops.push(rg(themeAccent) + '0 ' + f2(PH - 5) + ' ' + f2(PW) + ' 5 re f ' + rg(RED) + f2(PW - 90) + ' ' + f2(PH - 5) + ' 90 5 re f 0 g'); }
     function ensure(h) { if (!ops || y - h < MBOT) newPage(); }
     function drawLine(font, size, s, xRight, yy, col) {
       var vis = bidiVisual(s), f = font === 'bold' ? 'F2' : 'F1', gl = vis.map(function (c) { return hex4(glyphOf(font, c)[0]); }).join(''), w = 0; vis.forEach(function (c) { w += adv(font, c, size); });
@@ -74,22 +75,26 @@ var RK = (function () {
       (meta || []).forEach(function (m) { para('regular', 8.5, m, { color: GREY, gap: 0 }); });
       y -= 6; ops.push(RG(LINE) + '0.8 w ' + MX + ' ' + f2(y) + ' m ' + f2(X) + ' ' + f2(y) + ' l S 0 G'); y -= 10;
     };
-    self.h2 = function (s) { ensure(46); y -= 8; rect(X - 4, y - 14, 4, 15, TEAL); para('bold', 12.5, s, { indent: 10, gap: 4 }); };
+    self.h2 = function (s, after) { ensure(46 + (after || 0)); y -= 8; rect(X - 4, y - 14, 4, 15, themeAccent); para('bold', 12.5, s, { indent: 10, gap: 4 }); };
     self.p = function (s, o) { para('regular', (o && o.size) || 9.5, s, o); };
     self.bullets = function (arr) { arr.forEach(function (s) { para('regular', 9.5, '• ' + s, { indent: 8, gap: 1.5 }); }); y -= 3; };
     self.space = function (h) { y -= h; };
     self.pageBreak = function () { newPage(); };
     self.kpis = function (cards) {
-      var n = cards.length, gap = 8, cw = (W - gap * (n - 1)) / n, hh = 62; ensure(hh + 8); var top = y;
-      cards.forEach(function (c, i) {
-        var xr = X - i * (cw + gap), xl = xr - cw; rect(xl, top - hh, cw, hh, LIGHT); rect(xl, top - 3, cw, 3, c.accent || TEAL);
-        drawLine('regular', 8, c.label, xr - 7, top - 17, GREY); drawLine('bold', 19, String(c.value), xr - 7, top - 40, INK);
-        if (c.note) { var ln = wrap('regular', c.note, 7.5, cw - 12); drawLine('regular', 7.5, ln[0], xr - 7, top - 54, c.noteColor || GREY); }
-      });
-      y -= hh + 10;
+      var n = cards.length; if (!n) return;
+      var gap = 8, cw = (W - gap * (n - 1)) / n;
+      var layouts = cards.map(function(c){ return { label:wrap('regular',String(c.label),8,cw-14), value:wrap('bold',String(c.value),17,cw-14), note:c.note ? wrap('regular',String(c.note),7.5,cw-14) : [] }; });
+      var hh = Math.max.apply(null,layouts.map(function(l){return 19 + l.label.length*11 + l.value.length*21 + l.note.length*10;}));
+      ensure(hh+8); var top=y;
+      cards.forEach(function(c,i){ var xr=X-i*(cw+gap),xl=xr-cw,l=layouts[i], yy=top-14;
+        rect(xl,top-hh,cw,hh,LIGHT); rect(xl,top-3,cw,3,c.accent || themeAccent);
+        l.label.forEach(function(ln){drawLine('regular',8,ln,xr-7,yy,GREY); yy-=11;});
+        yy-=6; l.value.forEach(function(ln){drawLine('bold',17,ln,xr-7,yy-5,INK);yy-=21;});
+        l.note.forEach(function(ln){drawLine('regular',7.5,ln,xr-7,yy,c.noteColor || GREY);yy-=10;});
+      }); y-=hh+10;
     };
     self.callout = function (text, o) {                              // finding card: light fill, accent bar on the right, wrapped text
-      o = o || {}; var size = o.size || 10, L = wrap('regular', text, size, W - 26), lh = size * 1.45, hh = L.length * lh + 14; ensure(hh + 6); var top = y; rect(MX, top - hh, W, hh, LIGHT); rect(X - 4, top - hh, 4, hh, o.accent || TEAL);
+      o = o || {}; var size = o.size || 10, L = wrap('regular', text, size, W - 26), lh = size * 1.45, hh = L.length * lh + 14; ensure(hh + 6); var top = y; rect(MX, top - hh, W, hh, LIGHT); rect(X - 4, top - hh, 4, hh, o.accent || themeAccent);
       L.forEach(function (ln, k) { drawLine('regular', size, ln, X - 14, top - 9 - (k + 1) * lh + size * 0.55, INK); }); y -= hh + 6;
     };
     self.banner = function (label, value, sub) { ensure(64); var top = y; rect(MX, top - 50, W, 50, [0.055, 0.17, 0.19]); rect(X - 5, top - 50, 5, 50, RED); drawLine('bold', 15, label, X - 16, top - 22, WHITE); if (sub) drawLine('regular', 8.5, sub, X - 16, top - 40, [0.8, 0.9, 0.9]); if (value) drawLeft('bold', 20, String(value), MX + 14, top - 32, WHITE); y -= 62; };
@@ -106,7 +111,7 @@ var RK = (function () {
       chartTitle(o.title, o.note); var rows = o.rows, lw = 130, bw = W - lw - 40, rh = o.rowH || 17, max = o.max || Math.max.apply(null, rows.map(function (r) { return r.value || 0; }).concat([1]));
       ensure(rows.length * rh + 6); rows.forEach(function (r) {
         ensure(rh); y -= rh; drawLine('regular', 8.5, r.label, X, y + 4, INK); var bx = X - lw, v = r.value; rect(bx - bw, y + 2, bw, 11, LIGHT);
-        if (v !== null && v !== undefined) { var w = Math.max(1.5, bw * Math.min(v, max) / max); rect(bx - w, y + 2, w, 11, r.color || TEAL); drawLine('bold', 8, r.text !== undefined ? r.text : f2(v), bx - bw - 4, y + 4.5, INK); }
+        if (v !== null && v !== undefined) { var w = v === 0 ? 0 : Math.max(1.5, bw * Math.min(v, max) / max); rect(bx - w, y + 2, w, 11, r.color || TEAL); drawLine('bold', 8, r.text !== undefined ? r.text : f2(v), bx - bw - 4, y + 4.5, INK); }
         else drawLine('regular', 8, r.text || '—', bx - bw - 4, y + 4.5, GREY);
       }); y -= 8;
     };
