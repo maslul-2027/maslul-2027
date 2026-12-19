@@ -3,7 +3,7 @@
 // Privacy/secret gate for the PUBLIC synthetic preview (GitHub Pages). Usage: node scripts/scan_pages_artifact.js <dir>
 // The public site must contain ONLY the synthetic static preview: an exact file allow-list, no backend/server code, no secrets, no real-looking contact data, no screenshots/CI artifacts.
 const fs = require('fs'), path = require('path'); const dir = path.resolve(process.argv[2] || 'site');
-const ALLOWED = new Set(['index.html', 'engine.js', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'capabilities.json', 'build-info.json', 'fonts/Rubik-Regular.woff', 'fonts/Rubik-Bold.woff', 'fonts/OFL.txt']);
+const ALLOWED = new Set(['index.html', 'engine.js', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'capabilities.json', 'build-info.json', 'fonts/Alef-Regular.woff', 'fonts/Alef-Bold.woff', 'fonts/MiriamLibre-Bold.woff', 'fonts/OFL.txt']);
 const bad = [], files = [];
 (function walk(d) { fs.readdirSync(d, { withFileTypes: true }).forEach(e => { const f = path.join(d, e.name); if (e.isSymbolicLink()) bad.push('symlink: ' + e.name); else if (e.isDirectory()) walk(f); else files.push(f); }); })(dir);
 files.forEach(f => { const rel = path.relative(dir, f); if (!ALLOWED.has(rel)) bad.push('file not on the allow-list: ' + rel); if (fs.statSync(f).size > 4e6) bad.push('file too large: ' + rel); });

@@ -1,6 +1,6 @@
 const CACHE_PREFIX = 'maslul-demo-';
-const CACHE = CACHE_PREFIX + 'v14';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './capabilities.json', './engine.js', './fonts/Rubik-Regular.woff', './fonts/Rubik-Bold.woff'];
+const CACHE = CACHE_PREFIX + 'v15';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './capabilities.json', './engine.js', './fonts/Alef-Regular.woff', './fonts/Alef-Bold.woff', './fonts/MiriamLibre-Bold.woff'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => {

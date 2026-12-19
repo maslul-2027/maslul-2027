@@ -663,8 +663,6 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
 
 /* MASLUL V6 — original editorial workspace. White surfaces, graphite focus,
    wine accent, locally served Hebrew typography. No external services or UI kit. */
-@font-face{font-family:Rubik;src:url('./fonts/Rubik-Regular.woff') format('woff');font-style:normal;font-weight:400 500;font-display:swap}
-@font-face{font-family:Rubik;src:url('./fonts/Rubik-Bold.woff') format('woff');font-style:normal;font-weight:600 900;font-display:swap}
 :root{
   --v6-ink:#20252e;--v6-graphite:#202730;--v6-secondary:#596271;--v6-wine:#9d263c;
   --v6-wine-dark:#7d1d30;--v6-line:#dee2e7;--v6-quiet:#f5f6f8;--v6-blush:#f8edf0;
@@ -673,10 +671,10 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
   --v5-blush:var(--v6-blush);--ink:var(--v6-ink);--muted:var(--v6-secondary);
   --line:var(--v6-line);--teal:var(--v6-wine);--teal-d:var(--v6-wine-dark);
   --teal-l:var(--v6-blush);--r1:10px;--r2:13px;--sh:none;
-  font-family:Rubik,system-ui,-apple-system,Arial,sans-serif;
+  font-family:Alef,system-ui,-apple-system,Arial,sans-serif;
 }
 html,body{background:#fff;color:var(--v6-ink)}
-body{font-family:Rubik,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.5}
+body{font-family:Alef,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.5}
 button,input,select,textarea{font-family:inherit}
 .app{max-width:1040px;padding-inline:clamp(16px,4vw,32px)}
 .top{min-height:63px;padding-block:15px 10px;gap:10px;border-bottom:1px solid var(--v6-line);align-items:center}
@@ -776,7 +774,7 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
 .dlg-x{border-radius:9px}
 .auth-shell{background:#fff}
 .auth-card{border:1px solid var(--v6-line);border-radius:15px;border-block-start:5px solid var(--v6-wine);padding:30px 24px;box-shadow:0 8px 34px #2027300b}
-.auth-brand{font-family:Rubik,system-ui,sans-serif;font-size:31px;font-weight:700;letter-spacing:-.04em}
+.auth-brand{font-family:Alef,system-ui,sans-serif;font-size:31px;font-weight:700;letter-spacing:-.04em}
 .auth-brand span{color:var(--v6-wine)}
 .auth-hint{font-size:15px;color:var(--v6-secondary);line-height:1.6}
 .auth-card .primary{background:var(--v6-wine);border-radius:9px}
@@ -823,7 +821,173 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-</style></head><body><a class="skip-link" href="#view" onclick="event.preventDefault();document.getElementById('view').focus()">דילוג לתוכן</a><div class="app"><header class="top"><div class="brand">MASLUL <b>2027</b></div><span class="pill">DEMO · נתונים לדוגמה</span></header><p class="subtitle" id="ctx">פיילוט מסלול 2027 · סביבת תצוגה בלבד</p><div class="notice">זוהי הדגמה עצמאית ללא חיבור לנתוני הקורס. אין להזין מידע אישי או מבצעי.</div>
+/* MASLUL V7 Signature: a task-first original Hebrew workspace, not a copy
+   of any referenced product. Self-hosted type; every data graphic is real. */
+@font-face{font-family:Alef;src:url('./fonts/Alef-Regular.woff') format('woff');font-style:normal;font-weight:400 500;font-display:swap}
+@font-face{font-family:Alef;src:url('./fonts/Alef-Bold.woff') format('woff');font-style:normal;font-weight:600 900;font-display:swap}
+@font-face{font-family:'Miriam Libre';src:url('./fonts/MiriamLibre-Bold.woff') format('woff');font-style:normal;font-weight:600 900;font-display:swap}
+:root{
+ --v6-ink:#172229;--v6-graphite:#192b31;--v6-secondary:#58676e;--v6-wine:#8d2039;
+ --v6-wine-dark:#72172e;--v6-line:#e0e5e5;--v6-quiet:#f3f6f4;--v6-blush:#f7eaee;
+ --v7-display:'Miriam Libre',Alef,system-ui,sans-serif;
+ font-family:Alef,system-ui,-apple-system,Arial,sans-serif
+}
+body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5}
+#view h1,#view h2,#view h3{font-family:var(--v7-display);font-weight:700;letter-spacing:-.015em}
+#view h1.page,#view>.section:first-child h2{font-size:clamp(27px,8.6vw,43px);line-height:1.23}
+#view .section h2,#view .v3-section-title h2{font-size:22px}
+#view .section{gap:10px;align-items:baseline;flex-wrap:wrap}
+#view>.section:first-child{gap:5px;align-items:start;margin:25px 0 19px}
+#view>.section:first-child h2{width:auto;min-width:0}
+#view>.section:first-child .count{line-height:1.4}
+#view .section span,#view .section .count{font-size:14px}
+.brand{direction:rtl;display:flex;gap:9px;align-items:center;letter-spacing:0;line-height:1;min-width:0;color:var(--v6-ink)}
+.v7-brandmark{width:30px;height:36px;background:var(--v6-wine);border-radius:5px;display:grid;place-items:center;flex:none;color:#fff}
+.v7-brandmark .ui-icon{width:23px;height:23px;stroke-width:1.8}
+.v7-wordmark{font-family:var(--v7-display);font-weight:700;font-size:25px;display:flex;flex-direction:column;align-items:start;gap:3px;white-space:nowrap}
+.v7-wordmark b{font-family:Alef,sans-serif;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--v6-wine)}
+.top{padding-block:14px 13px}
+.pill{font-size:12px;max-width:48%;border-radius:6px}
+.subtitle,.notice{font-size:13px;color:var(--v6-secondary)}
+.notice{min-height:44px;margin-block-end:8px}
+.auth-brand{font-family:var(--v7-display)}
+/* Home: expressive title and an actionable local command search. */
+#view .v3-home-hero{background:#fff;border:0;border-radius:0;box-shadow:none;color:var(--v6-ink);padding:12px 0 0;overflow:visible}
+#view .v7-greeting{font-size:14px;font-weight:700;color:var(--v6-secondary);margin:0 0 6px}
+#view .v3-home-hero h1{font-family:var(--v7-display);font-size:clamp(32px,10.1vw,48px);line-height:1.13;letter-spacing:-.035em;color:var(--v6-ink);margin:0 0 9px}
+#view .v3-home-hero h1 span{display:block}
+#view .v3-home-hero h1 .v7-heading-accent{color:var(--v6-wine)}
+#view .v3-home-hero .v3-hero-desc{color:var(--v6-secondary);font-size:15px;margin:0 0 16px;line-height:1.4}
+.v7-action-finder{margin:0 0 13px;min-width:0}
+.v7-action-finder label{display:block;font-size:14px;font-weight:700;color:var(--v6-ink);margin:0 0 5px}
+.v7-action-field{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #bec9c8;border-radius:12px;padding-inline:12px;min-height:49px;min-width:0}
+.v7-action-field:focus-within{border-color:var(--v6-wine);box-shadow:0 0 0 3px #8d20391c}
+.v7-action-field>.ui-icon{flex:none;color:var(--v6-wine);width:21px;height:21px}
+.v7-action-input{min-height:48px;border:0!important;background:transparent!important;color:var(--v6-ink);font-size:16px;min-width:0;width:100%;padding:8px 0;outline-offset:0}
+.v7-action-input:focus-visible{outline:none}
+.v7-action-input::placeholder{color:#657176;opacity:1}
+.v7-action-results[hidden]{display:none}
+.v7-action-results{margin-block-start:7px;border:1px solid var(--v6-line);border-radius:10px;background:white;padding:0 10px}
+.v7-action-result{width:100%;display:flex;gap:11px;align-items:center;text-align:start;border:0;border-bottom:1px solid var(--v6-line);min-height:61px;background:#fff;padding:8px 4px;color:var(--v6-wine);border-radius:0}
+.v7-action-result:last-child{border-bottom:0}
+.v7-action-result>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.v7-action-result strong{font-family:Alef,sans-serif;font-weight:700;font-size:16px;color:var(--v6-ink)}
+.v7-action-result small{font-size:13px;color:var(--v6-secondary)}
+.v7-action-result:hover{background:var(--v6-quiet)}
+.v7-action-none{font-size:14px;color:var(--v6-secondary);padding:12px 3px;margin:0}
+#view .v3-home-hero .v3-hero-primary{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:start;min-height:62px;border-radius:10px;padding:11px 15px;gap:9px;background:var(--v6-wine);color:#fff;box-shadow:none;border:0}
+#view .v3-home-hero .v3-hero-primary strong{display:block;color:#fff;font-family:var(--v7-display);font-size:19px;line-height:1.3}
+#view .v3-home-hero .v3-hero-primary small{display:block;color:#f8e9ee;font-size:13px;font-weight:400;line-height:1.4}
+#view .v3-home-hero .v3-hero-primary:hover{background:var(--v6-wine-dark)}
+.v7-plus{width:34px;height:34px;border-radius:50%;background:white;color:var(--v6-wine);display:grid;place-items:center;flex:none}
+.v7-plus .ui-icon{width:22px;height:22px}
+/* Scope-safe cockpit: existing aggregate only; a real by-type chart instead of a fabricated trend. */
+#view .v3-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:17px 0 23px;border:0;border-radius:0;background:#fff;overflow:visible}
+#view .v3-stats .v3-stat{border:0;background:white;border-radius:0;min-height:94px;padding:13px 0;text-align:start}
+#view .v3-stats .v3-stat strong{font-family:var(--v7-display);font-size:clamp(34px,10vw,47px);color:var(--v6-ink);letter-spacing:-.04em;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.16}
+#view .v3-stats .v3-stat>span{font-size:15px;color:var(--v6-secondary);line-height:1.4}
+#view .v3-stats .v7-stat-people,#view .v3-stats .v7-stat-findings{border-bottom:1px solid var(--v6-line);border-radius:0;padding:15px 7px}
+#view .v3-stats .v7-stat-people{border-inline-end:1px solid var(--v6-line)}
+#view .v3-stats .v7-stat-findings strong{color:var(--v6-wine)}
+#view .v3-stats .v7-nav-summary{grid-column:1/-1;display:block;background:var(--v6-graphite);color:#fff;border:0;border-radius:13px;padding:16px 16px 12px;min-height:177px;text-align:start}
+#view .v3-stats .v7-nav-summary:hover{background:#253b41;color:white}
+#view .v3-stats .v7-nav-summary .v7-nav-title{display:block;color:#e2edeb;font-size:16px;font-weight:700;line-height:1.3}
+#view .v3-stats .v7-nav-summary .v7-nav-data{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:10px;align-items:center;min-width:0;padding:10px 0 13px}
+#view .v3-stats .v7-nav-summary .v7-nav-count strong{display:block;color:white;font-size:clamp(42px,12vw,61px)}
+#view .v3-stats .v7-nav-summary .v7-nav-count span{display:block;color:#c0d3d0;font-size:13px}
+#view .v3-stats .v7-nav-graph{min-width:0;display:flex;flex-direction:column;gap:7px;align-self:center}
+#view .v3-stats .v7-nav-graph .v7-graph-label{font-size:11.5px;color:#cee0dd;display:block;line-height:1.4}
+#view .v3-stats .v7-nav-graph .v7-graph-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 5px;align-items:center;min-width:0}
+#view .v3-stats .v7-nav-graph .v7-graph-caption,#view .v3-stats .v7-nav-graph .v7-graph-value{font-size:12px;color:#f2f7f6;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+#view .v3-stats .v7-nav-graph .v7-graph-value{font-family:var(--v7-display);font-weight:700;direction:ltr}
+#view .v3-stats .v7-nav-graph .v7-graph-track{height:5px;border-radius:2px;grid-column:1/-1;background:#42605f;display:block;overflow:hidden}
+#view .v3-stats .v7-nav-graph .v7-graph-track span{height:100%;background:#d99bad;border-radius:2px;display:block}
+#view .v3-stats .v7-nav-summary .v7-nav-unavailable{font-size:14px;color:#ccdedb;line-height:1.5}
+#view .v3-stats .v7-nav-summary .v7-nav-link{border-top:1px solid #47605f;padding-top:10px;color:white;display:flex;align-items:center;justify-content:space-between;font-size:14px;line-height:1.3;gap:6px}
+#view .v3-stats .v7-nav-summary .v7-nav-link b{font-family:Alef,sans-serif}
+#view .v3-findings{gap:12px}
+#view .v3-finding{border:0;border-block-end:1px solid var(--v6-line);border-inline-start:3px solid var(--v6-wine);border-radius:0;padding:14px 12px;box-shadow:none}
+#view .v3-finding strong{font-family:var(--v7-display);font-size:18px}
+#view .v3-finding-type{font-size:13px}
+#view .v3-finding-body{font-size:15px}
+#view .v3-finding-source{font-size:13px}
+#view .v3-finding-link{font-size:15px}
+#view .v3-actions,#view .v3-slim-links,#view .v4-soldiers-grid,#view .eh-grid,#view .eh-list,#view .more-group-list{border:0!important;border-radius:0;background:#fff}
+#view .v3-action,#view .v3-slim-links .v3-action,#view .v4-soldier-card,#view .more-group-list .more-item,#view .eh-tile{border:0;border-block-end:1px solid var(--v6-line);border-radius:0!important;padding:12px 3px;min-height:72px;gap:12px;box-shadow:none}
+#view .v3-action:last-child,#view .more-group-list .more-item:last-child,#view .eh-tile:last-child{border-block-end:1px solid var(--v6-line)}
+#view .eh-h{font-family:var(--v7-display);font-size:23px;margin:12px 0 4px}
+#view .eh-tx strong,#view .v3-action-copy b{font-family:Alef,sans-serif;font-size:18px;line-height:1.4}
+#view .eh-tx small,#view .v3-action-copy small,#view .v4-soldier-card-copy small{font-size:15px;line-height:1.45}
+#view .eh-ic,#view .more-item .tile i,#view .v3-action-symbol{background:var(--v6-quiet);width:42px;height:42px;border-radius:8px;color:var(--v6-wine)}
+#view .more-item h3,#view .card h3{font-family:Alef,sans-serif;font-weight:700;font-size:17px}
+#view .more-item p,#view .card p{font-size:15px}
+#view .card{border-color:var(--v6-line);border-radius:10px}
+#view .card>.ui-icon{color:var(--v6-wine)}
+#view .field label{font-size:15px}
+#view .v3-section-title h2{font-family:var(--v7-display)}
+#view .shero h2{font-family:var(--v7-display);font-size:29px}
+#view .range-summary strong,.in-kpi b,.stat strong{font-family:var(--v7-display)}
+/* A late hover rule formerly hid the actual touch-down feedback; restore active state. */
+#view button.card:active,#view .v3-action:active,#view .eh-tile:active,#view .v3-stat:active,#view .v3-finding:active,.v7-action-result:active{transform:scale(.992);transition-duration:50ms}
+#view button.card:active,#view .v3-action:active,#view .eh-tile:active{background:var(--v6-blush)}
+#view .v3-home-hero .v3-hero-primary:active,#view .v7-nav-summary:active{transform:scale(.985);transition-duration:50ms}
+.nav .tab{min-height:64px;font-size:13px;font-weight:400;background:white}
+.nav .tab[aria-current=page]{background:white;color:var(--v6-wine);font-weight:700}
+.nav .tab[aria-current=page]::before{display:none}
+.nav .tab[aria-current=page] .ui-icon{width:49px;height:34px;padding:6px 13px;border-radius:10px;background:var(--v6-blush)}
+.nav .tab:not([aria-current=page]) .ui-icon{width:49px;height:34px;padding:6px 13px}
+@media(min-width:730px){
+ #view .v3-home-hero h1 span{display:inline-block;margin-inline-end:.23em}
+ #view .v3-home-hero h1{font-size:clamp(42px,6vw,60px)}
+ #view .v3-home-hero .v3-hero-primary{max-width:520px}
+ .v7-action-finder{max-width:520px}
+ #view .v3-stats{grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,1fr));align-items:stretch;gap:12px}
+ #view .v3-stats .v7-nav-summary{grid-column:auto}
+ #view .v3-stats .v7-stat-people,#view .v3-stats .v7-stat-findings{padding:24px 8px;min-height:177px;border:0;border-block-end:1px solid var(--v6-line);align-content:center}
+ #view .v3-stats .v7-nav-data{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:1180px){
+ .nav .tab{padding:8px 10px;min-height:53px;background:transparent}
+ .nav .tab[aria-current=page]{background:white}
+ .nav .tab[aria-current=page]::before{display:block}
+ .nav .tab[aria-current=page] .ui-icon,.nav .tab:not([aria-current=page]) .ui-icon{width:34px;height:34px;padding:6px}
+ #view .v3-stats .v7-nav-summary .v7-nav-data{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}
+}
+@media(max-width:359px){
+ #view .v3-home-hero h1{font-size:37px}
+ #view .v3-stats .v7-nav-summary{padding:13px 11px}
+ #view .v3-stats .v7-nav-summary .v7-nav-data{gap:6px}
+ #view .eh-tx strong,#view .v3-action-copy b{font-size:16px}
+ #view .eh-tx small,#view .v3-action-copy small{font-size:14px}
+ #view .eh-ic,#view .more-item .tile i,#view .v3-action-symbol{width:36px;height:38px}
+}
+@media(max-width:240px){
+ .v7-wordmark{font-size:20px}.v7-brandmark{width:24px;height:29px}
+ #view .v3-home-hero h1{font-size:30px}
+ .v7-action-field{padding-inline:5px;gap:4px}
+ .v7-action-field>.ui-icon{width:17px;height:17px}
+ .v7-action-result{gap:4px}
+ .v7-action-result>.ui-icon:last-child{display:none}
+ #view .v3-stats{grid-template-columns:1fr}
+ #view .v3-stats .v7-nav-summary .v7-nav-data{grid-template-columns:1fr}
+ #view .v3-stats .v7-stat-people{border-inline-end:0}
+ #view .v3-home-hero .v3-hero-primary strong{font-size:16px}
+ .v7-plus{width:26px;height:26px}
+ .nav .tab{font-size:10px}
+ .nav .tab[aria-current=page] .ui-icon,.nav .tab:not([aria-current=page]) .ui-icon{width:36px;padding:6px 7px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Reopen the last visited form, not an unsaved draft. Session-only route history. */
+.v7-recent{width:100%;display:flex;gap:10px;align-items:center;min-height:56px;margin-block-start:10px;padding:8px 6px;border:0;border-block-end:1px solid var(--v6-line);background:#fff;text-align:start;color:var(--v6-wine)}
+.v7-recent>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.v7-recent small{font-size:13px;color:var(--v6-secondary)}
+.v7-recent b{font-size:16px;color:var(--v6-ink)}
+.v7-recent:hover{background:var(--v6-quiet)}
+.v7-recent:active{transform:scale(.992);transition-duration:50ms}
+@media(max-width:240px){.v7-recent{gap:4px}.v7-recent>.ui-icon:last-child{display:none}}
+
+</style></head><body><a class="skip-link" href="#view" onclick="event.preventDefault();document.getElementById('view').focus()">דילוג לתוכן</a><div class="app"><header class="top"><div class="brand" aria-label="מסלול 2027"><span class="v7-brandmark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><path d="M5 19V5l7 9 7-9v14"/></svg></span><span class="v7-wordmark">מסלול<b>2027</b></span></div><span class="pill">DEMO · נתונים לדוגמה</span></header><p class="subtitle" id="ctx">פיילוט מסלול 2027 · סביבת תצוגה בלבד</p><div class="notice">זוהי הדגמה עצמאית ללא חיבור לנתוני הקורס. אין להזין מידע אישי או מבצעי.</div>
 <main id="view" class="screen" tabindex="-1"></main></div>
 <nav class="nav" aria-label="ניווט ראשי"><div class="nav-inner"><button class="tab" data-go="home" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>בית</button><button class="tab" data-go="soldiers"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>לוחמים</button><button class="tab" data-go="entry"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 7v10M7 12h10"/></svg>הזנה</button><button class="tab" data-go="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V12m8 8V4m8 16v-11"/></svg>תובנות</button></div></nav>
 <script src="./engine.js"></script>
@@ -858,7 +1022,12 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
     marches:'M4 19h16M4 16l5-9 4 5 2-4 5 8',
     forms:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
     settings:'M4 7h16M4 12h16M4 17h16M8 5v4m7 1v4m-5 1v4',
-    reports:'M5 3h14v18H5zM8 17v-4m4 4v-8m4 8v-6'
+    reports:'M5 3h14v18H5zM8 17v-4m4 4v-8m4 8v-6',
+    search:'M15 15l6 6M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
+    arrow:'M19 12H5m6-6-6 6 6 6',
+    plus:'M12 5v14M5 12h14',
+    shield:'M12 2l8 4v6c0 4-3 8-8 10-5-2-8-6-8-10V6z',
+    phone:'M7 3h10v18H7zM10 18h4'
   };
   function uiIcon(key) {
     var ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');
@@ -993,6 +1162,42 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
   function miniChart(t) { var mx = Math.max(t.a, t.b, 1), W = 120, H = 34, svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="ממוצע קודם ' + t.a + ', נוכחי ' + t.b + '"><rect x="4" y="' + (H - 4 - (t.a / mx) * (H - 8)) + '" width="40" height="' + ((t.a / mx) * (H - 8)) + '" rx="4" fill="#cce5e4"/><rect x="64" y="' + (H - 4 - (t.b / mx) * (H - 8)) + '" width="40" height="' + ((t.b / mx) * (H - 8)) + '" rx="4" fill="#007f83"/></svg>', w = document.createElement('span'); w.innerHTML = svg; return w; }
   var CTA = { followups: ['d/none', 'followups', 'למעקבים'], coverage: 'd/insights', trend: 'd/insights', attendance: 'd/attendance', group_gap: 'd/insights', distribution: 'd/insights' };
   function insightCard(o) { var b = h('div', { class: 'card', style: 'display:block' }, [h('h3', { text: o.title }), h('p', { text: o.text, style: 'line-height:1.6;margin:6px 0' }), o.chart || null, h('p', { class: 'muted', text: o.meta || '', style: 'margin:6px 0 8px' }), h('button', { class: 'secondary', type: 'button', text: o.cta + ' ←', onclick: function () { go(o.go); } })]); return b; }
+
+  /* Local action finder: indexes only existing authorized entry actions and read routes.
+     No soldier records, no network search, no AI provider, no persistence. */
+  function actionFinder(viewer) {
+    var index = [
+      { title:'כרטיסי לוחמים', sub:'פתיחת רשימה אישית', route:'soldiers', words:'חניכים חיילים כרטיס אישי' },
+      { title:'דוחות ותובנות', sub:'השוואות מקצועיות', route:'insight', words:'נתונים מגמות ניתוח דוח' },
+      { title:'ניתוח קליעה', sub:'סקירת ציוני מטווח', route:'insight/shoot', words:'מטווח קליעה תובנות' },
+      { title:'ניתוח כש״ג', sub:'ניתוח תוצאות כושר', route:'insight/fit', words:'כשג כושר כשירות תובנות' }
+    ];
+    if (!viewer) {
+      index.unshift({title:'הזנת תוצאות',sub:'בחירת מקצוע או אירוע',route:'entry',words:'ציונים ציון דיווח הזנה'});
+      EH_ITEMS.forEach(function(it) {
+        var pos=ehResolve(it); if (pos===null) return;
+        var mode=it.kind==='g'?'הזנה קבוצתית':'הזנה אישית';
+        index.push({title:it.name+' · '+mode,sub:it.desc,route:'d/'+it.dom+'/'+pos,words:'ציון ציונים תוצאות אירוע '+(it.dom==='mk'?'מטווח קליעה':it.dom==='fitness'?'כשג כושר':it.dom==='attendance'?'נוכחות חסרים נוכח':it.dom==='marches'?'מסע מסעות':it.dom==='nav'?'ניווט ניווטים':''),open:function(){ehOpen(it,pos);}});
+      });
+    }
+    function norm(text){return String(text||'').toLowerCase().replace(/[״׳"'.־–-]/g,'').trim();}
+    var input=h('input',{id:'v7ActionSearch',type:'search',class:'v7-action-input',placeholder:'למשל: קליעה, מסע, דוחות',autocomplete:'off','aria-controls':'v7ActionResults'});
+    var results=h('div',{id:'v7ActionResults',class:'v7-action-results','aria-live':'polite',hidden:true});
+    var found=[];
+    function run(){
+      var t=norm(input.value), words=t.split(/\s+/).filter(Boolean);
+      results.replaceChildren(); found=[];
+      if(!t){results.hidden=true;return;}
+      results.hidden=false;
+      found=index.filter(function(i){var text=norm(i.title+' '+i.sub+' '+i.words);return words.every(function(w){return text.includes(w);});});
+      if(!found.length){results.append(h('p',{class:'v7-action-none',text:'לא נמצאה פעולה מתאימה. נסו שם של מקצוע או דוח.'}));return;}
+      found.slice(0,7).forEach(function(i){results.append(h('button',{type:'button',class:'v7-action-result',onclick:function(){if(i.open)i.open();else go(i.route);}},[uiIcon(iconFor(i.route)),h('span',{},[h('strong',{text:i.title}),h('small',{text:i.sub})]),uiIcon('arrow')]));});
+      if(found.length>7)results.append(h('p',{class:'v7-action-none',text:'אפשר לדייק את החיפוש כדי לראות תוצאות נוספות.'}));
+    }
+    input.addEventListener('input',run);
+    input.addEventListener('keydown',function(e){if(e.key==='Escape'){input.value='';run();}else if(e.key==='Enter'&&found.length===1){e.preventDefault();if(found[0].open)found[0].open();else go(found[0].route);}});
+    return h('div',{class:'v7-action-finder'},[h('label',{for:'v7ActionSearch',text:'מה תרצו לעשות?'}),h('div',{class:'v7-action-field'},[uiIcon('search'),input]),results]);
+  }
   function Home() {
     /* V3: scope-aware professional cockpit. Never invent metrics or send soldier
        notes/identifiers to a model. Cards use only server-visible data. */
@@ -1030,13 +1235,19 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
         h('span', { class: 'v3-finding-link', text: 'לנתונים ולדוח ←' })
       ]);
     }
+    var navGraph = h('span', { class: 'v7-nav-graph' }, [h('span', { class:'v7-nav-unavailable', text:'בודק נתונים…' })]);
+    var recent = !isViewer && EH_RECENT.length ? EH_ITEMS.filter(function(it){return it.id===EH_RECENT[0]})[0] : null;
+    var recentPos = recent ? ehResolve(recent) : null;
+    var recentLink = recentPos===null ? null : h('button',{type:'button',class:'v7-recent',onclick:function(){ehOpen(recent,recentPos);}},[uiIcon(iconFor('d/'+recent.dom)),h('span',{},[h('small',{text:'מסך ההזנה האחרון שנפתח'}),h('b',{text:recent.name+' · '+(recent.kind==='g'?'קבוצתית':'אישית')})]),uiIcon('arrow')]);
     var stats = h('div', { class: 'v3-stats', 'aria-label': 'תמונת מצב מקצועית' }, [
-      h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('soldiers'); } },
+      h('button', { class: 'v3-stat v7-nav-summary v3-hero-secondary', type: 'button', onclick: function () { go('insight'); } },
+        [h('span', { class:'v7-nav-title', text:'דיווחי תוצאות ניווט' }),
+         h('span', { class:'v7-nav-data' }, [h('span',{class:'v7-nav-count'},[h('strong', { id: 'v3NavCount', text: '—' }), h('span', { text: 'תוצאות מדווחות' })]),navGraph]),
+         h('span', {class:'v7-nav-link'},[h('b',{text:'פתיחת התובנות'}),uiIcon('arrow')])]),
+      h('button', { class: 'v3-stat v7-stat-people v4-profile-hero', type: 'button', onclick: function () { go('soldiers'); } },
         [h('strong', { id: 'v3Soldiers', text: '—' }), h('span', { text: 'חניכים באחריותי' })]),
-      h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('d/insights'); } },
-        [h('strong', { id: 'v3Findings', text: '—' }), h('span', { text: 'תובנות מקצועיות' })]),
-      h('button', { class: 'v3-stat', type: 'button', onclick: function () { go('insight'); } },
-        [h('strong', { id: 'v3NavCount', text: '—' }), h('span', { text: 'תוצאות ניווט מדווחות' })])
+      h('button', { class: 'v3-stat v7-stat-findings', type: 'button', onclick: function () { go('d/insights'); } },
+        [h('strong', { id: 'v3Findings', text: '—' }), h('span', { text: 'תובנות מקצועיות' })])
     ]);
     var peopleSpotlight = h('div', { class: 'v4-soldiers-grid', 'aria-live': 'polite' }, [skeleton(2)]);
     var peopleLink = h('button', { class: 'v4-soldiers-all', type: 'button', onclick: function () { go('soldiers'); }, text: 'לכל החניכים ←' });
@@ -1044,18 +1255,14 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
     var updated = h('span', { class: 'v3-updated', text: 'בודק נתונים מקצועיים…' });
     var root = h('div', { class: 'v3-home' }, [
       h('section', { class: 'v3-home-hero', 'aria-label': 'המרחב המקצועי שלי' }, [
-        h('h1', { text: salutation + (firstName ? ', ' + firstName : '') }),
+        h('p', {class:'v7-greeting',text:salutation+(firstName?', '+firstName:'')}),
+        h('h1', {},[h('span',{text:'הקורס'}),h('span',{class:'v7-heading-accent',text:'במבט אחד'})]),
         h('p', { class: 'v3-hero-desc', text: roleText + '.' }),
-        h('div', { class: 'v3-hero-actions' }, [
-          !isViewer ? h('button', { type: 'button', class: 'v3-hero-primary', onclick: function () { go('entry'); }, text: '+ הזנת תוצאה' }) : null,
-          h('button', { type: 'button', class: 'v3-hero-secondary', onclick: function () { go('insight'); }, text: 'דוחות ותובנות' }),
-          h('button', { type: 'button', class: 'v4-profile-hero', onclick: function () { go('soldiers'); }, text: 'כרטיסי הלוחמים שלי ←' })
-        ])
+        actionFinder(isViewer),
+        !isViewer ? h('button', { type: 'button', class: 'v3-hero-primary', onclick: function () { go('entry'); } },[h('span',{},[h('strong',{text:'הזנת תוצאות'}),h('small',{text:'בחירת מקצוע ואירוע'})]),h('span',{class:'v7-plus'},[uiIcon('plus')])]) : null,
+        recentLink
       ]),
-      h('div', { class: 'v3-section-title' }, [
-        h('h2', { text: 'תמונת מצב' }),
-        h('span', { class: 'v3-section-aside', text: 'נתונים בהיקף ההרשאה' })
-      ]), stats,
+      stats,
       h('div', { class: 'v3-section-title' }, [h('h2', { text: 'תובנות' }), updated]),
       findings,
       h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
@@ -1121,7 +1328,21 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
       var count = r.ok && r.data && typeof r.data.count === 'number' ? r.data.count : null;
       /* A small aggregate is not surfaced just because the source has a count. */
       value('v3NavCount', count !== null && count >= 5 ? String(count) : '—');
-    }).catch(function () { value('v3NavCount', '—'); });
+      navGraph.replaceChildren();
+      // Use only already group-gated server aggregates. No inferred trend or synthetic plot.
+      var types = count !== null && count >= 5 && Array.isArray(r.data.by_type) ? r.data.by_type.filter(function(t){
+        return !t.suppressed && typeof t.count==='number' && t.count>=5 && typeof t.mean==='number' && Number.isFinite(t.mean);
+      }).slice(0,3) : [];
+      if (!types.length) navGraph.append(h('span',{class:'v7-nav-unavailable',text:'פירוט קבוצתי יוצג כשיהיו מספיק נתונים'}));
+      else {
+        navGraph.append(h('span',{class:'v7-graph-label',text:'ממוצע לפי סוג ניווט'}));
+        types.forEach(function(t){navGraph.append(h('span',{class:'v7-graph-row'},[
+          h('span',{class:'v7-graph-caption',text:String(t.type_name||'ניווט')}),
+          h('span',{class:'v7-graph-value',text:String(t.mean.toFixed(1))}),
+          h('span',{class:'v7-graph-track','aria-hidden':'true'},[h('span',{style:'width:'+Math.max(0,Math.min(100,t.mean))+'%'})])
+        ]));});
+      }
+    }).catch(function () { value('v3NavCount', '—'); if(live())navGraph.replaceChildren(h('span',{class:'v7-nav-unavailable',text:'נתוני הניווט אינם זמינים כרגע'})); });
     api('analytics.insights', { courseId: cid, f: {} }).then(function (r) {
       if (!live()) return;
       findings.replaceChildren();
@@ -1356,7 +1577,7 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
     ]]
   ];
   function More() {
-    var nodes = [sectionHead('תובנות ודוחות', 'תמונה מקצועית בכל רגע'), card('◈ מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', h('span', { class: 'arrow', text: '←' }), function () { go('insight'); }), card('📈 מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', h('span', { class: 'arrow', text: '←' }), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null)], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { class: 'more-groups', 'aria-live': 'polite' });
+    var nodes = [sectionHead('תובנות ודוחות', 'תמונה מקצועית בכל רגע'), card('מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', uiIcon('insight'), function () { go('insight'); }), card('מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', uiIcon('reports'), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null)], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { class: 'more-groups', 'aria-live': 'polite' });
     if (S.courses.length > 1) { var sel = h('select', { id: 'courseSel', 'aria-label': 'קורס' }, S.courses.map(function (c) { return h('option', { value: c.id, text: c.name }); })); sel.value = S.course.id; sel.addEventListener('change', function () { S.course = S.courses.filter(function (c) { return c.id === sel.value; })[0]; cache.soldiers = null; loadContext().then(function () { toast('הקורס הוחלף'); More(); }); }); nodes.push(field('קורס פעיל', sel)); }
     nodes.push(q, out);
     function draw() {
@@ -1369,9 +1590,9 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
     }
     q.addEventListener('input', draw); draw();
     if (C.mode === 'server') { var me = C.me || {}, RN = { admin: 'מנהל', commander: 'מפקד', viewer: 'צפייה בלבד', user: 'מפקד' };
-      mount('more', nodes.concat([h('div', {}, [sectionHead('חשבון', null), card(me.name || 'משתמש', 'תפקיד: ' + (RN[me.role] || me.role) + (me.role === 'viewer' ? ' · אי אפשר לבצע שינויים' : ''), h('span', { text: '👤' })), card('סביבת בדיקה פרטית', 'נתונים סינתטיים בלבד · אין אימות בעלות על מספר הטלפון · לא לשימוש מבצעי', h('span', { text: '🛡️' })),
+      mount('more', nodes.concat([h('div', {}, [sectionHead('חשבון', null), card(me.name || 'משתמש', 'תפקיד: ' + (RN[me.role] || me.role) + (me.role === 'viewer' ? ' · אי אפשר לבצע שינויים' : ''), uiIcon('people')), card('סביבת בדיקה פרטית', 'נתונים סינתטיים בלבד · אין אימות בעלות על מספר הטלפון · לא לשימוש מבצעי', uiIcon('shield')),
         h('div', { class: 'btns' }, [h('button', { class: 'secondary', id: 'logout', type: 'button', text: 'התנתקות', onclick: function () { C.logout(); } })])])]), 'עוד'); return; }
-    var foot = h('div', {}, [sectionHead('מידע', null), card('התקנה במסך הבית', 'Safari ← שיתוף ← הוסף למסך הבית', h('span', { text: '📱' })), card('סביבת הדגמה', 'ללא התחברות, ללא שרת, ללא נתוני אמת — הנתונים נשמרים במכשיר הזה בלבד', h('span', { text: '🛡️' })),
+    var foot = h('div', {}, [sectionHead('מידע', null), card('התקנה במסך הבית', 'Safari ← שיתוף ← הוסף למסך הבית', uiIcon('phone')), card('סביבת הדגמה', 'ללא התחברות, ללא שרת, ללא נתוני אמת — הנתונים נשמרים במכשיר הזה בלבד', uiIcon('shield')),
       h('div', { class: 'btns' }, [h('button', { class: 'secondary', type: 'button', text: 'איפוס הדגמה', onclick: function () { dialog('איפוס נתוני הדגמה', [h('p', { text: 'כל הנתונים שהוזנו בדפדפן הזה יוחלפו בנתוני הדגמה מקוריים. לפני כן נשמר עותק אחד של המצב הנוכחי באותו דפדפן בלבד (לא בשרת ולא במכשיר אחר), וניתן לשחזר אותו מהמסך הזה. הגיבוי הוא תא יחיד: איפוס נוסף ידרוס אותו.' }), (C.hasPrev && C.hasPrev()) ? h('p', { class: 'msg err', role: 'alert', text: 'שימו לב: כבר קיים עותק קודם מהאיפוס האחרון, והאיפוס הזה יחליף אותו. כדי לשמור אותו, שחזרו אותו קודם או ייצאו לקובץ ממסך זה.' }) : null, h('p', { class: 'muted', text: 'לשמירה לטווח ארוך השתמשו ב"ייצוא נתוני הדגמה לקובץ" לפני האיפוס.' })], function () { C.reset(); }, 'איפוס (עם גיבוי)', true); } }), (C.hasPrev && C.hasPrev()) ? h('button', { class: 'secondary', type: 'button', id: 'demoRestore', text: 'שחזור לפני האיפוס האחרון', onclick: function () { C.restorePrev(); } }) : null, (C.exportData && C.mode !== 'server') ? h('button', { class: 'secondary', type: 'button', id: 'demoExport', text: 'ייצוא נתוני הדגמה לקובץ', onclick: function () { var d = C.exportData(); if (!d) { toast('אין נתונים לייצוא', 'err'); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d], { type: 'application/json' })); a.download = 'maslul-demo-state.json'; a.rel = 'noopener'; document.body.append(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('הקובץ יורד'); } }) : null, h('button', { class: 'secondary', id: 'role-switch', type: 'button', text: 'תפקיד הדגמה: ' + (C.role === 'commander' ? 'מפקד' : 'מנהל') + ' — החלפה', onclick: function () { C.as(C.role === 'commander' ? 'admin' : 'commander'); } }), h('button', { class: 'secondary', id: 'refresh-app', type: 'button', text: 'בדיקת עדכון', onclick: function () { if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function (registration) { return registration?.update(); }).finally(function () { var url = new URL(location.href); url.searchParams.set('v', String(Date.now())); location.replace(url); }); else location.reload(); } })]),
       h('p', { class: 'muted', text: 'הגרסה המחוברת תדרוש הרשמה ואישור מנהל, הרשאות צד שרת ואבטחת PIN. אלה אינם חלק מהדגמה זו.' }), (function () { var m = document.querySelector('meta[name="maslul-build"]'); return m && m.content ? h('p', { class: 'muted', id: 'buildId', text: 'גרסת קוד: ' + m.content.slice(0, 12) }) : null; })()].filter(Boolean));
     mount('more', nodes.concat([foot]), 'עוד');

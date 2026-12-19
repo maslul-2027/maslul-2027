@@ -11,7 +11,7 @@ const nav=html.match(/<nav class="nav" aria-label="ניווט ראשי">[\s\S]*?
 assert.equal((nav[0].match(/class="tab"/g)||[]).length,4);
 for(const t of['home','soldiers','entry','more'])assert.match(nav[0],new RegExp('data-go="'+t+'"'));
 for(const l of['בית','לוחמים','הזנה','תובנות'])assert.ok(nav[0].includes(l+'</button>'),l);
-assert.match(html,/MASLUL <b>2027<\/b>/);assert.match(html,/DEMO · נתונים לדוגמה/);
+assert.match(html,/class="v7-wordmark">מסלול<b>2027<\/b>/);assert.match(html,/aria-label="מסלול 2027"/);assert.match(html,/DEMO · נתונים לדוגמה/);
 assert.match(html,/src="\.\/engine\.js"/);assert.match(engine,/window\.appClient=client/);
 assert.doesNotMatch(html,/localStorage/,'UI never keeps its own data');
 assert.match(html,/navigator\.serviceWorker\.register\('\.\/sw\.js',\{updateViaCache:'none'\}\)/);

@@ -1,7 +1,5 @@
 /* MASLUL V6 — original editorial workspace. White surfaces, graphite focus,
    wine accent, locally served Hebrew typography. No external services or UI kit. */
-@font-face{font-family:Rubik;src:url('./fonts/Rubik-Regular.woff') format('woff');font-style:normal;font-weight:400 500;font-display:swap}
-@font-face{font-family:Rubik;src:url('./fonts/Rubik-Bold.woff') format('woff');font-style:normal;font-weight:600 900;font-display:swap}
 :root{
   --v6-ink:#20252e;--v6-graphite:#202730;--v6-secondary:#596271;--v6-wine:#9d263c;
   --v6-wine-dark:#7d1d30;--v6-line:#dee2e7;--v6-quiet:#f5f6f8;--v6-blush:#f8edf0;
@@ -10,10 +8,10 @@
   --v5-blush:var(--v6-blush);--ink:var(--v6-ink);--muted:var(--v6-secondary);
   --line:var(--v6-line);--teal:var(--v6-wine);--teal-d:var(--v6-wine-dark);
   --teal-l:var(--v6-blush);--r1:10px;--r2:13px;--sh:none;
-  font-family:Rubik,system-ui,-apple-system,Arial,sans-serif;
+  font-family:Alef,system-ui,-apple-system,Arial,sans-serif;
 }
 html,body{background:#fff;color:var(--v6-ink)}
-body{font-family:Rubik,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.5}
+body{font-family:Alef,system-ui,-apple-system,Arial,sans-serif;font-size:16px;line-height:1.5}
 button,input,select,textarea{font-family:inherit}
 .app{max-width:1040px;padding-inline:clamp(16px,4vw,32px)}
 .top{min-height:63px;padding-block:15px 10px;gap:10px;border-bottom:1px solid var(--v6-line);align-items:center}
@@ -113,7 +111,7 @@ dialog{border:1px solid var(--v6-line);border-radius:15px;box-shadow:0 14px 50px
 .dlg-x{border-radius:9px}
 .auth-shell{background:#fff}
 .auth-card{border:1px solid var(--v6-line);border-radius:15px;border-block-start:5px solid var(--v6-wine);padding:30px 24px;box-shadow:0 8px 34px #2027300b}
-.auth-brand{font-family:Rubik,system-ui,sans-serif;font-size:31px;font-weight:700;letter-spacing:-.04em}
+.auth-brand{font-family:Alef,system-ui,sans-serif;font-size:31px;font-weight:700;letter-spacing:-.04em}
 .auth-brand span{color:var(--v6-wine)}
 .auth-hint{font-size:15px;color:var(--v6-secondary);line-height:1.6}
 .auth-card .primary{background:var(--v6-wine);border-radius:9px}
