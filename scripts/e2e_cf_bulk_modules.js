@@ -38,7 +38,7 @@ let pass = 0, fail = 0; const t = async (n, f) => { try { await f(); pass++; con
     assert.match(await p.textContent('#beSummary'), /נכשלו או לא אומתו: 1/); assert.match(await p.textContent('.be-fails'), new RegExp(noA.full_name.split(' ')[0])); const bs = (await API('exams.attempts', { courseId: cid, opts: {} })).data.filter(x => x.exam_id === EX.id && x.attempt === 'B'); assert.equal(bs.length, 1); assert.equal(bs[0].soldier_id, hasA.id); });
   // ---------------- marksmanship ----------------
   await t('MARKSMANSHIP: saved single-score event, reload restores scores including zero, last range date updates', async () => {
-    const set = sol.slice(0, 5), name = 'אירוע קליעה E2E', MKDATE = '2026-12-18';
+    const set = sol.slice(0, 5), name = 'אירוע קליעה E2E', MKDATE = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     await p.evaluate(() => { location.hash = '#/d/mk'; }); await p.click('button:has-text("אירוע קליעה חדש")');
     await p.fill('#mkEventName', name); await p.fill('#mkEventDate', MKDATE); await p.fill('#mkEventNotes', 'פרטים לדוגמה'); await p.click('#mkEventSave');
     await p.waitForSelector('#beSave'); await p.waitForFunction(() => document.querySelectorAll('.be-row').length > 0 && !/טוען/.test(document.querySelector('#beSave').textContent));
@@ -53,7 +53,7 @@ let pass = 0, fail = 0; const t = async (n, f) => { try { await f(); pass++; con
     assert.equal((await API('mk.list', { courseId: cid, opts: { eventId: ev.id } })).data.length, 5);
     assert.equal(await p.locator('#be_weapon_type,#be_ylm_score').count(),0);
     const card = await API('soldiers.card', { id: set[0].id }); assert.ok(card.ok); assert.equal(card.data.marksmanship.last_range_date, MKDATE);
-    await p.evaluate(id => { location.hash = '#/soldier/' + id; }, set[0].id); await p.waitForSelector('#lastRange'); assert.match(await p.textContent('#lastRange'), /18\.12\.2026/);
+    await p.evaluate(id => { location.hash = '#/soldier/' + id; }, set[0].id); await p.waitForSelector('#lastRange'); assert.ok((await p.textContent('#lastRange')).includes(MKDATE.split('-').reverse().join('.')), 'card must show the newly saved event date');
   });
   // ---------------- readiness ----------------
   await t('READINESS: quick group marking — status per soldier; "with restrictions" needs the activity-limit text, "fit" must not carry one; one save; refresh → exact; the older status stays in history (new record, nothing overwritten)', async () => {

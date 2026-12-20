@@ -207,3 +207,27 @@ body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-hei
 .v7-shortcut:active{transform:scale(.985);transition-duration:50ms}
 @media(max-width:359px){.v7-shortcut{font-size:13px;padding-inline:7px;gap:4px}}
 @media(max-width:240px){.v7-shortcut{max-width:100%;overflow-wrap:anywhere}}
+
+/* Mobile form geometry: constrain intrinsic native date controls (including WebKit).
+   Shrink the grid track itself, not just its contents; never hide overflow. */
+#view .field,#view .be-shared,#view .be-shared>.field{min-width:0;max-width:100%}
+#view .be-shared{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+#view .field input[type="date"],.field input[type="date"]{
+ display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+ inline-size:100%;min-inline-size:0;max-inline-size:100%;
+ -webkit-appearance:none;appearance:none;
+}
+.field input[type="date"]::-webkit-date-and-time-value{min-width:0;margin:0;text-align:start}
+.field input[type="date"]::-webkit-datetime-edit{min-width:0;padding:0}
+
+/* Keep scrolling page content out of the system status area in edge-to-edge
+   standalone browsers. Zero-height on displays without a top safe area. */
+:root{--ui-safe-top:env(safe-area-inset-top,0px)}
+@media(max-width:1179px){
+ .app{padding-block-start:var(--ui-safe-top)}
+ html{scroll-padding-block-start:calc(var(--ui-safe-top) + 8px)}
+ body::before{
+  content:"";position:fixed;inset:0 0 auto;height:var(--ui-safe-top);
+  background:#fff;z-index:40;pointer-events:none;
+ }
+}
