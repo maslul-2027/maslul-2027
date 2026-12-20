@@ -27,7 +27,7 @@
       if (key) { live[key] = p; var fin = function () { if (live[key] === p) delete live[key]; }; p.then(fin, fin); } return p;
     },
     /* gateway (auth/admin) calls: not part of the 174 engine routes */
-    gw: function (method, path, body) { return http(method, path, body).then(expired); },
+    gw: function (method, path, body) { if(method !== 'GET') memo={}; return http(method, path, body).then(function(r){ if(method !== 'GET') memo={}; return expired(r); }); },
     logout: function () { memo = {}; return http('POST', '/auth/logout', {}).then(function () { try { sessionStorage.clear(); } catch (e) {} location.reload(); }); },
     get role() { return ME ? ME.role : ''; }, get me() { return ME; } };
   function el(t, a, kids) { var n = document.createElement(t); Object.keys(a || {}).forEach(function (k) { if (k === 'text') n.textContent = a[k]; else if (k === 'onclick') n.onclick = a[k]; else n.setAttribute(k, a[k]); }); (kids || []).forEach(function (c) { if (c) n.append(c); }); return n; }
