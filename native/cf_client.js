@@ -49,7 +49,7 @@
   function banner() { var h = el('h1', { class: 'auth-brand' }); h.append('MASLUL ', el('span', { text: '2027' })); return [h, el('span', { class: 'auth-env', text: 'סביבת בדיקה משותפת · נתונים סינתטיים בלבד' })]; }
   function note(msg, ok) { msg.textContent = ''; msg.className = ''; return function (t) { msg.textContent = t; msg.className = ok ? 'msg ok' : 'msg err'; }; }
   function loginUI(needsSetup) {
-    var msg = el('div', { role: 'alert', id: 'auMsg', 'aria-live': 'assertive' }), mode = 'login';
+    var msg = el('div', { role: 'alert', id: 'auMsg', 'aria-live': 'assertive' }), mode = 'login', pending = false;
     var em = mkInput('auEmail', 'email', 'אימייל', { autocomplete: 'username', inputmode: 'email' }), ac = mkInput('auCode', 'password', 'קוד אישי (PIN) בן 4 ספרות', { autocomplete: 'current-password', maxlength: '4', inputmode: 'numeric', pattern: '[0-9]*', class: 'pin-input' });
     var rl = null, rc = mkInput('auRec', 'password', 'קוד שחזור (שהגדרתם ב-Cloudflare)', { autocomplete: 'off' }), nm = mkInput('auName', 'text', 'שם מלא', { dir: 'rtl', autocomplete: 'name' }), bt = mkInput('auBoot', 'password', 'אסימון התקנה (BOOTSTRAP_TOKEN)', { autocomplete: 'off' });
     var go = el('button', { class: 'primary', type: 'submit', id: 'auGo', text: 'כניסה' }), tabs = [['login', 'כניסה'], ['register', 'בקשת גישה']].concat(needsSetup ? [['setup', 'הגדרה ראשונית']] : []), tb = {};
@@ -57,18 +57,19 @@
     var HINTS = { login: 'היכנסו עם האימייל וקוד ה-PIN האישי שלכם בן 4 הספרות. אחרי 5 ניסיונות שגויים החשבון ננעל זמנית.', register: 'השאירו שם מלא ואימייל. המנהל יאשר פעם אחת וישלח לכם קישור חד־פעמי; בו תבחרו PIN ותכנסו כרגיל.', recover: 'שחזור גישת מנהל: הזינו את קוד השחזור שהגדרתם ב-Cloudflare (סוד ADMIN_RECOVERY_TOKEN) ואת אימייל המנהל (אם הוזן אימייל הוא חייב להתאים למנהל הקיים; אפשר להשאיר ריק כדי לבחור במפורש את המנהל הראשון). תקבלו קישור חד־פעמי לבחירת PIN חדש. שום נתון לא נמחק.',
       setup: 'הגדרה ראשונית — רק למנהל הראשון. נדרש אסימון ההתקנה שהוגדר ב-Cloudflare. אם כבר התחלתם והתעכבתם באמצע — הזינו אותו שוב כאן והמשיכו מאותו חשבון, בלי ליצור חדש ובלי למחוק נתונים.' };
     function setMode(m) { mode = m; hint.textContent = HINTS[m]; ac.i.className = 'pin-input'; nm.f.hidden = m === 'login'; ac.f.hidden = m !== 'login'; bt.f.hidden = m !== 'setup'; rc.f.hidden = m !== 'recover'; nm.f.hidden = m === 'login' || m === 'recover'; go.textContent = m === 'login' ? 'כניסה' : m === 'register' ? 'בקשת גישה' : m === 'recover' ? 'שחזור גישת מנהל' : 'יצירת מנהל ראשון'; if (rl) rl.hidden = m === 'recover'; Object.keys(tb).forEach(function (k) { tb[k].setAttribute('aria-pressed', String(k === m)); }); msg.textContent = ''; msg.className = ''; }
+    function setPending(value) { pending = value; go.disabled = value; Object.keys(tb).forEach(function (k) { tb[k].disabled = value; }); if (rl) rl.disabled = value; if (back) back.disabled = value; if (value) { go.setAttribute('aria-busy', 'true'); form.setAttribute('aria-busy', 'true'); } else { go.removeAttribute('aria-busy'); form.removeAttribute('aria-busy'); } }
     setMode('login');
     form.addEventListener('submit', function (e) {
-      e.preventDefault(); var say = note(msg); go.disabled = true; go.setAttribute('aria-busy', 'true');
-      var req = mode === 'recover' ? http('POST', '/auth/recover', { token: rc.i.value, email: em.i.value }) : mode === 'login' ? http('POST', '/auth/login', { email: em.i.value, pin: ac.i.value }) : mode === 'register' ? http('POST', '/auth/register', { fullName: nm.i.value, email: em.i.value }) : http('POST', '/auth/bootstrap', { token: bt.i.value, fullName: nm.i.value, email: em.i.value });
-      req.then(function (r) { go.disabled = false; go.removeAttribute('aria-busy'); ac.i.value = ''; bt.i.value = ''; rc.i.value = '';
+      e.preventDefault(); if (pending) return; var submittedMode = mode, say = note(msg); setPending(true);
+      var req = submittedMode === 'recover' ? http('POST', '/auth/recover', { token: rc.i.value, email: em.i.value }) : submittedMode === 'login' ? http('POST', '/auth/login', { email: em.i.value, pin: ac.i.value }) : submittedMode === 'register' ? http('POST', '/auth/register', { fullName: nm.i.value, email: em.i.value }) : http('POST', '/auth/bootstrap', { token: bt.i.value, fullName: nm.i.value, email: em.i.value });
+      req.then(function (r) { setPending(false); ac.i.value = ''; bt.i.value = ''; rc.i.value = '';
         if (!r.ok) { say(r.message || 'הפעולה נכשלה.'); msg.className = 'msg err'; return; }
-        if (mode === 'register') { msg.textContent = 'הבקשה נשלחה. המנהל יאשר אותה וישלח לכם קישור הצטרפות.'; msg.className = 'msg ok'; return; }
-        if (mode === 'setup' || mode === 'recover') { enrollUI(r.enrollToken); return; }
+        if (submittedMode === 'register') { msg.textContent = 'הבקשה נשלחה. המנהל יאשר אותה וישלח לכם קישור הצטרפות.'; msg.className = 'msg ok'; return; }
+        if (submittedMode === 'setup' || submittedMode === 'recover') { enrollUI(r.enrollToken); return; }
         CSRF = r.csrf || ''; try { sessionStorage.setItem(SK, CSRF); } catch (x) {} location.reload(); });
     });
     rl = el('button', { type: 'button', id: 'auRecLink', class: 'linkbtn', text: 'שכחתי PIN / שחזור גישת מנהל' }); rl.onclick = function () { setMode('recover'); }; var back = el('button', { type: 'button', id: 'auBack', class: 'linkbtn', text: 'חזרה לכניסה', hidden: 'true' }); back.onclick = function () { setMode('login'); };
-    var _sm = setMode; setMode = function (m) { _sm(m); back.hidden = m !== 'recover'; }; setMode('login');
+    var _sm = setMode; setMode = function (m) { if (pending) return; _sm(m); back.hidden = m !== 'recover'; }; setMode('login');
     screen(banner().concat([bar, hint, form, msg, el('div', { class: 'auth-links' }, [rl, back])])); setTimeout(function () { em.i.focus(); }, 50);
   }
   function enrollUI(token) {
