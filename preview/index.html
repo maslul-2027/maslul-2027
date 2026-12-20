@@ -1143,6 +1143,12 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
   border-color:#b9c1c7;border-radius:11px;color:var(--surface-ink);font-size:16px;
 }
 #view .field label,.auth-card .field label{font-size:14px;line-height:1.45}
+/* A flex card may contain fields directly. Give them a wrapping row rather than
+   squeezing the intrinsic WebKit date widget between other card children. */
+#view .card:has(>.field){flex-wrap:wrap;align-items:flex-start}
+#view .card:has(>.field)>h3{flex-basis:100%}
+#view .card>.field{flex:1 1 min(100%,180px);min-width:0}
+@media(max-width:439px){#view .card>.field{flex-basis:100%}}
 #view .primary,#view .secondary,#view .danger,.auth-card .primary{border-radius:11px;min-inline-size:44px}
 .auth-shell{background:var(--surface-bg)}
 .auth-card{border-radius:var(--surface-radius);box-shadow:0 8px 26px #1824300d}
