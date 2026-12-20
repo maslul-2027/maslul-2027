@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Isolated fixture (no app JS, API or credentials)
         shell: bash
