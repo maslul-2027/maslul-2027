@@ -21,7 +21,7 @@ const fixture=`<div class="app"><header class="top"><div class="brand">מסלו�
    await page.route('**/*',r=>r.abort());
    await page.setContent('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body>'+fixture+'</body></html>');
    let result=await page.evaluate(()=>{
-    const el=s=>document.querySelector(s),rx=s=>parseFloat(getComputedStyle(el(s)).borderTopLeftRadius),rect=e=>{let r=e.getBoundingClientRect();return {x:r.x,right:r.right,width:r.width,height:r.height};};
+    const el=s=>document.querySelector(s),rx=s=>parseFloat(getComputedStyle(el(s)).borderTopLeftRadius),rect=e=>{let r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id||'',classes:e.className||'',x:r.x,right:r.right,width:r.width,height:r.height};};
     return {body:getComputedStyle(document.body).backgroundColor,card:rx('.card'),action:rx('.v3-action'),input:rx('#dt'),size:parseFloat(getComputedStyle(el('#nm')).fontSize),warning:el('.notice').innerText,
       viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,controls:[...document.querySelectorAll('button,input')].map(rect),cards:[...document.querySelectorAll('.card,.v3-action,.in-kpi')].map(rect)};
    });

@@ -297,7 +297,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 .pill{background:var(--surface-soft);color:var(--surface-accent);font-weight:700;border-radius:9px}
 .subtitle{color:var(--surface-muted);padding-inline:2px}
 .notice{background:transparent;color:var(--surface-muted);border-color:var(--surface-border)}
-#view .v3-home-hero{background:transparent;padding-block-start:12px}
+#view .v3-home-hero{background:var(--surface-bg);padding-block-start:12px}
 #view .v3-home-hero h1{font-family:Arial,Alef,system-ui,sans-serif;font-size:clamp(1.75rem,5vw,2.4rem);line-height:1.25;letter-spacing:-.03em}
 #view .v3-home-hero .v3-hero-primary{border-radius:14px;background:var(--surface-accent)}
 #view .card,#view .in-sheet,#view .ci-exec,#view .in-kpi{
@@ -320,7 +320,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
   border-color:#b9c1c7;border-radius:11px;color:var(--surface-ink);font-size:16px;
 }
 #view .field label,.auth-card .field label{font-size:14px;line-height:1.45}
-#view .primary,#view .secondary,#view .danger,.auth-card .primary{border-radius:11px}
+#view .primary,#view .secondary,#view .danger,.auth-card .primary{border-radius:11px;min-inline-size:44px}
 .auth-shell{background:var(--surface-bg)}
 .auth-card{border-radius:var(--surface-radius);box-shadow:0 8px 26px #1824300d}
 @media(max-width:1179px){
