@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'native/v7.css'
+      - 'tests/generic_login_pending_state.js'
       - 'preview/index.html'
       - '.github/workflows/ui-date-containment.yml'
 permissions:
@@ -21,6 +22,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - name: Run isolated sign-in UI state unit test
+        run: node tests/generic_login_pending_state.js
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Isolated fixture (no app JS, API or credentials)
         shell: bash
