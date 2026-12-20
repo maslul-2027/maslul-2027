@@ -1031,6 +1031,30 @@ body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-hei
 @media(max-width:359px){.v7-shortcut{font-size:13px;padding-inline:7px;gap:4px}}
 @media(max-width:240px){.v7-shortcut{max-width:100%;overflow-wrap:anywhere}}
 
+/* Mobile form geometry: constrain intrinsic native date controls (including WebKit).
+   Shrink the grid track itself, not just its contents; never hide overflow. */
+#view .field,#view .be-shared,#view .be-shared>.field{min-width:0;max-width:100%}
+#view .be-shared{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+#view .field input[type="date"],.field input[type="date"]{
+ display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;
+ inline-size:100%;min-inline-size:0;max-inline-size:100%;
+ -webkit-appearance:none;appearance:none;
+}
+.field input[type="date"]::-webkit-date-and-time-value{min-width:0;margin:0;text-align:start}
+.field input[type="date"]::-webkit-datetime-edit{min-width:0;padding:0}
+
+/* Keep scrolling page content out of the system status area in edge-to-edge
+   standalone browsers. Zero-height on displays without a top safe area. */
+:root{--ui-safe-top:env(safe-area-inset-top,0px)}
+@media(max-width:1179px){
+ .app{padding-block-start:var(--ui-safe-top)}
+ html{scroll-padding-block-start:calc(var(--ui-safe-top) + 8px)}
+ body::before{
+  content:"";position:fixed;inset:0 0 auto;height:var(--ui-safe-top);
+  background:#fff;z-index:40;pointer-events:none;
+ }
+}
+
 </style></head><body><a class="skip-link" href="#view" onclick="event.preventDefault();document.getElementById('view').focus()">דילוג לתוכן</a><div class="app"><header class="top"><div class="brand" aria-label="מסלול 2027"><span class="v7-brandmark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><path d="M5 19V5l7 9 7-9v14"/></svg></span><span class="v7-wordmark">מסלול<b>2027</b></span></div><span class="pill">DEMO · נתונים לדוגמה</span></header><p class="subtitle" id="ctx">פיילוט מסלול 2027 · סביבת תצוגה בלבד</p><div class="notice">זוהי הדגמה עצמאית ללא חיבור לנתוני הקורס. אין להזין מידע אישי או מבצעי.</div>
 <main id="view" class="screen" tabindex="-1"></main></div>
 <nav class="nav" aria-label="ניווט ראשי"><div class="nav-inner"><button class="tab" data-go="home" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>בית</button><button class="tab" data-go="soldiers"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>לוחמים</button><button class="tab" data-go="entry"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M12 7v10M7 12h10"/></svg>הזנה</button><button class="tab" data-go="more"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V12m8 8V4m8 16v-11"/></svg>תובנות</button></div></nav>
