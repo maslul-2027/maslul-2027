@@ -4,9 +4,9 @@ import { authFor, AuthError, ROLES, needAdmin, CFG } from './auth.js';
 import { ensureSchema } from './schema.js';
 import { transaction, callEngine, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
 import { classify } from './route_table.generated.js';
-import { administrativeEndpointAllowed, administrativeMethodAllowed } from './administrative_scope.mjs';
-import { SEED_CHUNKS, SEED_TABLES } from './seed.generated.js';
-import { upsertSql } from './store.js';
+import { administrativeEndpointAllowed, administrativeMethodAllowed, administrativeArgumentsAllowed } from './administrative_scope.mjs';
+import { administrativeSeed } from './administrative_seed.mjs';
+import { upsertSql, chunkJson } from './store.js';
 import { ROUTE_TABLES } from './route_tables.generated.js';
 import { warmup } from './warm.js';
 import { eq, sha256Hex } from './util.js';
@@ -87,6 +87,7 @@ async function route(request, env, now) {
     const method = typeof body.method === 'string' ? body.method : '', args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
     if (!/^[A-Za-z]+(\.[A-Za-z]+)?$/.test(method)) throw new AuthError('INVALID', 'שיטה לא תקינה.');
     if (!administrativeMethodAllowed(method)) throw new AuthError('POLICY_BLOCKED', 'הפעולה אינה כלולה במועמד הבדיקה המנהלית.');
+    if (!administrativeArgumentsAllowed(method, args)) throw new AuthError('VALIDATION', 'שדות שאינם חלק מהטופס המנהלי.');
     const kind = classify(method), write = kind === 'write';
     if (kind === 'blocked') { await auth.audit('api_policy_blocked', { user: ctx.userId, method }).run(); throw new AuthError('POLICY_BLOCKED', 'הפעולה חסומה לפי מדיניות הבעלים (תצוגה קבוצתית בלבד / ללא הרצת מיגרציה).'); }
     if (kind !== 'read' && kind !== 'write') { await auth.audit('api_unknown_route', { user: ctx.userId, method }).run(); throw new AuthError('FORBIDDEN', 'פעולה לא מוכרת.'); }
@@ -143,10 +144,10 @@ async function route(request, env, now) {
     if (m === 'POST' && p === '/admin/reject') { const r = await db.batch([db.prepare("UPDATE users SET status = 'rejected' WHERE id = ?1 AND status = 'pending'").bind(String(body.requestId)), auth.audit('reject', { by: ctx.userId })]); if (!r[0].meta.changes) throw new AuthError('NOT_FOUND', 'בקשה לא נמצאה.'); return ok({}); }
     if (m === 'POST' && p === '/admin/revoke') return ok(await auth.revokeUser(ctx, String(body.targetUserId)));
     if (m === 'POST' && p === '/admin/set-active') return ok(await auth.setActive(ctx, String(body.targetUserId), !!body.active));
-    if (m === 'POST' && p === '/admin/seed-synthetic') {   // loads the pre-built SYNTHETIC course once; refused when course data already exists
-      const st = SEED_CHUNKS.map(c => db.prepare(upsertSql).bind(c)); const names = JSON.stringify(SEED_TABLES);
+    if (m === 'POST' && p === '/admin/seed-administrative-synthetic') {   // loads the pre-built SYNTHETIC course once; refused when course data already exists
+      const fixture = administrativeSeed(), st = chunkJson(fixture.rows.map(r => JSON.stringify(r))).map(c => db.prepare(upsertSql).bind(c)); const names = JSON.stringify(fixture.tables);
       try { await db.batch([db.prepare("SELECT CASE WHEN EXISTS (SELECT 1 FROM rows WHERE tbl = 'Courses') THEN abs(-9223372036854775808) ELSE 1 END").bind(), ...st, db.prepare('INSERT INTO meta (tbl, ver) SELECT value, 1 FROM json_each(?1) WHERE true ON CONFLICT (tbl) DO UPDATE SET ver = ver + 1').bind(names), auth.audit('seed_synthetic', { by: ctx.userId })]); } catch (e) { if (/integer overflow/i.test(String(e && e.message))) throw new AuthError('CONFLICT', 'נתוני הקורס כבר קיימים — הטעינה נדחתה.'); throw e; }
-      return ok({ tables: SEED_TABLES.length });
+      return ok({ tables: fixture.tables.length });
     }
     throw new AuthError('NOT_FOUND', 'לא נמצא.');
   }
