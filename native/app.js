@@ -50,7 +50,7 @@
   /* connectivity: a saved-state is only ever shown after a real server answer; while offline say so, plainly */
   (function () { function sync() { var b = document.getElementById('offBar'); if (navigator.onLine === false) { if (!b) { b = document.createElement('div'); b.id = 'offBar'; b.setAttribute('role', 'status'); b.style.cssText = 'position:sticky;top:0;z-index:30;background:#9d202b;color:#fff;padding:8px 14px;text-align:center;font-size:14px'; b.textContent = 'אין חיבור — שינויים לא יישמרו עד שהחיבור יחזור'; document.body.prepend(b); } } else if (b) b.remove(); } window.addEventListener('offline', sync); window.addEventListener('online', sync); })();
   function toast(msg, kind) { var o = $('.toast'); if (o) o.remove(); var t = h('div', { class: 'toast', role: kind === 'err' ? 'alert' : 'status', text: msg }); if (kind === 'err') t.style.background = '#9d202b'; document.body.append(t); clearTimeout(toastT); toastT = setTimeout(function () { t.remove(); }, 3200); }
-  var GW = { pending: ['GET', '/admin/pending', 'pending'], users: ['GET', '/admin/users', 'users'], approve: ['POST', '/admin/approve'], reject: ['POST', '/admin/reject'], revoke: ['POST', '/admin/revoke'], 'set-scope': ['POST', '/admin/set-scope'], 'set-active': ['POST', '/admin/set-active'], reset: ['POST', '/admin/reset'], seed: ['POST', '/admin/seed-synthetic'] };
+  var GW = { pending: ['GET', '/admin/pending', 'pending'], users: ['GET', '/admin/users', 'users'], approve: ['POST', '/admin/approve'], reject: ['POST', '/admin/reject'], revoke: ['POST', '/admin/revoke'], 'set-scope': ['POST', '/admin/set-scope'], 'set-active': ['POST', '/admin/set-active'], reset: ['POST', '/admin/reset'], seed: ['POST', '/admin/seed-administrative-synthetic'] };
   function api(m, a, src) { if (m.indexOf('gw:') === 0) { var g = GW[m.slice(3)]; return C.gw(g[0], g[1], a).then(function (r) { if (r && r.ok && g[2]) return { ok: true, data: r[g[2]] || [] }; return r; }); }
     return C.api(m, a, src).catch(function () { return { ok: false, code: 'NETWORK', message: 'אין תקשורת. נסו שוב.' }; }); }
   function msgOf(r) { return (r && r.message) || 'הפעולה נכשלה.'; }
@@ -151,7 +151,7 @@
     return Promise.all([api('whoAmI'), api('courses.list', {})]).then(function (r) {
       if (!r[0].ok) throw r[0]; S.who = r[0].data; S.courses = r[1].ok ? r[1].data : [];
       if (!S.course || !S.courses.some(function (c) { return c.id === S.course.id; })) S.course = S.courses[0] || null;
-      if (!S.course) return null; return api('courses.org', { courseId: S.course.id }).then(function (o) { S.org = o.ok ? o.data : { departments: [], teams: [] }; return api('assignments.mine', { courseId: S.course.id }).then(function (m) { S.mine = m.ok ? m.data : null; }); });
+      if (!S.course) return null; return api('courses.org', { courseId: S.course.id }).then(function (o) { if (!o.ok) throw o; S.org = o.data; S.mine = null; });
     });
   }
   function ctxLine() { if (C.mode === 'server') return 'מסלול 2027 · סביבת בדיקה פרטית · נתונים סינתטיים' + (C.me && C.me.role === 'viewer' ? ' · צפייה בלבד' : ''); return 'פיילוט מסלול 2027 · סביבת תצוגה בלבד'; }
@@ -412,7 +412,7 @@
     function chip(label, val) { return h('button', { class: 'chip' + (S.filter === val ? ' active' : ''), type: 'button', 'aria-pressed': S.filter === val ? 'true' : 'false', onclick: function () { S.filter = val; chips.replaceChildren.apply(chips, mk()); draw(); } , text: label }); }
     function mk() { return [chip('הכול', 'all')].concat(((S.org || {}).departments || []).map(function (d) { return chip(d.name.replace(/\s*\(זמני\)/, ''), d.id); })); }
     chips.replaceChildren.apply(chips, mk());
-    var head = h('div', { class: 'section' }, [h('h2', { text: 'הלוחמים שלי' }), count]);
+    var head = h('div', { class: 'section' }, [h('h2', { text: 'חניכים' }), count]);
     mount('soldiers', [head, !isAdmin() ? null : h('div', { class: 'btns', style: 'margin:0 0 10px' }, [h('button', { class: 'primary', type: 'button', text: '+ הוספת חניך', onclick: function () { go('soldier-new'); } })]), q, chips, list], 'חניכים');
     list.append(skeleton(4));
     function draw() {
@@ -431,21 +431,17 @@
   }
 
   function SoldierCard(id) {
-    mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), skeleton(2)], 'כרטיס לוחם');
+    var back = h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' });
+    mount('soldiers', [back, skeleton(2)], 'כרטיס חניך');
     api('soldiers.card', { id: id }).then(function (r) {
-      if (!r.ok) { mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), errBox(r, function () { SoldierCard(id); })], 'כרטיס לוחם'); return; }
+      if (!r.ok) { mount('soldiers', [back, errBox(r, function () { SoldierCard(id); })], 'כרטיס חניך'); return; }
       var c = r.data, s = c.soldier, cancelled = s.record_status === 'cancelled';
-      var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['פק״ל', s.pakal || '—'], ['תאריך גיוס', s.enlistment_date || '—']].forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
-      var btns = h('div', { class: 'btns' });
-      if (isAdmin()) {
-      btns.append(h('button', { class: 'primary', type: 'button', disabled: cancelled, text: 'עריכה', onclick: function () { SoldierForm(s); } }));
-      if (cancelled) btns.append(h('button', { class: 'secondary', type: 'button', text: 'שחזור', onclick: function () { reasonDialog('שחזור חניך', false, function (reason, msg) { return api('soldiers.restore', { id: s.id, reason: reason }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x); msg.className = 'msg err'; return false; } toast('החניך שוחזר'); SoldierCard(s.id); }); }); } }));
-      else btns.append(h('button', { class: 'danger', type: 'button', text: 'ביטול חניך', onclick: function () { reasonDialog('ביטול חניך', true, function (reason, msg) { return api('soldiers.cancel', { id: s.id, reason: reason }).then(function (x) { if (!x.ok) { msg.textContent = msgOf(x); msg.className = 'msg err'; return false; } toast('החניך בוטל'); SoldierCard(s.id); }); }); } }));
-      }
-      var nav = c.navigation, extra = [];
-      if (nav && nav.count !== undefined) extra.push(h('div', { class: 'card' }, [h('div', {}, [h('h3', { text: 'ניווט' }), h('p', { text: nav.count ? ('ממוצע ' + (nav.mean_display || '—') + ' · ' + nav.count + ' מבחנים') : 'עדיין אין מבחני ניווט' })])]));
-      var mk = c.marksmanship || {}, lastRange = h('section', { class: 'range-summary', id: 'lastRange' }, [h('span', { class: 'range-label', text: 'מטווח אחרון' }), h('strong', { text: mk.last_range_date ? inDate(mk.last_range_date) : 'טרם הוזן ציון' }), h('span', { class: 'muted', text: mk.last_range_date ? 'מתעדכן אוטומטית לפי הציון האחרון שנשמר' : 'יתעדכן לאחר שמירת ציון מטווח' })]);
-      var priv = h('div', { id: 'priv' }, skeleton(1)), progBox = h('div', { id: 'progBox' }, skeleton(1)), emBox = h('div', { id: 'emBox' }), fuBox = null; mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { go('soldiers'); }, text: '→ חזרה לרשימה' }), h('div', { class: 'shero', id: 'sHero' }, [avatar(s.full_name, s.id, true), h('div', { class: 'shero-t' }, [h('h2', { text: s.full_name }), h('p', { text: [(c.department_name || '').replace(/\s*\(זמני\)/, ''), (c.team_name || '').replace(/\s*\(זמני\)/, '')].filter(Boolean).join(' · ') })]), cancelled ? status('מבוטל', true) : status(s.active ? 'פעיל' : 'לא פעיל', !s.active)]), h('div', { class: 'card kvcard', style: 'display:block' }, [kv]), isAdmin() ? emBox : null, isAdmin() ? btns : null, lastRange, progBox].filter(Boolean).concat(extra, [fuBox, priv]).filter(Boolean), s.full_name); if (isAdmin()) emergencyBlock(s, emBox); SoldierExtras(s, priv, cancelled); soldierProgress(s, progBox); if (fuBox) soldierFollowups(s, fuBox, cancelled);
+      var kv = h('dl', { class: 'kv' });
+      [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', c.department_name], ['צוות', c.team_name], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['תאריך גיוס', s.enlistment_date], ['סטטוס', cancelled ? 'מבוטל' : (s.active ? 'פעיל' : 'לא פעיל')]].forEach(function (p) {
+        kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })]));
+      });
+      mount('soldiers', [back, h('div', { class: 'shero' }, [avatar(s.full_name, s.id, true), h('div', { class: 'shero-t' }, [h('h2', { text: s.full_name }), h('p', { text: c.course.name })])]), kv,
+        isAdmin() && !cancelled ? h('div', { class: 'btns' }, [h('button', { class: 'primary', type: 'button', text: 'עריכת פרטים', onclick: function () { SoldierForm(s); } })]) : null], 'כרטיס חניך');
     });
   }
   /* ---------- soldier card extras (batch 4): reassign / active, private notes, assessments, favourite, emergency contact ---------- */
@@ -507,20 +503,20 @@
     if (!isAdmin()) { toast('עריכת פרטי לוחם — למנהל בלבד', 'err'); return Soldiers(); }
     var edit = !!s, f = h('form', { novalidate: 'true' }), msg = h('div', { role: 'alert' });
     var name = h('input', { id: 'fName', value: s ? s.full_name : '', autocomplete: 'off' }), pn = h('input', { id: 'fPn', inputmode: 'numeric', dir: 'ltr', value: s ? s.personal_number : '', maxlength: '12' }), gender = h('select', { id: 'fGender' }, [h('option', { value: 'M', text: 'זכר' }), h('option', { value: 'F', text: 'נקבה' })]);
-    if (s) gender.value = s.gender; var pakal = h('input', { id: 'fPakal', value: s ? s.pakal : '' }), reason = h('input', { id: 'fReason' });
+    if (s) gender.value = s.gender; var joined = h('input', { id: 'fJoined', type: 'date', value: s ? s.enlistment_date : '' }), reason = h('input', { id: 'fReason' });
     var dep = h('select', { id: 'fDep' }, ((S.org || {}).departments || []).map(function (d) { return h('option', { value: d.id, text: d.name.replace(/\s*\(זמני\)/, '') }); })), team = h('select', { id: 'fTeam' });
     function teams() { team.replaceChildren.apply(team, (S.org.teams || []).filter(function (t) { return t.department_id === dep.value; }).map(function (t) { return h('option', { value: t.id, text: t.name.replace(/\s*\(זמני\)/, '') }); })); } dep.addEventListener('change', teams); teams();
     var fN = field('שם מלא', name), fP = field('מספר אישי', pn, 'ספרות בלבד, עד 12'), fG = field('מגדר', gender);
-    f.append(fN, fP, h('div', { class: 'row2' }, [fG, field('פק״ל', pakal)]));
+    f.append(fN, fP, h('div', { class: 'row2' }, [fG, field('תאריך גיוס (לא חובה)', joined)]));
     if (!edit) f.append(h('div', { class: 'row2' }, [field('מחלקה', dep), field('צוות', team)])); else f.append(field('סיבת העריכה', reason, 'חובה'));
     var save = h('button', { class: 'primary', type: 'submit', text: 'שמירה' }), cancel = h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { edit ? go('soldier/' + s.id) : go('soldiers'); } });
     f.append(msg, h('div', { class: 'btns' }, [save, cancel]));
     f.addEventListener('submit', function (e) {
-      e.preventDefault(); clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false;
+      e.preventDefault(); if (save.disabled) return; clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false;
       if (!name.value.trim()) { fieldErr(fN, 'שם מלא הוא שדה חובה.'); bad = true; } if (!/^\d{1,12}$/.test(pn.value.trim())) { fieldErr(fP, 'מספר אישי: ספרות בלבד (עד 12).'); bad = true; }
       if (edit && !reason.value.trim()) { fieldErr(reason.parentNode, 'יש לציין סיבה.'); bad = true; } if (bad) return; busy(save, true, 'שמירה');
-      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, pakal: pakal.value.trim() }, p;
-      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender', 'pakal'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
+      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, enlistment_date: joined.value }, p;
+      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender', 'enlistment_date'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
       else { data.department_id = dep.value; data.team_id = team.value; p = api('soldiers.create', { courseId: S.course.id, data: data }); }
       p.then(function (r) { busy(save, false, 'שמירה'); if (!r.ok) { msg.textContent = msgOf(r) + (r.code === 'CONFLICT' ? ' (חזרו לכרטיס לרענון)' : ''); msg.className = 'msg err'; return; } cache.soldiers = null; toast(edit ? 'נשמר' : 'החניך נוסף'); go('soldier/' + (r.data.id || s.id)); });
     });
@@ -635,18 +631,42 @@
 
 /*DOMAINS*/
   /* ---------- router ---------- */
-  var ROUTES = { home: Home, soldiers: Soldiers, tasks: Tasks, more: More, attendance: Attendance, alerts: Alerts, 'soldier-new': function () { SoldierForm(null); } };
+  function AdministrativeHome() {
+    var nodes = [h('div', { class: 'hero' }, [h('h1', { text: 'מסלול 2027' }), h('p', { text: S.course ? S.course.name : 'סביבת בדיקה מנהלית · נתונים מומצאים בלבד' })])];
+    if (S.course) {
+      nodes.push(card('כרטיסי חניכים', 'חיפוש, סינון וצפייה בפרטי קליטה', null, function () { go('soldiers'); }));
+      if (isAdmin()) nodes.push(card('הוספת חניך', 'הזנת פרטים מנהליים', null, function () { go('soldier-new'); }));
+    } else if (isAdmin()) {
+      var seed = h('button', { id: 'seedBtn', class: 'primary', type: 'button', text: 'טעינת 60 חניכים סינתטיים' });
+      seed.onclick = function () { if (seed.disabled) return; busy(seed, true); api('gw:seed', {}).then(function (x) { busy(seed, false); if (!x.ok) { toast(msgOf(x),'err'); return; } loadContext().then(function () { toast('נתוני הדוגמה נטענו'); render(); }).catch(function(e){toast(msgOf(e),'err');}); }); };
+      nodes.push(seed);
+    } else nodes.push(emptyBox('המנהל טרם שייך אתכם לקורס.'));
+    mount('home', nodes, 'בית');
+  }
+  function AdministrativeEntry() {
+    if (!S.course) { AdministrativeHome(); return; }
+    mount('entry',[sectionHead('הזנת נתונים מנהלית',null),
+      isAdmin() ? card('קליטת חניך','פתיחת כרטיס חדש',null,function(){go('soldier-new');}) : null,
+      card('כרטיסים קיימים','צפייה בפרטים לפי הרשאה',null,function(){go('soldiers');})], 'הזנה');
+  }
+  function AdministrativeMore() {
+    var nodes=[sectionHead('ניהול החשבון',null)];
+    if(isAdmin() && S.course) nodes.push(card('משתמשים ואישורי גישה','ניהול הרשאות קיימות',null,function(){go('d/access');}));
+    nodes.push(h('button',{class:'secondary',type:'button',text:'התנתקות',onclick:function(){C.logout();}}));
+    mount('more',nodes,'ניהול');
+  }
   function render() {
     if (curKey) scrollMem[curKey] = window.scrollY;
     navPop = !!(history.state && history.state.mv); try { history.replaceState({ mv: ++navSeq }, ''); } catch (e) {} dlgGuard.mv = navSeq; dlgGuard.idx = entryIdx();
-    var r = (location.hash || '#/home').replace(/^#\//, ''), top = $('#ctx'); if (top) top.textContent = ctxLine();
-    if (!S.course) { var adm = C.cf && isAdmin(), emp = [h('div', { class: 'hero' }, [h('small', { text: adm ? 'שלב ראשון' : 'ממתינים להגדרה' }), h('h1', { text: adm ? 'הסביבה מוכנה — חסר רק קורס' : 'עדיין אין קורס זמין עבורכם' }),
-        h('p', { id: 'heroWhy', text: adm ? 'אין עדיין נתונים בסביבת הבדיקה המשותפת. טענו קורס סינתטי כדי שכל ארבע הלשוניות יתמלאו בנתונים מומצאים, ואז אפשר להזמין מפקדים.' : 'החשבון שלכם פעיל, אך המנהל טרם שייך אתכם לקורס. פנו אליו; לא נדרשת פעולה נוספת מצדכם.' })])];
-      if (adm) { emp[0].append(h('button', { class: 'primary', id: 'seedBtn', type: 'button', text: 'טעינת קורס סינתטי (נתונים מומצאים בלבד)', onclick: function () { this.disabled = true; this.setAttribute('aria-busy', 'true'); var b = this; api('gw:seed', {}).then(function (x) { if (!x.ok) { b.disabled = false; b.removeAttribute('aria-busy'); toast(msgOf(x), 'err'); return; } toast('הקורס הסינתטי נטען'); location.reload(); }); } }));
-        emp.push(sectionHead('מה יקרה אחרי הטעינה', null), card('חניכים וצוותים', 'רשימה, חיפוש וסינון לפי מחלקה', null), card('תוצאות מקצועיות', 'הזנת ניווט, כש״ג, מבחנים וקליעה; כרטיסי לוחמים ותובנות', null), card('הזמנת מפקדים', 'בלשונית "עוד" → אישור בקשות; כל מפקד רואה רק את הצוות שלו', null)); }
-      mount('home', emp); return; }
-    var mevt = /^mk-event\/(.+)$/.exec(r); if (mevt) return MarksmanshipOpen(decodeURIComponent(mevt[1]));
-    var m = /^soldier\/(.+)$/.exec(r); if (m) return SoldierCard(m[1]); var mt = /^meeting\/(.+)$/.exec(r); if (mt) return MeetingView(mt[1]); if (r === 'mgmt') return Mgmt(); if (r === 'entry') return EntryHub(); if (r === 'insight') return InsightHub(); if (r === 'insight/shoot') return ShootInsight(); if (r === 'insight/fit') return FitInsight(); var ie = /^insight\/exam\/([A-Za-z0-9-]+)$/.exec(r); if (ie) return ExamInsight(ie[1]); var ci = /^insight\/course(?:\/([a-z]+))?$/.exec(r); if (ci) return CourseInsight(ci[1] || 'all'); var ni = /^insight\/nav\/([^\/]+)\/(\d{4}-\d{2}-\d{2})(?:\/([^\/]+))?$/.exec(r); if (ni) return NavInsight(ni[1], ni[2], ni[3]); if (r === 'followups' || r === 'tasks') return Tasks(); var fn = /^followup-new\/(.+)$/.exec(r); if (fn) return FollowForm(fn[1]); var dm = /^d\/([a-z]+)(?:\/(\d+))?$/.exec(r); if (dm) return dm[2] === undefined ? Domain(dm[1]) : DomainForm(dm[1], +dm[2]); (ROUTES[r] || Home)();
+    var r=(location.hash || '#/home').replace(/^#\//,''), top=$('#ctx'); if(top) top.textContent=ctxLine();
+    if(r==='more') return AdministrativeMore();
+    if(!S.course) return AdministrativeHome();
+    if(r==='soldiers') return Soldiers();
+    if(r==='entry') return AdministrativeEntry();
+    if(r==='soldier-new' && isAdmin()) return SoldierForm(null);
+    if(r==='d/access' && isAdmin()) return Domain('access');
+    var m = /^soldier\/([A-Za-z0-9_-]+)$/.exec(r); if(m) return SoldierCard(m[1]);
+    return AdministrativeHome();
   }
   /* Read warm-up (server mode only): the data a tab needs is requested on touch-down (before the click completes) and once when the app is ready; the client's short read memo hands it over, so the screen paints real content instead of a skeleton. Reads only, same arguments as the screens use. */
   var WARM = { soldiers: [['soldiers.list', { opts: {} }]] };
