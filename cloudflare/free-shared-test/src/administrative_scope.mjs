@@ -10,7 +10,7 @@ const identityEndpoints = new Set([
   'POST /admin/approve', 'POST /admin/set-scope', 'POST /admin/reset',
   'POST /admin/reject', 'POST /admin/revoke', 'POST /admin/set-active',
 ]);
-const reviewedMethods = new Set(['whoAmI']);
+const reviewedMethods = new Set(['whoAmI', 'courses.list', 'courses.org']);
 export function administrativeEndpointAllowed(method, pathname) {
   return (method === 'POST' && pathname === '/api') || identityEndpoints.has(method + ' ' + pathname);
 }
