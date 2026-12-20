@@ -14,6 +14,8 @@ const COOKIE = '__Host-maslul_sid';
 const FILE_ROUTES = new Set(['backup.create', 'backup.restore', 'backup.recover', 'reports.fullExport']);
 // Heavy READ-ONLY analytics are the only routes that approach the 10 ms Free-plan CPU limit. Their result is cached per caller (user + role + course + args + UTC day) and is valid only while NO table it read has changed
 // (per-table version vector) and for at most 5 minutes — so a cache hit can never show data older than the last write, and one user's result is never served to another.
+// Cache keys must not overlap with caches from broader versions on an existing TEST database.
+const ADMIN_READ_CACHE_NS = 'admin-test-read-v2', ADMIN_IDEMPOTENCY_NS = 'admin-test-idem-v2';
 const CACHEABLE = /^(dash\.(home|overview|groups|compareCourses|strengthsGaps)|analytics\.insights|[a-z]+\.summary|alerts\.counts|reports\.preview|soldiers\.card)$/, CACHE_TTL = 5 * 60e3, CACHE_MAX = 200e3;
 const STATUS = { INVALID: 400, BAD_TOKEN: 400, BAD_CODE: 400, BAD_CREDENTIALS: 401, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_FOUND: 404, LOCKED: 423, RATE_LIMITED: 429, CSRF: 403, TLS_REQUIRED: 426, POLICY_BLOCKED: 403, GRANT_FAILED: 409, BUSY: 409, CONFLICT: 409, MISCONFIGURED: 503, TOO_LARGE: 413, NOT_CONNECTED: 501 };
 const SEC = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'x-frame-options': 'DENY', 'cache-control': 'no-store', 'cross-origin-resource-policy': 'same-origin',
@@ -94,7 +96,7 @@ async function route(request, env, now) {
     if (FILE_ROUTES.has(method)) { if (ctx.role !== 'admin') throw new AuthError('FORBIDDEN', 'פעולה למנהל בלבד.'); return json(501, { ok: false, code: 'NOT_CONNECTED', message: 'גיבוי/שחזור וייצוא מלא דורשים אחסון קבצים שאינו מחובר בסביבת הבדיקה החינמית.' }); }   // would snapshot every table only to fail: refuse before spending CPU
     const em = await engineEmail(ctx.userId), tn = now ? now() : Date.now(); let ckey = '', cvers = '', ctabs = [];
     if (kind === 'read' && CACHEABLE.test(method) && hintFor(method).length) {
-      ctabs = Array.from(new Set(hintFor(method).concat(['Users', 'Courses', 'CommanderAssignments']))).sort(); ckey = await sha256Hex(['v1', method, JSON.stringify(args), ctx.userId, ctx.role, ctx.courseIds.join(','), new Date(tn).toISOString().slice(0, 10)].join('|'));
+      ctabs = Array.from(new Set(hintFor(method).concat(['Users', 'Courses', 'CommanderAssignments']))).sort(); ckey = await sha256Hex([ADMIN_READ_CACHE_NS, method, JSON.stringify(args), ctx.userId, ctx.role, ctx.courseIds.join(','), new Date(tn).toISOString().slice(0, 10)].join('|'));
       const [mv, hit] = await db.batch([db.prepare('SELECT tbl, ver FROM meta WHERE tbl IN (' + ctabs.map(() => '?').join(',') + ')').bind(...ctabs), db.prepare('SELECT vers, body FROM cache WHERE k = ?1 AND exp > ?2').bind(ckey, tn)]);
       const vm = {}; mv.results.forEach(x => { vm[x.tbl] = x.ver; }); cvers = ctabs.map(t => t + ':' + (vm[t] || 0)).join('|');
       if (hit.results[0] && hit.results[0].vers === cvers) return new Response(hit.results[0].body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'x-maslul-cache': 'hit' }, SEC) });
@@ -105,7 +107,7 @@ async function route(request, env, now) {
     if (Object.prototype.hasOwnProperty.call(args, 'idem_')) {
       eargs = Object.assign({}, args); const k = eargs.idem_; delete eargs.idem_;
       if (write && typeof k === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(k)) {
-        ikey = await sha256Hex(['idem1', ctx.userId, method, k].join('|')); const hit = await db.prepare('SELECT body FROM cache WHERE k = ?1 AND exp > ?2').bind(ikey, tn).first();
+        ikey = await sha256Hex([ADMIN_IDEMPOTENCY_NS, ctx.userId, method, k].join('|')); const hit = await db.prepare('SELECT body FROM cache WHERE k = ?1 AND exp > ?2').bind(ikey, tn).first();
         if (hit) return new Response(hit.body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'x-maslul-idem': 'replay' }, SEC) });
       }
     }
