@@ -148,7 +148,7 @@
 
   /* ---------- context ---------- */
   function loadContext() {
-    return Promise.all([api('whoAmI'), api('courses.list', {})]).then(function (r) {
+    return Promise.all([api('whoAmI', {}, 'fresh'), api('courses.list', {}, 'fresh')]).then(function (r) {
       if (!r[0].ok) throw r[0]; if (!r[1].ok) throw r[1]; S.who = r[0].data; S.courses = r[1].data;
       if (!S.course || !S.courses.some(function (c) { return c.id === S.course.id; })) S.course = S.courses[0] || null;
       if (!S.course) return null; return api('courses.org', { courseId: S.course.id }).then(function (o) { if (!o.ok) throw o; S.org = o.data; S.mine = null; });
