@@ -26,26 +26,14 @@
       var p = http('POST', '/api', { method: method, args: send }, wr).then(function (r) { if (wr && rk) { if (r && r.ok === false && r.code === 'UNKNOWN_OUTCOME') { if (IDEM[rk]) { IDEM[rk].u = true; IDEM[rk].t = Date.now(); } } else if (r && r.ok === false && r.code !== 'BUSY') delete IDEM[rk]; else if (IDEM[rk]) IDEM[rk].t = Date.now() - 55000; } rec(method, r, src, gest); if (wr) memo = {}; else if (key && r && r.ok === true) memo[key] = { t: Date.now(), r: copy(r) }; return expired(r); });
       if (key) { live[key] = p; var fin = function () { if (live[key] === p) delete live[key]; }; p.then(fin, fin); } return p;
     },
-    /* REAL file download (generated report): authenticated GET → binary → browser download. The server re-checks role/scope; nothing is fabricated client-side. Records evidence for reports.download like any other call. */
-    download: function (id, kind) {
-      var gest = (Date.now() - lastGesture) < 1500, K = kind === 'document' ? ['document', 'docs.download'] : ['report', 'reports.download'];
-      return fetch('/api/download/' + K[0] + '/' + encodeURIComponent(String(id)), { method: 'GET', credentials: 'same-origin', headers: {} }).then(function (r) {
-        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { var d = { ok: false, code: (j && j.code) || 'ERR', message: (j && j.message) || 'ההורדה נכשלה.' }; rec(K[1], d, 'ui', gest); return expired(d); });
-        var cd = r.headers.get('content-disposition') || '', m = /filename="([^"]+)"/.exec(cd), name = m ? m[1] : 'maslul-report', type = r.headers.get('content-type') || 'application/octet-stream';
-        return r.blob().then(function (b) {
-          if (!b.size) { var e = { ok: false, code: 'EMPTY', message: 'הקובץ ריק.' }; rec(K[1], e, 'ui', gest); return e; }
-          var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; a.rel = 'noopener'; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 4000);
-          var ok = { ok: true, filename: name, type: type, bytes: b.size }; rec(K[1], ok, 'ui', gest); return ok; });
-      }).catch(function () { return { ok: false, code: 'NETWORK', message: 'אין תקשורת עם השרת. נסו שוב.' }; });
-    },
     /* gateway (auth/admin) calls: not part of the 174 engine routes */
-    gw: function (method, path, body) { return http(method, path, body).then(expired); },
+    gw: function (method, path, body) { if(method !== 'GET') memo={}; return http(method, path, body).then(function(r){ if(method !== 'GET') memo={}; return expired(r); }); },
     logout: function () { memo = {}; return http('POST', '/auth/logout', {}).then(function () { try { sessionStorage.clear(); } catch (e) {} location.reload(); }); },
     get role() { return ME ? ME.role : ''; }, get me() { return ME; } };
   function el(t, a, kids) { var n = document.createElement(t); Object.keys(a || {}).forEach(function (k) { if (k === 'text') n.textContent = a[k]; else if (k === 'onclick') n.onclick = a[k]; else n.setAttribute(k, a[k]); }); (kids || []).forEach(function (c) { if (c) n.append(c); }); return n; }
   function field(label, input) { input.id = input.id || 'au' + Math.random().toString(36).slice(2, 7); return el('div', { class: 'field' }, [el('label', { for: input.id, text: label }), input]); }
   function mkInput(id, type, label, extra) { var i = el('input', Object.assign({ id: id, type: type, autocomplete: 'off', dir: 'ltr' }, extra || {})); return { i: i, f: field(label, i) }; }
-  function screen(children) { var root = el('main', { id: 'auth', class: 'auth-shell' }, [el('div', { class: 'auth-card' }, children)]); ['.app', 'nav.nav'].forEach(function (q) { var x = document.querySelector(q); if (x) x.style.display = 'none'; }); var old = document.getElementById('auth'); if (old) old.remove(); document.body.append(root); return root; }
+  function screen(children) { var loading=document.getElementById('authLoading');if(loading)loading.remove();var root = el('main', { id: 'auth', class: 'auth-shell' }, [el('div', { class: 'auth-card' }, children)]); ['.app', 'nav.nav'].forEach(function (q) { var x = document.querySelector(q); if (x) x.style.display = 'none'; }); var old = document.getElementById('auth'); if (old) old.remove(); document.body.append(root); return root; }
   function banner() { var h = el('h1', { class: 'auth-brand' }); h.append('MASLUL ', el('span', { text: '2027' })); return [h, el('span', { class: 'auth-env', text: 'סביבת בדיקה משותפת · נתונים סינתטיים בלבד' })]; }
   function note(msg, ok) { msg.textContent = ''; msg.className = ''; return function (t) { msg.textContent = t; msg.className = ok ? 'msg ok' : 'msg err'; }; }
   function loginUI(needsSetup) {
@@ -87,7 +75,8 @@
   function route() { var m = /^#enroll=([A-Za-z0-9_-]{20,80})$/.exec(location.hash || ''); if (m) { var t = m[1]; try { history.replaceState(null, '', location.pathname); } catch (e) {} enrollUI(t); return true; } return false; }
   client.ready = http('GET', '/auth/me').then(function (r) {
     if (!r.ok) { if (route()) return new Promise(function () {}); return http('GET', '/auth/status').then(function (st) { loginUI(!!(st && st.needsSetup)); if (st && st.configured === false) { var mm = document.getElementById('auMsg'); if (mm) { mm.className = 'msg err'; mm.textContent = 'השרת נפרס אך עדיין לא הוגדר (חסרים סודות אבטחה ב-Cloudflare). כניסה והרשמה חסומות עד שהבעלים משלים את ההגדרה.'; } var gb = document.getElementById('auGo'); if (gb) gb.disabled = true; } return new Promise(function () {}); }); }
-    CSRF = r.csrf || CSRF; try { sessionStorage.setItem(SK, CSRF); } catch (e) {} ME = r; return http('POST', '/api', { method: 'whoAmI', args: {} }).then(function (w) { if (w && w.ok) ME = Object.assign({}, r, { name: w.data.displayName, readOnly: !!w.data.readOnly }); });
+    CSRF = r.csrf || CSRF; try { sessionStorage.setItem(SK, CSRF); } catch (e) {} ME = r; var loading=document.getElementById('authLoading');if(loading)loading.remove();['.app','nav.nav'].forEach(function(q){var x=document.querySelector(q);if(x)x.style.removeProperty('display');});return http('POST', '/api', { method: 'whoAmI', args: {} }).then(function (w) { if (w && w.ok) ME = Object.assign({}, r, { name: w.data.displayName, readOnly: !!w.data.readOnly }); });
   });
   window.appClient = client;
 })();
+

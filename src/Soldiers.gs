@@ -12,9 +12,9 @@
  *  - Not implemented here on purpose: PZM, eligibility, favourites, personal-details table, uploads, import (no confirmed definition / later stages).
  */
 const Soldiers = {
-  EDITABLE: ['full_name', 'personal_number', 'gender', 'pakal', 'enlistment_date', 'sociometric_third', 'commander_note'],
+  EDITABLE: ['full_name', 'personal_number', 'gender', 'enlistment_date'],
   ADMIN_ONLY_FIELDS: ['sociometric_third', 'commander_note'],     // conservative: not exposed to commanders until the spec says otherwise
-  LIST_FIELDS: ['id', 'personal_number', 'full_name', 'department_id', 'team_id', 'pakal', 'active'],
+  LIST_FIELDS: ['id', 'personal_number', 'full_name', 'department_id', 'team_id', 'active'],
 
   /** v0.3.1: a commander sees ONLY soldiers that are not cancelled AND active. Admin sees everything in scope. Single source of truth for every read path. */
   isVisible_(ctx, s) {
@@ -65,6 +65,8 @@ const Soldiers = {
   /** Normalises and validates the editable fields present in `d`. Returns only the fields present. */
   clean_(d, requireAll) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw new AppError('VALIDATION', 'נתונים לא תקינים.');
+    const allowed = Soldiers.EDITABLE.concat(requireAll ? ['department_id', 'team_id'] : []);
+    Object.keys(d).forEach(function (k) { if (allowed.indexOf(k) === -1) throw new AppError('VALIDATION', 'שדה שאינו חלק מהכרטיס המנהלי.'); });
     Soldiers.EDITABLE.forEach(function (k) { Soldiers.scalar_(d[k], k); });
     const out = {};
     const has = function (k) { return Object.prototype.hasOwnProperty.call(d, k); };
@@ -83,10 +85,7 @@ const Soldiers = {
       if (GENDERS.indexOf(v) === -1) throw new AppError('VALIDATION', 'מגדר חובה (זכר/נקבה).');
       out.gender = v;
     }
-    if (has('pakal')) { const v = Util.str(d.pakal); if (v.length > 50) throw new AppError('VALIDATION', 'פק״ל ארוך מדי.'); out.pakal = v; }
     if (has('enlistment_date')) { const v = Util.str(d.enlistment_date); out.enlistment_date = v === '' ? '' : Util.isoDate(v, 'תאריך גיוס'); }
-    if (has('sociometric_third')) { const v = Util.str(d.sociometric_third); if (v.length > 20) throw new AppError('VALIDATION', 'שליש סוציומטרי ארוך מדי.'); out.sociometric_third = v; }
-    if (has('commander_note')) { const v = Util.str(d.commander_note); if (v.length > 1000) throw new AppError('VALIDATION', 'הערה ארוכה מדי.'); out.commander_note = v; }
     return out;
   },
 
@@ -112,7 +111,6 @@ const Soldiers = {
         created_at: now, created_by: ctx.email, updated_at: now, updated_by: ctx.email });
       Db.insert('Soldiers', row);
       Audit.log(ctx, { courseId: courseId, action: 'SOLDIER_CREATE', table: 'Soldiers', recordId: row.id, after: row });
-      if (typeof Qualifications !== 'undefined') Qualifications.sync_(ctx, courseId);     // course-wide qualifications also cover soldiers added later
       return Soldiers.view_(ctx, row);
     });
   },
@@ -199,11 +197,10 @@ const Soldiers = {
   /** Role-aware projection of a soldier row. Admin-only fields never leave the server for a commander. */
   view_(ctx, s) {
     const out = { id: s.id, course_id: s.course_id, personal_number: String(s.personal_number), full_name: s.full_name, gender: s.gender,
-      department_id: s.department_id, team_id: s.team_id, pakal: s.pakal || '', enlistment_date: Util.cellToIsoDate(s.enlistment_date),
+      department_id: s.department_id, team_id: s.team_id, enlistment_date: Util.cellToIsoDate(s.enlistment_date),
       active: Util.isTrue(s.active), updated_at: s.updated_at };
     if (ctx.role === ROLES.ADMIN) {
-      out.record_status = s.record_status; out.sociometric_third = s.sociometric_third || ''; out.commander_note = s.commander_note || '';
-      out.created_by = s.created_by; out.updated_by = s.updated_by;
+      out.record_status = s.record_status;
     }
     return out;
   },
@@ -225,7 +222,6 @@ const Soldiers = {
       if (s.record_status !== RECORD_STATUS.ACTIVE && !includeCancelled) return false;
       if (opts.departmentId && s.department_id !== opts.departmentId) return false;
       if (opts.teamId && s.team_id !== opts.teamId) return false;
-      if (!Util.isBlank(opts.pakal) && String(s.pakal || '') !== Util.str(opts.pakal)) return false;
       if (typeof opts.active === 'boolean' && Util.isTrue(s.active) !== opts.active) return false;
       if (q && String(s.full_name).toLowerCase().indexOf(q) === -1 && String(s.personal_number).indexOf(q) === -1) return false;
       return true;
@@ -246,13 +242,7 @@ const Soldiers = {
     const course = Courses.mustGet_(s.course_id);
     const card = { soldier: Soldiers.view_(ctx, s), course: { id: course.id, name: course.name, status: course.status },
       department_name: dep ? dep.name : '', team_name: team ? team.name : '' };
-    // existing real data: navigation (active records only; per existing result.read rules)
-    const nav = Navigation.summary(ctx, s.course_id, s.id);                                  // CURRENT snapshot (cancelled soldier => no data)
-    const hist = Navigation.list(ctx, s.course_id, { soldierId: s.id });                     // HISTORY (admin sees a cancelled soldier's results too)
-    card.navigation = { count: nav.count, mean_display: nav.mean_display, by_type: nav.by_type, excluded_from_snapshot: !Snapshot.eligible_(s), history_count: hist.length,
-      records: hist.slice(0, 50).map(function (r) { return { id: r.id, test_date: r.test_date, type_name: r.type_name, final_display: r.final_display, created_by_name: r.created_by_name }; }) };
-    card.documents = Soldiers.documents_(ctx, s);
-    card.history = Soldiers.history_(ctx, s);
+    // Candidate card is deliberately administrative; no results, private notes or mixed histories.
     return card;
   },
 

@@ -1,0 +1,32 @@
+name: Administrative candidate QA (no deployment)
+on:
+  push:
+    branches: [qa/administrative-test-candidate-20261220]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-worker-and-browser:
+    if: github.ref == 'refs/heads/qa/administrative-test-candidate-20261220'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build candidate-only artifacts
+        run: |
+          node scripts/build_cf_worker.js
+          node scripts/build_native_app.js --cf
+      - name: Verify scope, registry and local SQLite transactions
+        run: |
+          node tests/generic_administrative_scope.mjs
+          node tests/generic_administrative_registry.mjs
+          node tests/generic_administrative_worker.cjs
+      - name: Install browser test dependencies
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Verify isolated browser flows and viewport layout
+        run: node tests/generic_administrative_browser.cjs
