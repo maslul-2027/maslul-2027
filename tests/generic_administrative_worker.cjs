@@ -33,8 +33,25 @@ let count=0;const pass=t=>{console.log('PASS '+t);count++;};
  const rejected=await admin.api('soldiers.create',{courseId:cid,data:{...d,unsupported:'x'}});assert.equal(rejected.ok,false);pass('duplicate identifier and unreviewed field refused');
  let card=await admin.api('soldiers.card',{id});assert.ok(card.ok,card.message);assert.equal(card.data.soldier.full_name,d.full_name);
  assert.deepEqual(Object.keys(card.data).sort(),['course','department_name','soldier','team_name']);pass('card contains only reviewed fields');
+ // Simulate a populated pre-upgrade cache using inert synthetic fields only.
+ const identity=await admin('GET','/auth/me');assert.ok(identity.ok);
+ const hash=v=>crypto.createHash('sha256').update(v).digest('hex');
+ const date=new Date().toISOString().slice(0,10);
+ const oldReadKey=hash(['v1','soldiers.card',JSON.stringify({id}),identity.userId,identity.role,identity.courseIds.join(','),date].join('|'));
+ const tabs=['CommanderAssignments','Courses','Departments','Soldiers','Teams','Users'];
+ const versionRows=database.db.prepare('SELECT tbl, ver FROM meta').all();
+ const versions=Object.fromEntries(versionRows.map(v=>[v.tbl,v.ver]));
+ const metavers=tabs.map(t=>t+':'+(versions[t]||0)).join('|');
+ const legacyBody=JSON.stringify({ok:true,data:{legacy_unreviewed:'not part of current administrative contract'}});
+ await database.prepare('INSERT OR REPLACE INTO cache (k,vers,body,exp) VALUES (?1,?2,?3,?4)').bind(oldReadKey,metavers,legacyBody,Date.now()+300000).run();
+ const afterUpgrade=await admin.api('soldiers.card',{id});
+ assert.ok(afterUpgrade.ok);assert.equal(afterUpgrade.data.legacy_unreviewed,undefined);
+ assert.equal(afterUpgrade.data.soldier.full_name,d.full_name);
+ const oldWriteKey=hash(['idem1',identity.userId,'soldiers.update','test-update-001'].join('|'));
+ await database.prepare('INSERT OR REPLACE INTO cache (k,vers,body,exp) VALUES (?1,?2,?3,?4)').bind(oldWriteKey,'idem',legacyBody,Date.now()+300000).run();
+ pass('existing cache namespace cannot replay a pre-upgrade response on administrative read');
  const before=card.data.soldier.updated_at;
- r=await admin.api('soldiers.update',{id,patch:{full_name:'חניך בדיקה מעודכן'},expected_updated_at:before,reason:'תיקון בדוגמה',idem_:'test-update-001'});assert.ok(r.ok,r.message);
+ r=await admin.api('soldiers.update',{id,patch:{full_name:'חניך בדיקה מעודכן'},expected_updated_at:before,reason:'תיקון בדוגמה',idem_:'test-update-001'});assert.ok(r.ok,r.message);assert.equal(r.data.legacy_unreviewed,undefined);assert.equal(r.data.full_name,'חניך בדיקה מעודכן');pass('pre-upgrade idempotency cache cannot replay an out-of-scope response');
  const stale=await admin.api('soldiers.update',{id,patch:{full_name:'עריכה ישנה'},expected_updated_at:before,reason:'בדיקה',idem_:'test-update-002'});assert.equal(stale.ok,false);
  const admin2=client();assert.ok((await admin2('POST','/auth/login',{email:'admin@example.test',pin:'4826'})).ok);card=await admin2.api('soldiers.card',{id});assert.equal(card.data.soldier.full_name,'חניך בדיקה מעודכן');assert.equal((await admin2.api('soldiers.list',{courseId:cid,opts:{}})).data.length,61);pass('edit, stale refusal and second session persisted readback');
  async function addScoped(email,role,team){
