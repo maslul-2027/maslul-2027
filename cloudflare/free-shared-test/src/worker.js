@@ -4,6 +4,7 @@ import { authFor, AuthError, ROLES, needAdmin, CFG } from './auth.js';
 import { ensureSchema } from './schema.js';
 import { transaction, callEngine, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
 import { classify } from './route_table.generated.js';
+import { administrativeEndpointAllowed, administrativeMethodAllowed } from './administrative_scope.mjs';
 import { SEED_CHUNKS, SEED_TABLES } from './seed.generated.js';
 import { upsertSql } from './store.js';
 import { ROUTE_TABLES } from './route_tables.generated.js';
@@ -51,6 +52,7 @@ const cleanGrant = g => { if (!g || typeof g !== 'object' || !ROLES.includes(g.r
 
 async function route(request, env, now) {
   const url = new URL(request.url), m = request.method.toUpperCase(), p = url.pathname, db = env.DB;
+  if (!administrativeEndpointAllowed(m, p)) throw new AuthError('POLICY_BLOCKED', 'הפעולה אינה כלולה במועמד הבדיקה המנהלית.');
   if (!db) throw new AuthError('MISCONFIGURED', 'מסד הנתונים (D1) לא מחובר.');
   const local = env.ALLOW_LOCAL_HTTP === '1' && /^(localhost|127\.0\.0\.1)$/.test(url.hostname);
   if (url.protocol !== 'https:' && !local) throw new AuthError('TLS_REQUIRED', 'HTTPS בלבד.');
@@ -84,6 +86,7 @@ async function route(request, env, now) {
   if (m === 'POST' && p === '/api') {
     const method = typeof body.method === 'string' ? body.method : '', args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
     if (!/^[A-Za-z]+(\.[A-Za-z]+)?$/.test(method)) throw new AuthError('INVALID', 'שיטה לא תקינה.');
+    if (!administrativeMethodAllowed(method)) throw new AuthError('POLICY_BLOCKED', 'הפעולה אינה כלולה במועמד הבדיקה המנהלית.');
     const kind = classify(method), write = kind === 'write';
     if (kind === 'blocked') { await auth.audit('api_policy_blocked', { user: ctx.userId, method }).run(); throw new AuthError('POLICY_BLOCKED', 'הפעולה חסומה לפי מדיניות הבעלים (תצוגה קבוצתית בלבד / ללא הרצת מיגרציה).'); }
     if (kind !== 'read' && kind !== 'write') { await auth.audit('api_unknown_route', { user: ctx.userId, method }).run(); throw new AuthError('FORBIDDEN', 'פעולה לא מוכרת.'); }
