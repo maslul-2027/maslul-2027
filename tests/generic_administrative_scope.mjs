@@ -18,6 +18,8 @@ check('identity method allowed', method('whoAmI'), true);
 check('scoped administrative course list allowed', method('courses.list'), true);
 check('scoped administrative organization metadata allowed', method('courses.org'), true);
 check('unreviewed course write blocked', method('courses.create'), false);
+check('reviewed roster read allowed', method('soldiers.list'), true);
+check('reviewed administrative card allowed', method('soldiers.card'), true);
 check('unreviewed application method blocked', method('unreviewed.write'), false);
 check('malformed method blocked', method(null), false);
 check('case variant blocked', method('WhoAmI'), false);
