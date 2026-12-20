@@ -16,13 +16,13 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
       return {hero:getComputedStyle(hero).backgroundColor,panel:getComputedStyle(panel).backgroundColor,
         text:getComputedStyle(hero.querySelector('h1')).color,accent:getComputedStyle(hero.querySelector('.v7-heading-accent')).color,primary:getComputedStyle(cta).backgroundColor,body:getComputedStyle(document.body).backgroundColor,font:getComputedStyle(hero.querySelector('h1')).fontFamily,
         fonts:[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family.replace(/["']/g,'')),icons:document.querySelectorAll('.tab .ui-icon').length,metricsFirst:!!(document.querySelector('.v3-stats').compareDocumentPosition(document.querySelector('.v4-soldiers-grid'))&Node.DOCUMENT_POSITION_FOLLOWING)}; });
-    assert.equal(palette.body,'rgb(255, 255, 255)');
-    assert.equal(palette.hero,'rgb(255, 255, 255)');
+    assert.equal(palette.body,'rgb(245, 246, 247)');
+    assert.equal(palette.hero,'rgb(245, 246, 247)');
     assert.equal(palette.panel,'rgb(25, 43, 49)');
     assert.equal(palette.text,'rgb(23, 34, 41)');
     assert.equal(palette.accent,'rgb(141, 32, 57)');
-    assert.equal(palette.primary,'rgb(141, 32, 57)');
-    assert.match(palette.font,/Miriam Libre/); assert.ok(palette.fonts.includes('Miriam Libre'));assert.ok(palette.fonts.includes('Alef'));assert.equal(palette.icons,4);assert.equal(palette.metricsFirst,true);
+    assert.equal(palette.primary,'rgb(137, 29, 58)');
+    assert.match(palette.font,/Arial/); assert.ok(palette.fonts.includes('Miriam Libre'));assert.ok(palette.fonts.includes('Alef'));assert.equal(palette.icons,4);assert.equal(palette.metricsFirst,true);
     assert.ok(await p.locator('.v4-soldiers-grid .v4-soldier-card').count()>0);
     await p.click('.v3-hero-primary');await p.waitForFunction(()=>location.hash==='#/entry');
     await p.click('.tab[data-go=home]');await p.click('.v3-hero-secondary');
@@ -30,7 +30,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');await p.locator('.v7-action-result').filter({hasText:'מסע'}).click();await p.waitForSelector('#x_location');
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','zzzzzz');assert.equal(await p.locator('.v7-action-result').count(),0);
     await p.locator('#v7ActionSearch').press('Escape');assert.equal(await p.locator('#v7ActionSearch').inputValue(),'');
-    ok('V7 white workspace, graphite group panel, wine action, both locally loaded Hebrew fonts, line icons, earlier metrics, direct action finder and real home actions verified');await p.context().close(); }
+    ok('Reference light-gray workspace, graphite group panel, wine action, both locally available Hebrew fonts, line icons, earlier metrics, direct action finder and real home actions verified');await p.context().close(); }
   // 2. privacy contract: soldier names only in own explicit cards, never inside group insights.
   { const p = await open(390);
     await p.waitForFunction(()=>document.querySelector('.v3-findings')?.getAttribute('aria-busy')==='false');

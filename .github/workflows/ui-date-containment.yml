@@ -4,6 +4,7 @@ on:
     paths:
       - 'native/v7.css'
       - 'tests/generic_login_pending_state.js'
+      - 'tests/generic_modern_surface.cjs'
       - 'preview/index.html'
       - '.github/workflows/ui-date-containment.yml'
 permissions:
@@ -25,6 +26,10 @@ jobs:
       - name: Run isolated sign-in UI state unit test
         run: node tests/generic_login_pending_state.js
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify reference-inspired shared visuals
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: node tests/generic_modern_surface.cjs "$TEST_BROWSER"
       - name: Isolated fixture (no app JS, API or credentials)
         shell: bash
         env:
