@@ -63,7 +63,7 @@
       e.preventDefault(); if (pending) return; var submittedMode = mode, say = note(msg); setPending(true);
       var req = submittedMode === 'recover' ? http('POST', '/auth/recover', { token: rc.i.value, email: em.i.value }) : submittedMode === 'login' ? http('POST', '/auth/login', { email: em.i.value, pin: ac.i.value }) : submittedMode === 'register' ? http('POST', '/auth/register', { fullName: nm.i.value, email: em.i.value }) : http('POST', '/auth/bootstrap', { token: bt.i.value, fullName: nm.i.value, email: em.i.value });
       req.then(function (r) { setPending(false); ac.i.value = ''; bt.i.value = ''; rc.i.value = '';
-        if (!r.ok) { say(r.message || 'הפעולה נכשלה.'); msg.className = 'msg err'; return; }
+        if (!r || r.ok !== true) { say(r && typeof r.message === 'string' && r.message || 'הפעולה נכשלה.'); return; }
         if (submittedMode === 'register') { msg.textContent = 'הבקשה נשלחה. המנהל יאשר אותה וישלח לכם קישור הצטרפות.'; msg.className = 'msg ok'; return; }
         if (submittedMode === 'setup' || submittedMode === 'recover') { enrollUI(r.enrollToken); return; }
         CSRF = r.csrf || ''; try { sessionStorage.setItem(SK, CSRF); } catch (x) {} location.reload(); });
