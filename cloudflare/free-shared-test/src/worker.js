@@ -7,11 +7,9 @@ import { classify } from './route_table.generated.js';
 import { administrativeEndpointAllowed, administrativeMethodAllowed, administrativeArgumentsAllowed } from './administrative_scope.mjs';
 import { administrativeSeed } from './administrative_seed.mjs';
 import { upsertSql, chunkJson } from './store.js';
-import { ROUTE_TABLES } from './route_tables.generated.js';
-import { warmup } from './warm.js';
 import { eq, sha256Hex } from './util.js';
-seedHints(ROUTE_TABLES);
-warmup();   // compile the hot engine paths during start-up, not inside the first user request (see warm.js)
+// Do not load or run the original mixed-data warm-up in the narrowed candidate.
+seedHints({ 'whoAmI':['Users'], 'courses.list':['Users','Courses'], 'courses.org':['Users','Courses','Departments','Teams'], 'soldiers.list':['Users','Courses','Departments','Teams','Soldiers','CommanderAssignments'], 'soldiers.card':['Users','Courses','Departments','Teams','Soldiers','CommanderAssignments'] });
 const COOKIE = '__Host-maslul_sid';
 const FILE_ROUTES = new Set(['backup.create', 'backup.restore', 'backup.recover', 'reports.fullExport']);
 // Heavy READ-ONLY analytics are the only routes that approach the 10 ms Free-plan CPU limit. Their result is cached per caller (user + role + course + args + UTC day) and is valid only while NO table it read has changed
@@ -170,3 +168,4 @@ export default { async fetch(request, env) {
   if (env.ASSETS) { const r = await env.ASSETS.fetch(request); const h = new Headers(r.headers); Object.keys(SEC).forEach(k => { if (k !== 'cache-control') h.set(k, SEC[k]); }); h.set('cache-control', 'no-cache'); return new Response(r.body, { status: r.status, headers: h }); }
   return json(404, { ok: false, code: 'NOT_FOUND' });
 } };
+
