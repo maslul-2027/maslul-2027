@@ -59,5 +59,17 @@ function unlocked(f){for(const n of [f.go,f.login,f.register,f.rec,f.back])asser
   f.calls[0].resolve({ok:true});await tick();
   assert.equal(f.reloads.length,1);assert.equal(f.enrollments.length,0);
   console.log('PASS pending login success: expected continuation only');
-  console.log('GENERIC SIGN-IN UI: 3/3 mocked-response scenarios passed');
+  // An invalid response must never be interpreted as a successful sign-in.
+  f=fixture();f.submit();locked(f);
+  f.calls[0].resolve({ok:'true'});await tick();
+  unlocked(f);assert.equal(f.reloads.length,0);assert.equal(f.msg.className,'msg err');
+  console.log('PASS malformed sign-in response: no redirect and controls restored');
+  // Even valid JSON null is not a valid response envelope; a retry stays possible.
+  f=fixture();f.submit();locked(f);
+  f.calls[0].resolve(null);await tick();
+  unlocked(f);assert.equal(f.reloads.length,0);assert.equal(f.msg.className,'msg err');
+  f.submit();assert.equal(f.calls.length,2);f.calls[1].resolve({ok:true});await tick();
+  assert.equal(f.reloads.length,1);
+  console.log('PASS null sign-in response: retry works');
+  console.log('GENERIC SIGN-IN UI: 5/5 mocked-response scenarios passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
