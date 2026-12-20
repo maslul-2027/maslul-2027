@@ -1,0 +1,106 @@
+name: Generic date-field containment (isolated fixture)
+on:
+  pull_request:
+    paths:
+      - 'native/v7.css'
+      - 'preview/index.html'
+      - '.github/workflows/ui-date-containment.yml'
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Isolated fixture (no app JS, API or credentials)
+        shell: bash
+        env:
+          TEST_BROWSER: ${{ matrix.browser }}
+        run: |
+          mkdir -p tests
+          cat > tests/.ui-date-containment-ci.cjs <<'GENERIC_UI_TEST'
+          // Generic UI regression only. No application JS, API, records or credentials.
+          // Runs against the exact generated head stylesheet, using a neutral Hebrew fixture.
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const root = path.resolve(__dirname, '..');
+          const source = fs.readFileSync(path.join(root, 'native/v7.css'), 'utf8');
+          const preview = fs.readFileSync(path.join(root, 'preview/index.html'), 'utf8');
+          const headEnd = preview.indexOf('</head>');
+          assert.ok(headEnd > 0, 'generated preview must have a head');
+          const styles = [...preview.slice(0, headEnd).matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
+          assert.ok(styles.includes(source.trim()), 'generated preview must contain the current native/v7.css');
+          assert.ok(source.includes('Mobile form geometry') && source.includes('--ui-safe-top:'), 'expected containment and safe-area rules missing');
+          console.log('PASS source/preview stylesheet synchronization');
+          if (process.argv.includes('--static-only')) process.exit(0);
+          
+          const { chromium, webkit, firefox } = require('playwright');
+          const engines = { chromium, webkit, firefox };
+          const name = process.argv[2] || 'chromium';
+          assert.ok(engines[name], 'unknown browser engine');
+          const widths = [320, 360, 390, 414, 768, 1440];
+          const body = `<div class="app"><header class="top">טופס לדוגמה</header><main id="view" class="screen">
+          <h1>טופס בדיקה</h1><form><div class="field"><label for="single">תאריך</label>
+          <input id="single" type="date" value="2026-12-20"></div>
+          <div class="be-shared"><div class="field"><label for="start">תאריך התחלה</label>
+          <input id="start" type="date" value="2026-12-20"></div>
+          <div class="field"><label for="end">תאריך סיום</label><input id="end" type="date" value="2026-12-21"></div></div>
+          <button type="button">שמירה</button></form></main></div>`;
+          const html = '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + styles + '</style></head><body>' + body + '</body></html>';
+          
+          (async () => {
+            const browser = await engines[name].launch();
+            let pass = 0;
+            try {
+              for (const width of widths) {
+                const context = await browser.newContext({viewport:{width,height:844}, locale:'he-IL', deviceScaleFactor:1});
+                try {
+                  await context.route('**/*', route => route.abort());
+                  const page = await context.newPage();
+                  await page.setContent(html, {waitUntil:'domcontentloaded'});
+                  const geometry = await page.evaluate(() => {
+                    const documentWidth=document.documentElement.clientWidth;
+                    return {rtl:document.documentElement.dir, scrollWidth:document.documentElement.scrollWidth, documentWidth,
+                      inputs:[...document.querySelectorAll('input[type="date"]')].map(input => {
+                        const r=input.getBoundingClientRect(), f=input.closest('.field').getBoundingClientRect();
+                        return {id:input.id,left:r.left,right:r.right,height:r.height,fieldLeft:f.left,fieldRight:f.right};
+                      })};
+                  });
+                  assert.equal(geometry.rtl,'rtl');
+                  assert.ok(geometry.scrollWidth <= geometry.documentWidth+1, 'page overflow at '+width);
+                  assert.equal(geometry.inputs.length,3);
+                  for(const i of geometry.inputs) {
+                    assert.ok(i.left>=i.fieldLeft-1 && i.right<=i.fieldRight+1 && i.left>=-1 && i.right<=geometry.documentWidth+1, 'input overflow at '+width+': '+JSON.stringify(i));
+                    assert.ok(i.height>=44, 'date input too small at '+width);
+                  }
+                  for (const [id, value] of [['single','2026-12-22'],['start','2026-12-23'],['end','2026-12-24']]) {
+                    const input=page.locator('#'+id);
+                    await input.fill(value);
+                    assert.equal(await input.inputValue(),value, 'date input is not editable');
+                  }
+                  // Simulate a nonzero safe-area custom property; actual device inset is NOT tested.
+                  if (width<1180) {
+                    await page.addStyleTag({content:':root{--ui-safe-top:44px}'});
+                    const inset=await page.evaluate(()=>({padding:getComputedStyle(document.querySelector('.app')).paddingTop, overlay:getComputedStyle(document.body,'::before').height, pointerEvents:getComputedStyle(document.body,'::before').pointerEvents, scroll:getComputedStyle(document.documentElement).scrollPaddingBlockStart}));
+                    assert.deepEqual(inset,{padding:'44px',overlay:'44px',pointerEvents:'none',scroll:'52px'});
+                  }
+                  pass++;
+                  console.log('PASS '+name+' '+width+'px: RTL, no overflow, 3 editable date inputs, touch targets'+(width<1180?', simulated safe area':''));
+                } finally { await context.close(); }
+              }
+            } finally { await browser.close(); }
+            console.log('GENERIC UI CONTAINMENT '+name+' '+pass+'/'+widths.length+' passed; isolated fixture, NOT a physical device or live app.');
+          })().catch(error => { console.error(error); process.exitCode=1; });
+          GENERIC_UI_TEST
+          node tests/.ui-date-containment-ci.cjs "$TEST_BROWSER"
