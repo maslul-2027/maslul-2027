@@ -208,6 +208,53 @@ body{font-family:Alef,system-ui,-apple-system,sans-serif;font-size:16px;line-hei
 @media(max-width:359px){.v7-shortcut{font-size:13px;padding-inline:7px;gap:4px}}
 @media(max-width:240px){.v7-shortcut{max-width:100%;overflow-wrap:anywhere}}
 
+/* Course review and reports: one responsive language for the screen and export. */
+#view .ci-title{font-family:var(--v7-display);font-size:clamp(26px,7.3vw,42px);line-height:1.2}
+#view .in-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#view .in-kpi{min-width:0;min-height:94px;padding:15px 11px;background:#fff;border:1px solid var(--v6-line);border-block-start:3px solid var(--v6-wine);box-shadow:none;overflow-wrap:anywhere}
+#view .in-kpi b{line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+#view .ci-exec{background:#f8f5f5;border-inline-start:4px solid var(--v6-wine);padding:16px 13px;margin-block:16px;border-radius:8px;min-width:0}
+#view .ci-exec h2{margin:0 0 9px;font-size:21px;color:var(--v6-ink);font-family:var(--v7-display)}
+#view .ci-exec ul{margin:0;padding-inline-start:20px;line-height:1.65;overflow-wrap:anywhere}
+#view .ci-exec li+li{margin-block-start:6px}
+#view .ci-group-table{table-layout:fixed;width:100%;border-collapse:collapse;color:var(--v6-ink);font-size:14px;margin-block:10px}
+#view .ci-group-table td,#view .ci-group-table th{padding:11px 6px;text-align:start;overflow-wrap:anywhere;white-space:normal;border-block-end:1px solid var(--v6-line)}
+#view .ci-group-table th{background:var(--v6-quiet);font-size:12px}
+#view .ci-group-table td:first-child{font-weight:700}
+#view .ci-group-table td:not(:first-child){font-variant-numeric:tabular-nums}
+#view .ci-coverage{display:grid;gap:12px;margin-block:12px;min-width:0}
+#view .ci-cov-row{min-width:0;border-block-end:1px solid var(--v6-line);padding-block-end:9px}
+#view .ci-cov-label{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#view .ci-cov-label b,#view .ci-cov-label span{overflow-wrap:anywhere;min-width:0}
+#view .ci-cov-label span{font-family:var(--v7-display);font-weight:700}
+#view .ci-cov-track{height:7px;border-radius:6px;background:#e7e3e5;margin:6px 0;overflow:hidden}
+#view .ci-cov-track i{height:100%;display:block;background:var(--v6-wine);border-radius:6px}
+#view .ci-cov-row small{color:var(--v6-secondary);overflow-wrap:anywhere}
+#view .in-table{table-layout:fixed;width:100%;max-width:100%}
+#view .in-table th,#view .in-table td{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+@media(min-width:730px){
+ #view .in-kpis:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #view .ci-coverage{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+}
+@media(max-width:420px){
+ #view .ci-group-table,#view .ci-group-table tbody{display:block;width:100%}
+ #view .ci-group-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ #view .ci-group-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-block-end:1px solid var(--v6-line);padding-block:8px;gap:6px}
+ #view .ci-group-table td{display:flex;flex-direction:column;border:0;padding:4px;font-size:15px;min-width:0}
+ #view .ci-group-table td::before{content:attr(data-label);font-size:12px;color:var(--v6-secondary);font-weight:400}
+ #view .ci-group-table td:first-child{grid-column:1/-1;font-size:17px}
+ #view .ci-group-table td:first-child::before{display:none}
+}
+@media(max-width:279px){
+ #view .in-kpis,#view .in-kpis:has(>:nth-child(3):last-child){grid-template-columns:minmax(0,1fr)}
+ #view .in-table th,#view .in-table td{padding:6px 3px;font-size:12px;white-space:normal!important}
+ #view .card,#view .card>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #view .card{flex-wrap:wrap}
+ #view .ci-group-table tr{grid-template-columns:minmax(0,1fr)}
+ #view .ci-group-table td{font-size:14px}
+ #view .ci-exec{padding:9px 5px}
+}
+
 /* Mobile form geometry: constrain intrinsic native date controls (including WebKit).
    Shrink the grid track itself, not just its contents; never hide overflow. */
 #view .field,#view .be-shared,#view .be-shared>.field{min-width:0;max-width:100%}

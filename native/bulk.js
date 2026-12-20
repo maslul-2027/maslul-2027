@@ -33,7 +33,7 @@
       for (var i = 0; i < cfg.cols.length; i++) { var e = cellErr(r, cfg.cols[i], o); if (e) return { k: 'invalid', t: cfg.cols[i].l + ': ' + e }; }
       if (cfg.rowErr && !r.state) { var re = cfg.rowErr(function (n) { var cc = cfg.cols.filter(function (x) { return x.n === n; })[0]; return cc ? cv(cc, colVal(r, cc)) : null; }); if (re) return { k: 'invalid', t: re }; }
       if (r.rec) { var same = cfg.cols.every(function (c) { return eqv(cv(c, colVal(r, c)), cv(c, r.orig[c.n])); }) && sharedSame(r, o);
-        if (!r.editable) return { k: 'locked', t: 'נשמר · של מפקד אחר (לא ניתן לעריכה כאן)' }; if (same) return { k: 'saved', t: 'נשמר ✓' }; if (missing) return { k: 'partial', t: lack() }; return { k: 'edited', t: isAdmin() ? 'שונה — יישמר כתיקון' : 'שונה — תישלח בקשת תיקון' }; }
+        if (!r.editable) return { k: 'locked', t: 'נשמר · של מפקד אחר (לא ניתן לעריכה כאן)' }; if (same) return { k: 'saved', t: 'נשמר ✓' + (cfg.savedLabel ? ' · ' + cfg.savedLabel(r.rec) : '') }; if (missing) return { k: 'partial', t: lack() }; return { k: 'edited', t: isAdmin() ? 'שונה — יישמר כתיקון' : 'שונה — תישלח בקשת תיקון' }; }
       if (r.state) return { k: 'skip', t: r.state === 'absent' ? 'נעדר — לא נבחן, אין ציון' : 'פטור — לא נבחן, אין ציון' };
       if (!filled) return { k: 'empty', t: 'לא הוזן' };
       if (missing) return { k: 'partial', t: lack() };
@@ -212,7 +212,8 @@
   /* ---- fitness (regular כש״ג only; the approved scoring tables are applied by the server — nothing is scored here) ---- */
   var FIT_COLS = [{ n: 'pullups', l: 'מתח (חזרות)', int: 1, min: 0, max: 200 }, { n: 'parallel_bars', l: 'מקבילים (חזרות)', int: 1, min: 0, max: 200 }, { n: 'trap_bar', l: 'Trap Bar (חזרות)', int: 1, min: 0, max: 200 }, { n: 'run150x2', l: 'ריצת 300 מ׳ (ד:שש)', t: 'time' }, { n: 'run3km', l: 'ריצת 3 ק״מ (ד:שש)', t: 'time' }];
   BULK.fitness = {
-    domain: 'fitness', back: 'd/fitness', title: 'הזנת כש״ג קבוצתית', table: 'FitnessTests', createM: 'fitness.create', pre: ['fitness.types'], minFilled: 1,
+    domain: 'fitness', back: 'd/fitness', title: 'הזנת כש״ג קבוצתית', description: 'הציון הרשמי מחושב בשרת לפי טבלאות מאושרות ומוצג ליד כל תוצאה שנשמרה. אם אין ציון, תוצג הסיבה.',
+    savedLabel: function(r) { return r.weighted_score !== null && r.weighted_score !== undefined && r.weighted_score !== '' ? 'ציון ' + r.weighted_score : (r.weighted_display || 'אין ציון סופי — בדקו את רכיבי המבחן וגרסת הניקוד'); }, table: 'FitnessTests', createM: 'fitness.create', pre: ['fitness.types'], minFilled: 1,
     shared: [{ n: 'test_type_id', l: 'הגדרת כש״ג', t: 'select', req: 1, single: 1, omitLabel: true, o: function (P) { return regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }); } }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1, def: 'today' }],
     cols: FIT_COLS, sharedEdit: [],
     colApplies: function (c, o, P) { var t = (P['fitness.types'] || []).filter(function (x) { return x.id === o.test_type_id; })[0]; return !t || !t.weights || t.weights[c.n] !== undefined; },

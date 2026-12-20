@@ -46,4 +46,9 @@ T('reference: NOT approved => draft transcription shown with an explicit unverif
   S.approve(); r = X.Fitness.reference(S.cT, S.c1); assert.equal(r.status, 'APPROVED'); assert.equal(r.warning, ''); assert.equal(r.open_items.length, 0); assert.ok(r.version && r.version.label); assert.ok(r.tables.every(t => t.rows.length > 0)); });
 T('reference rows are the SAME data the calculator uses: reproducing every row through the preview gives its score', () => { const S = world(), { X, admin } = S; S.approve(); const r = X.Fitness.reference(admin, S.c1); let n = 0;
   r.tables.forEach(t => t.rows.forEach(row => { const x = t.kind === 'time' ? row.from || row.to : row.from === null ? row.to : row.from; const raw = {}; raw[t.component] = x; const p = S.pv(admin, t.gender === 'M' ? S.S.a : S.S.a2, raw); assert.equal(p.components[t.component].score, row.score); n++; })); assert.ok(n > 50); });
+T('legacy raw-only result is recomputed after explicit fixture approval; raw fields preserved, saved score equals fresh preview and zero is not treated as missing', () => {
+  const S=world(), rec=S.save(S.S.a,FULL); assert.equal(rec.weighted_score,''); const before=rec.raw_values_json;
+  S.approve(); const out=S.X.Fitness.recompute(S.admin,rec.id,'SYNTHETIC TEST RECOMPUTE').record;
+  assert.equal(out.raw_values_json,before); assert.equal(out.weighted_score,S.pv(S.admin,S.S.a,FULL).weighted); assert.equal(typeof out.weighted_score,'number'); assert.ok(out.scoring_version_id);
+});
 console.log('\nFITNESS REGULAR TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0);
