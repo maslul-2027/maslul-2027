@@ -27,6 +27,13 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     await p.click('.v3-hero-primary');await p.waitForFunction(()=>location.hash==='#/entry');
     await p.click('.tab[data-go=home]');await p.click('.v3-hero-secondary');
     await p.waitForFunction(()=>location.hash==='#/insight');
+    await p.click('.tab[data-go=home]');
+    assert.ok(await p.locator('#homeReportLink button').isVisible());
+    assert.equal(await p.locator('.v3-section-title h2').first().innerText(),'תקציר תובנות');
+    assert.ok(await p.evaluate(()=>!!(document.querySelector('#homeReportLink').compareDocumentPosition(document.querySelector('.v3-findings')) & Node.DOCUMENT_POSITION_FOLLOWING)));
+    await p.click('#homeReportLink button');
+    await p.waitForFunction(()=>location.hash==='#/insight/course');
+    await p.waitForSelector('.ci-title');
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');await p.locator('.v7-action-result').filter({hasText:'מסע'}).click();await p.waitForSelector('#x_location');
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','zzzzzz');assert.equal(await p.locator('.v7-action-result').count(),0);
     await p.locator('#v7ActionSearch').press('Escape');assert.equal(await p.locator('#v7ActionSearch').inputValue(),'');
