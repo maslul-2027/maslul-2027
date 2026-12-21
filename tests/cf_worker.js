@@ -276,7 +276,7 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     const f=client();assert.ok((await check(f,a.token)).ok);assert.equal((await check(f,'bad')).code,'BAD_TOKEN');
     const payload={full_name:'חניך קליטה סינתטי',personal_number:'991234567891',gender:'M',enlistment_date:'2026-09-01',pakal:'בדיקה',contact:{name:'איש קשר מומצא',relation:'קרוב',phone:'0000000000'}};
     const submit=(data,extra)=>f('POST','/intake/submit',{token:a.token,synthetic:true,data},extra);
-    assert.equal((await submit(payload,{origin:'https://wrong.example'}))._status,403);
+    assert.equal((await submit(payload,{origin:'https://evil.example'}))._status,403);
     assert.equal((await submit({...payload,department_id:t2.department_id}))._status,400);
     assert.equal((await submit({...payload,enlistment_date:'2026-02-30'}))._status,400);
     assert.equal((await submit({...payload,contact:{name:'חסר',relation:'',phone:'123'}}))._status,400);
