@@ -28,6 +28,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     await p.click('.tab[data-go=home]');await p.click('.v3-hero-secondary');
     await p.waitForFunction(()=>location.hash==='#/insight');
     await p.click('.tab[data-go=home]');
+    await p.locator('#homeReportLink button').waitFor({ state: 'visible', timeout: 10000 });
     assert.ok(await p.locator('#homeReportLink button').isVisible());
     assert.equal(await p.locator('.v3-section-title h2').first().innerText(),'תקציר תובנות');
     assert.ok(await p.evaluate(()=>!!(document.querySelector('#homeReportLink').compareDocumentPosition(document.querySelector('.v3-findings')) & Node.DOCUMENT_POSITION_FOLLOWING)));
