@@ -286,7 +286,7 @@
       stats,
       h('div', { class: 'v3-section-title' }, [h('h2', { text: 'תקציר תובנות' }), updated]),
       h('div', { class: 'v3-actions', id: 'homeReportLink' }, [action('◈', 'פתיחת תמונת מצב מלאה', 'תרשימים וסיכומים קבוצתיים', 'insight/course', false)]),
-      findings,
+      h('details', { class: 'report-detail home-insight-detail' }, [h('summary', { text: 'תקציר מילולי ועדכונים' }), findings]),
       h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
         h('h2', { text: 'החניכים שלי' }),
         h('span', { class: 'v3-section-aside', text: '' })
@@ -599,7 +599,7 @@
     ]]
   ];
   function More() {
-    var nodes = [sectionHead('תובנות ודוחות', 'תמונה מקצועית בכל רגע'), card('מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', uiIcon('insight'), function () { go('insight'); }), card('מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', uiIcon('reports'), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null)], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { class: 'more-groups', 'aria-live': 'polite' });
+    var nodes = [h('div', { class: 'dashboard-top' }, [h('h1', { class: 'page ci-title', text: 'תמונת מצב' }), h('button', { class: 'secondary', type: 'button', id: 'moreToolsJump', text: 'כלים וחשבון', onclick: function () { var t = document.getElementById('moreTools'); if (t) { t.setAttribute('tabindex', '-1'); t.scrollIntoView({ block: 'start' }); t.focus({ preventScroll: true }); } } })]), courseReportPanel('all', false, true), sectionHead('תובנות ודוחות', null), card('מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', uiIcon('insight'), function () { go('insight'); }), card('מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', uiIcon('reports'), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null, 'moreTools')], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { class: 'more-groups', 'aria-live': 'polite' });
     if (S.courses.length > 1) { var sel = h('select', { id: 'courseSel', 'aria-label': 'קורס' }, S.courses.map(function (c) { return h('option', { value: c.id, text: c.name }); })); sel.value = S.course.id; sel.addEventListener('change', function () { S.course = S.courses.filter(function (c) { return c.id === sel.value; })[0]; cache.soldiers = null; loadContext().then(function () { toast('הקורס הוחלף'); More(); }); }); nodes.push(field('קורס פעיל', sel)); }
     nodes.push(q, out);
     function draw() {
