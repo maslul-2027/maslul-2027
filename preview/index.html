@@ -632,6 +632,8 @@ body{font-family:system-ui,-apple-system,'Arial',sans-serif;line-height:1.5}
 #view .more-group-list .more-item{border:0;border-bottom:1px solid var(--v5-border);border-radius:0;margin:0;min-height:68px;box-shadow:none;gap:14px;padding:12px 15px}
 #view .more-group-list .more-item:last-child{border-bottom:0}
 #view .more-group-list .more-item:hover:not(:active){background:#faf5f7;box-shadow:none;transform:none}
+/* Revealed tools must return to the normal 150ms card release, not the persistent 240ms reveal transition. */
+#view .more-group-list .more-item.rv-init.rv-in:not(:active){transition:transform var(--t-press) var(--ease),background-color var(--t-press) var(--ease),box-shadow var(--t-press) var(--ease),border-color var(--t-press) var(--ease)}
 .more-item .tile{flex:1;min-width:0;gap:11px}
 .more-item .tile>div{min-width:0;flex:1}
 .more-item .tile i{flex:none;display:grid;place-items:center;width:40px;height:40px;background:var(--v5-blush);border-radius:12px;font-size:20px;color:var(--v5-deep)}
