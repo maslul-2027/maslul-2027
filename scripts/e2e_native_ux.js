@@ -42,6 +42,8 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     assert.equal(await p.locator('#moreDashboard .in-kpi').count(),4);
     assert.equal(await p.locator('#moreDashboard .ci-full-detail').getAttribute('open'),null);
     assert.ok(await p.locator('#moreDashboard #ciCoverage').isVisible());
+    assert.equal(await p.locator('#moreDashboard .in-act').evaluate(e=>getComputedStyle(e).position),'static');
+    assert.ok(await p.evaluate(()=>!!(document.querySelector('#ciCoverage').compareDocumentPosition(document.querySelector('#moreDashboard .in-act'))&Node.DOCUMENT_POSITION_FOLLOWING)));
     const eligible=await p.evaluate(()=>window.__insight.course.comparison.some(r=>Number.isInteger(r[1])&&r[1]>=5));
     if(eligible) assert.ok(await p.locator('#moreDashboard #ciProfiles svg').count()>0);
     await p.locator('#moreDashboard .ci-full-detail summary').click();
