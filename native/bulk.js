@@ -210,10 +210,10 @@
   };
 
   /* ---- fitness (regular כש״ג only; the approved scoring tables are applied by the server — nothing is scored here) ---- */
-  var FIT_COLS = [{ n: 'pullups', l: 'מתח (חזרות)', int: 1, min: 0, max: 200 }, { n: 'parallel_bars', l: 'מקבילים (חזרות)', int: 1, min: 0, max: 200 }, { n: 'trap_bar', l: 'Trap Bar (חזרות)', int: 1, min: 0, max: 200 }, { n: 'run150x2', l: 'ריצת 300 מ׳ (ד:שש)', t: 'time' }, { n: 'run3km', l: 'ריצת 3 ק״מ (ד:שש)', t: 'time' }];
+  var FIT_COLS = FIT_INPUTS.map(function (f) { return f.time ? { n: f.n, l: f.l, t: 'time' } : { n: f.n, l: f.l, int: 1, min: 0, max: 200 }; });
   BULK.fitness = {
-    domain: 'fitness', back: 'd/fitness', title: 'הזנת כש״ג קבוצתית', description: 'הציון הרשמי מחושב בשרת לפי טבלאות מאושרות ומוצג ליד כל תוצאה שנשמרה. אם אין ציון, תוצג הסיבה.',
-    savedLabel: function(r) { return r.weighted_score !== null && r.weighted_score !== undefined && r.weighted_score !== '' ? 'ציון ' + r.weighted_score : (r.weighted_display || 'אין ציון סופי — בדקו את רכיבי המבחן וגרסת הניקוד'); }, table: 'FitnessTests', createM: 'fitness.create', pre: ['fitness.types'], minFilled: 1,
+    domain: 'fitness', back: 'd/fitness', title: 'הזנת כש״ג קבוצתית', description: 'הציון יוצג ליד כל תוצאה לאחר השמירה. אם לא ניתן לחשב ציון, תוצג הסיבה.',
+    savedLabel: function(r) { if (r.weighted_score !== null && r.weighted_score !== undefined && r.weighted_score !== '') return 'ציון ' + r.weighted_display; if (!r.scoring_version_id || Object.keys(r.components || {}).some(function (k) { return r.components[k] && r.components[k].reason === 'no_table'; })) return 'אין ציון — טבלאות הניקוד לא הופעלו'; return r.weighted_display || 'אין ציון סופי — בדקו את התוצאות'; }, table: 'FitnessTests', createM: 'fitness.create', pre: ['fitness.types'], minFilled: 1,
     shared: [{ n: 'test_type_id', l: 'הגדרת כש״ג', t: 'select', req: 1, single: 1, omitLabel: true, o: function (P) { return regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }); } }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1, def: 'today' }],
     cols: FIT_COLS, sharedEdit: [],
     colApplies: function (c, o, P) { var t = (P['fitness.types'] || []).filter(function (x) { return x.id === o.test_type_id; })[0]; return !t || !t.weights || t.weights[c.n] !== undefined; },
