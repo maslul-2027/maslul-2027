@@ -76,7 +76,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     assert.equal(await p.locator('.home-insight-detail').getAttribute('open'),null);
     await p.locator('.home-insight-detail summary').click();
     assert.ok(await p.locator('.v3-findings').isVisible());
-    await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');await p.locator('.v7-action-result').filter({hasText:'מסע'}).click();await p.waitForSelector('#x_location');
+    await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');assert.equal(await p.locator('.v7-action-result').filter({hasText:'מסע'}).count(),2);await p.locator('.v7-action-result').filter({hasText:'מסע חדש'}).click();await p.waitForSelector('#x_location');
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','zzzzzz');assert.equal(await p.locator('.v7-action-result').count(),0);
     await p.locator('#v7ActionSearch').press('Escape');assert.equal(await p.locator('#v7ActionSearch').inputValue(),'');
     ok('Reference light-gray workspace, graphite group panel, wine action, both locally available Hebrew fonts, line icons, earlier metrics, direct action finder and real home actions verified');await p.context().close(); }

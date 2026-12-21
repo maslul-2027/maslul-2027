@@ -183,12 +183,12 @@
       EH_ITEMS.forEach(function(it) {
         var pos=ehResolve(it); if (pos===null) return;
         var mode=it.kind==='g'?'הזנה קבוצתית':'הזנה אישית';
-        index.push({id:it.id,write:true,title:it.name+' · '+mode,sub:it.desc,route:ehRoute(it,pos),words:'ציון ציונים תוצאות אירוע '+(it.dom==='mk'?'מטווח קליעה':it.dom==='fitness'?'כשג כושר':it.dom==='attendance'?'נוכחות חסרים נוכח':it.dom==='marches'?'מסע מסעות':it.dom==='nav'?'ניווט ניווטים':''),open:function(){ehOpen(it,pos);}});
+        index.push({id:it.id,write:true,title:it.name+' · '+mode,sub:it.desc,route:ehRoute(it,pos),operation:it.list?'edit':'create',words:'ציון ציונים תוצאות אירוע '+(it.dom==='mk'?'מטווח קליעה':it.dom==='fitness'?'כשג כושר':it.dom==='attendance'?'נוכחות חסרים נוכח':it.dom==='marches'?'מסע מסעות':it.dom==='nav'?'ניווט ניווטים':''),open:function(){ehOpen(it,pos);}});
       });
     }
     function norm(text){return String(text||'').toLowerCase().replace(/[״׳"'.־–-]/g,'').replace(/[?!,:;()]/g,' ').trim();}
     // Recognize a small, explicit vocabulary of action phrases; never infer or execute a write.
-    var writeWords=['פתח','לפתוח','פתיחת','הוסף','להוסיף','הוספת','הזן','להזין','הזנת','עדכן','לעדכן','עדכון','דווח','לדווח','רשום','לרשום'];
+    var writeWords=['פתח','לפתוח','פתיחת','הוסף','להוסיף','הוספת','הזן','להזין','הזנת','עדכן','לעדכן','עדכון','תקן','לתקן','תיקון','דווח','לדווח','רשום','לרשום'];
     var readWords=['הצג','להציג','תראה','לראות','לצפות','מצא','למצוא'];
     var filler=['אני','רוצה','אפשר','איך','מה','את','לי','של','בבקשה','חדש','חדשה'];
     function openAction(i){if(i.open)i.open();else go(i.route);}
@@ -204,12 +204,15 @@
     function run(){
       var t=norm(input.value), tokens=t.split(/\s+/).filter(Boolean);
       var writeIntent=tokens.some(function(w){return writeWords.includes(w);}), readIntent=tokens.some(function(w){return readWords.includes(w);});
+      var createIntent=tokens.some(function(w){return ['פתח','לפתוח','פתיחת','הוסף','להוסיף','הוספת'].includes(w);}), editIntent=tokens.some(function(w){return ['עדכן','לעדכן','עדכון','תקן','לתקן','תיקון'].includes(w);});
       var words=tokens.filter(function(w){return !filler.includes(w)&&!writeWords.includes(w)&&!readWords.includes(w);});
       results.replaceChildren(); found=[];
       shortcuts.hidden=!!t;
       if(!t){results.hidden=true;return;}
       results.hidden=false;
       found=index.filter(function(i){if(writeIntent&&!i.write||readIntent&&!writeIntent&&i.write)return false;
+        if(createIntent&&!editIntent&&i.operation==='edit')return false;
+        if(editIntent&&!createIntent&&i.operation==='create'&&i.route.indexOf('d/')===0&&/^(d\/marches|d\/attendance)\//.test(i.route))return false;
         var text=norm(i.title+' '+i.sub+' '+i.words);return words.length>0&&words.every(function(w){return text.includes(w);});});
       if(!found.length){results.append(h('p',{class:'v7-action-none',text:'לא נמצאה פעולה מתאימה. נסו שם של מקצוע או דוח.'}));return;}
       found.slice(0,7).forEach(function(i){results.append(h('button',{type:'button',class:'v7-action-result',onclick:function(){openAction(i);}},[uiIcon(iconFor(i.route)),h('span',{},[h('strong',{text:i.title}),h('small',{text:i.sub})]),uiIcon('arrow')]));});
