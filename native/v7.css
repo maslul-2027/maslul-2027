@@ -351,6 +351,10 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .ci-dashboard{display:grid;gap:12px;min-width:0;max-width:100%}
 #view .ci-dashboard> *{min-width:0;max-width:100%}
 #view .ci-dashboard .in-chip,#view .ci-dashboard .in-act button,#view .dashboard-top button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#view .ci-dashboard .in-act{position:static;z-index:auto;background:none;padding:0;margin:0}
+#view .ci-dashboard .in-kpis{margin:0}
+#view .ci-dashboard .in-chips{margin:0;gap:6px}
+#view .ci-dashboard .in-chip{padding-inline:10px}
 #view .ci-dashboard .ci-cov-row small{display:block;overflow-wrap:anywhere}
 #view .ci-dashboard .ci-visual-block{background:#fff;border:1px solid var(--v6-line);border-radius:18px;padding:14px;overflow-wrap:anywhere;min-width:0}
 #view .ci-dashboard .ci-visual-block>.section{margin-block:0 10px}
