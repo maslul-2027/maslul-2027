@@ -45,7 +45,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     assert.equal(await p.locator('#moreDashboard .in-act').evaluate(e=>getComputedStyle(e).position),'static');
     assert.ok(await p.evaluate(()=>!!(document.querySelector('#ciCoverage').compareDocumentPosition(document.querySelector('#moreDashboard .in-act'))&Node.DOCUMENT_POSITION_FOLLOWING)));
     const eligible=await p.evaluate(()=>window.__insight.course.comparison.some(r=>Number.isInteger(r[1])&&r[1]>=5));
-    if(eligible) assert.ok(await p.locator('#moreDashboard #ciProfiles svg').count()>0);
+    if(eligible) { const expected = await p.evaluate(()=>window.__insight.course.comparison.filter(r=>Number.isInteger(r[1])&&r[1]>=5).reduce((n,r)=>n+r.slice(2,6).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100||typeof v==='string'&&/^\d+(\.\d+)?%$/.test(v)&&parseFloat(v)<=100).length,0)); assert.equal(await p.locator('#moreDashboard #ciProfiles .ci-metric-track').count(),expected); assert.equal(await p.locator('#moreDashboard #ciProfiles .ci-metric-row[data-available=false] .ci-metric-track').count(),0); }
     await p.locator('#moreDashboard .ci-full-detail summary').click();
     assert.ok(await p.locator('#moreDashboard #ciExecutive').isVisible());
     await p.locator('#moreDashboard .ci-full-detail summary').click();
@@ -76,7 +76,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     assert.equal(await p.locator('.home-insight-detail').getAttribute('open'),null);
     await p.locator('.home-insight-detail summary').click();
     assert.ok(await p.locator('.v3-findings').isVisible());
-    await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');await p.locator('.v7-action-result').filter({hasText:'מסע'}).click();await p.waitForSelector('#x_location');
+    await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');assert.equal(await p.locator('.v7-action-result').filter({hasText:'מסע'}).count(),2);await p.locator('.v7-action-result').filter({hasText:'מסע חדש'}).click();await p.waitForSelector('#x_location');
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','zzzzzz');assert.equal(await p.locator('.v7-action-result').count(),0);
     await p.locator('#v7ActionSearch').press('Escape');assert.equal(await p.locator('#v7ActionSearch').inputValue(),'');
     ok('Reference light-gray workspace, graphite group panel, wine action, both locally available Hebrew fonts, line icons, earlier metrics, direct action finder and real home actions verified');await p.context().close(); }

@@ -373,3 +373,19 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view #moreTools{scroll-margin-top:84px}
 @media(max-width:400px){#view .ci-dashboard .ci-visual-block{padding:10px}#view .dashboard-top button{max-width:100%}}
 @media(max-width:220px){#view .ci-dashboard .ci-visual-block{padding:6px}#view .report-detail{padding-inline:5px}}
+
+/* Entry shortcuts and comparison: one shared scale; labels remain readable on touch and zoom. */
+#view .eh-search{min-width:0;margin-block:12px}
+#view .eh-search input{width:100%;min-height:44px;box-sizing:border-box}
+#view .eh-tile[hidden],#view .eh-sec[hidden],#view #ehNoMatch[hidden]{display:none!important}
+#view .ci-metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;min-width:0}
+#view .ci-metric-card{border:1px solid var(--v6-line);border-radius:14px;padding:12px;min-width:0;background:#fff}
+#view .ci-metric-card h3{margin:0;font-size:18px;overflow-wrap:anywhere}
+#view .ci-metric-card>.muted{margin:4px 0 10px}
+#view .ci-axis{display:flex;justify-content:space-between;font-size:12px;color:var(--v6-secondary);font-variant-numeric:tabular-nums}
+#view .ci-metric-row{padding:8px 0;min-width:0;border-block-end:1px solid var(--v6-line)}
+#view .ci-metric-row:last-child{border-block-end:0}
+#view .ci-metric-track{background:linear-gradient(to left,transparent calc(50% - 0.5px),var(--v6-line) 50%,transparent calc(50% + 0.5px)),#ede9eb;border-radius:5px;height:9px;margin-block:6px;overflow:hidden}
+#view .ci-metric-track i{display:block;height:100%;background:var(--v6-wine);border-radius:5px}
+#view .ci-metric-row[data-available=false] .ci-cov-label span{font-size:13px;font-weight:400;color:var(--v6-secondary)}
+@media(max-width:220px){#view .ci-metric-card{padding:6px}}
