@@ -81,6 +81,45 @@ function unb32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, 
     const a = await A.c.api('soldiers.list', { courseId: cid, opts: {} }), b = await B.c.api('soldiers.list', { courseId: cid, opts: {} }), c = await C.c.api('soldiers.list', { courseId: cid, opts: {} });
     assert.deepEqual(a.data.map(x => x.id).sort(), mine); assert.deepEqual(b.data.map(x => x.id).sort(), mine); assert.deepEqual(c.data.map(x => x.id).sort(), other); assert.ok(!c.data.some(x => mine.includes(x.id)));
     const card = await C.c.api('soldiers.card', { id: mine[0] }); assert.equal(card.ok, false); const fc = await C.c.api('soldiers.list', { courseId: 'other-course', opts: {} }); assert.equal(fc._status, 403); });
+
+  await T('FIT-TEST owner-authorized synthetic transcription: calculation, scoped batch-equivalent writes, duplicate, persistence; default disabled and no approved mutation', async () => {
+    const students = (await A.c.api('soldiers.list', { courseId: cid, opts: {} })).data;
+    const outsiders = (await C.c.api('soldiers.list', { courseId: cid, opts: {} })).data;
+    assert.ok(students.length >= 2 && outsiders.length);
+    const type = (await A.c.api('fitness.types', { courseId: cid })).data.find(t => t.selectable && !t.is_opening);
+    assert.ok(type);
+    const raw = { pullups: 12, parallel_bars: 15, trap_bar: 8, run150x2: '00:50', run3km: '13:00' };
+    const preview = (who, soldier_id, values = raw) => who.c.api('fitness.preview', { courseId: cid, data: { soldier_id, test_type_id: type.id, raw: values } });
+    if (!HTTP) {
+      assert.equal((await preview(A, students[0].id)).data.state, 'no_approved_table');
+      env.FITNESS_SYNTHETIC_DRAFT = '1';
+    }
+    try {
+      const reference = await A.c.api('fitness.reference', { courseId: cid });
+      assert.equal(reference.data.status, 'TEST_UNVERIFIED');
+      assert.equal((await preview(A, outsiders[0].id)).ok, false);
+      const results = [];
+      for (const [i, student] of students.slice(0, 2).entries()) {
+        const pred = await preview(A, student.id);
+        assert.equal(pred.data.state, 'ok'); assert.equal(pred.data.test_only, true); assert.ok(Number.isFinite(pred.data.weighted));
+        const data = Object.assign({ request_id: 'fitness-test-' + stamp + i, soldier_id: student.id, test_type_id: type.id, test_date: '2099-04-03' }, raw);
+        const saved = await A.c.api('fitness.create', { courseId: cid, data, idem_: 'fitness-' + stamp + i });
+        assert.ok(saved.ok, JSON.stringify(saved).slice(0, 300));
+        const again = await A.c.api('fitness.create', { courseId: cid, data, idem_: 'fitness-' + stamp + i });
+        assert.ok(again.ok);
+        results.push({ student, pred, data });
+      }
+      const list = (await B.c.api('fitness.list', { courseId: cid, opts: {} })).data;
+      for (const { student, pred } of results) {
+        const rows = list.filter(r => r.soldier_id === student.id && r.test_date === '2099-04-03');
+        assert.equal(rows.length, 1); assert.equal(rows[0].weighted_score, pred.data.weighted); assert.equal(rows[0].test_only, true);
+      }
+      assert.ok(!(await C.c.api('fitness.list', { courseId: cid, opts: {} })).data.some(r => results.some(x => x.student.id === r.soldier_id)));
+      assert.equal((await preview(A, students[0].id, { pullups: 12 })).data.weighted, null);
+      assert.equal((await admin.api('fitness.versions', { courseId: cid })).data.length, 0);
+    } finally { if (!HTTP) delete env.FITNESS_SYNTHETIC_DRAFT; }
+    if (!HTTP) assert.equal((await preview(A, students[0].id)).data.state, 'no_approved_table');
+  });
   let mid, tm;
   await T('S8 march: phone A saves a march with two missing; phone B (other session, same team) reads the SAME roster; foreign team and viewer-writes denied', async () => {
     const all = (await admin.api('soldiers.list', { courseId: cid, opts: {} })).data; tm = all.filter(x => x.team_id === t1.id).slice(0, 4).map(x => x.id);

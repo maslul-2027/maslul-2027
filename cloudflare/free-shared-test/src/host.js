@@ -52,13 +52,14 @@ const run = (fn, args) => {
   return r;   // plain JSON-able data; the Response serialises it (the engine's rows were already copies)
 };
 /** Synchronous engine call on the current request's tables. identity = {userId, role: admin|commander|viewer, name, courseIds}. */
-export function callEngine(id, em, method, args) {
+export function callEngine(id, em, method, args, syntheticFitnessDraft) {
   const x = engine(); email = em; syncUser(id, em);
+  x.Fitness.testDraftEnabled_ = syntheticFitnessDraft === true;
   try {
     const r = method === 'whoAmI' ? run(x.whoAmI, []) : run(x.api, [String(method), clone(args || {})]);
     if (method === 'whoAmI' && r.ok) { r.data.role = id.role; r.data.readOnly = id.role === 'viewer'; r.data.displayName = id.name || r.data.displayName; }
     return r;
-  } finally { email = ''; }
+  } finally { email = ''; x.Fitness.testDraftEnabled_ = false; }
 }
 export const allTableNames = () => Object.keys(engine().TABLES);
 /** run fn with `mem` as the current table set (used by the start-up warm-up; nothing is persisted) */

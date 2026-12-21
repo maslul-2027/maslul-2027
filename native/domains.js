@@ -265,7 +265,7 @@
   /* Fitness (Issue #66): the server returns weighted_score / weighted_display (NOT final_score). A missing score always shows WHY. */
   var FIT_L = { pullups: 'מתח', parallel_bars: 'מקבילים', trap_bar: 'Trap Bar', run150x2: 'ריצה 300 מ׳', run3km: 'ריצת 3 ק״מ' }, FIT_R = { not_entered: 'לא הוזן', no_table: 'אין טבלה מאושרת', out_of_range: 'מחוץ לטווח הטבלה', gender_missing: 'מין לא מוגדר' };
   function fitScoreText(r) {
-    if (r.weighted_score !== null && r.weighted_score !== undefined) return 'ציון משוקלל: ' + (r.weighted_display || Math.round(r.weighted_score * 10) / 10);
+    if (r.weighted_score !== null && r.weighted_score !== undefined) return (r.test_only ? 'ציון TEST: ' : 'ציון משוקלל: ') + (r.weighted_display || Math.round(r.weighted_score * 10) / 10);
     var why = []; Object.keys(r.components || {}).forEach(function (c) { var x = r.components[c]; if (x && x.reason && x.reason !== 'ok') why.push((FIT_L[c] || c) + ': ' + (FIT_R[x.reason] || x.reason)); });
     return 'ציון משוקלל: ' + (r.weighted_display || 'ממתין להשלמת נתונים') + (why.length ? ' · ' + why.join(' · ') : '');
   }
@@ -285,7 +285,7 @@
       }
       var details = [];
       if (d.state === 'invalid' || d.state === 'out_of_range') FIT_INPUTS.forEach(function (f) { var x = (d.components || {})[f.n]; if (x && (x.reason === 'invalid' || x.reason === 'out_of_range')) details.push(x.label + ': ' + x.text); });
-      renderScore(d.weighted_display, d.state === 'ok' ? 'הציון יאומת בעת השמירה.' : [d.explain].concat(details).filter(Boolean).join(' · '), d.state !== 'ok' && d.state !== 'incomplete');
+      renderScore(d.weighted_display, (d.test_only ? 'TEST בלבד — ניקוד זמני לא מאומת. ' : '') + (d.state === 'ok' ? 'הציון יחושב מחדש בעת השמירה.' : [d.explain].concat(details).filter(Boolean).join(' · ')), d.state !== 'ok' && d.state !== 'incomplete');
     }
     function run() {
       var my = ++seq, sid = ins.soldier_id && ins.soldier_id.value, courseId = S.course.id;
@@ -338,8 +338,8 @@
   }
   D.fitref = { title: 'טבלאות ניקוד כש״ג', actions: [], forms: [], lists: [{ h: 'מבחן כש״ג רגיל — טבלאות ניקוד (לקריאה בלבד)', m: 'fitness.reference', a: CID, view: function (d, box) {
     var ok = d.status === 'APPROVED'; sourcesBox(box);
-    box.append(h('div', { class: ok ? 'card' : 'notice', style: ok ? 'display:block' : 'font-weight:600', role: 'status' }, [h('div', { text: ok ? 'גרסת ניקוד מאושרת: ' + (d.version && d.version.label || '') + (d.version && d.version.approved_at ? ' · אושרה ' + fmtD(d.version.approved_at) : '') : 'טבלאות לא מאושרות — לא משמשות לחישוב ציון רשמי' }), ok ? null : h('div', { style: 'font-weight:400', text: d.warning })]));
-    kv(box, [['סוג מבחן', d.test_type], ['משקלות', Object.keys(d.weights || {}).map(function (k) { return (d.weight_labels[k] || k) + ' ' + d.weights[k] + '%'; }).join(' · ')], ['מקור', ok ? 'גרסה מאושרת במערכת' : d.source === 'draft_version' ? 'טיוטה שנטענה למערכת (לא מאושרת)' : 'תמלול טיוטה מתמונות המקור (לא נטען, לא מאושר)'], ['כלל מתח בנים', d.rule_note]]);
+    box.append(h('div', { class: ok ? 'card' : 'notice', style: ok ? 'display:block' : 'font-weight:600', role: 'status' }, [h('div', { text: ok ? 'גרסת ניקוד מאושרת: ' + (d.version && d.version.label || '') + (d.version && d.version.approved_at ? ' · אושרה ' + fmtD(d.version.approved_at) : '') : d.status === 'TEST_UNVERIFIED' ? 'TEST בלבד — טבלאות זמניות פעילות, לא מאומתות' : 'טבלאות לא מאושרות — לא משמשות לחישוב ציון רשמי' }), ok ? null : h('div', { style: 'font-weight:400', text: d.warning })]));
+    kv(box, [['סוג מבחן', d.test_type], ['משקלות', Object.keys(d.weights || {}).map(function (k) { return (d.weight_labels[k] || k) + ' ' + d.weights[k] + '%'; }).join(' · ')], ['מקור', ok ? 'גרסה מאושרת במערכת' : d.source === 'test_transcription' ? 'תמלול זמני ל-TEST בלבד' : d.source === 'draft_version' ? 'טיוטה שנטענה למערכת (לא מאושרת)' : 'תמלול טיוטה מתמונות המקור (לא נטען, לא מאושר)'], ['כלל מתח בנים', d.rule_note]]);
     if ((d.missing_tables || []).length) box.append(h('div', { class: 'notice', text: 'טבלאות חסרות: ' + d.missing_tables.map(function (m) { return m.gender_label + ' — ' + m.component_label; }).join(' · ') }));
     (d.open_items || []).forEach(function (u) { box.append(h('div', { class: 'notice', text: 'סעיף פתוח ' + u.id + ': ' + u.topic + (u.detail ? ' — ' + u.detail : '') })); });
     (d.tables || []).forEach(function (t) {

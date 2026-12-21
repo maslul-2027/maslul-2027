@@ -2,11 +2,25 @@
  * Fitness (כש״ג) — test types + weights (approved), scoring-table versions (DRAFT -> verified -> APPROVED), results with component scores.
  *
  * What is approved and implemented: weights (opening / regular), Trap Bar rule (reps only), missing component => no total (never 0 / never partial).
- * What is NOT invented: score tables. Only an APPROVED version (explicit admin approval after contiguity check + "verified against source") is ever used.
+ * What is NOT invented: score tables. Only an APPROVED version is official. The explicitly authorized synthetic Cloudflare TEST may use a separately labelled immutable transcription; approval gates are unchanged.
  * v1.0.3: the five component tables (boys / girls, Trap Bar included) are transcribed from the user's images into FitnessDraft.gs (gender explicit per table). They are still imported as DRAFT and
  * only an admin approval makes them usable. Open items N1–N8 (see scoring/transcribe_v103.py): the affected component score stays NULL with an explicit reason, never 0.
  */
 const Fitness = {
+  // Owner authorization 2026-12-21: temporary calculation against the existing unverified transcription, in the synthetic Cloudflare TEST only.
+  // The host sets this flag for a single authorized request; no API can set it. This is NOT an approved version or source verification.
+  testDraftEnabled_: false,
+  TEST_DRAFT_PREFIX: 'test-unverified-v103-7914895e:',
+  TEST_DRAFT_LABEL: 'TEST בלבד — תמלול ניקוד זמני, לא מאומת',
+  isTestDraftId_(id) { return typeof id === 'string' && id.indexOf(Fitness.TEST_DRAFT_PREFIX) === 0; },
+  testDraft_(courseId) {
+    if (!Fitness.testDraftEnabled_) return null;
+    const v = { id: Fitness.TEST_DRAFT_PREFIX + courseId, course_id: courseId, status: 'TEST_UNVERIFIED', label: Fitness.TEST_DRAFT_LABEL, source_note: Fitness.TEST_DRAFT_LABEL };
+    const groups = Fitness.groups_(v.id);
+    if (groups.length !== GENDERS.length * Fitness.COMPONENTS.length || !GENDERS.every(function (g) { return Fitness.COMPONENTS.every(function (c) { return groups.filter(function (t) { return t.gender === g && t.component === c; }).length === 1; }); }) || Fitness.versionIssues_(v).length) return null;
+    return v;
+  },
+  testDraftTables_() { return FITNESS_DRAFT.tables.filter(function (t) { return !t.excluded && !Fitness.forbiddenTable_(t.gender, t.component, t.variant) && Fitness.COMPONENTS.indexOf(t.component) !== -1; }); },
   COMPONENTS: ['pullups', 'parallel_bars', 'trap_bar', 'run150x2', 'run3km'],
   LABELS: { pullups: 'מתח', parallel_bars: 'מקבילים', trap_bar: 'Trap Bar', run150x2: 'ריצת הלוך־חזור 300 מ׳', run3km: 'ריצת 3 ק״מ' },
   /** reps components vs time components */
@@ -124,6 +138,11 @@ const Fitness = {
 
   /** Table object in Scoring.lookup format built from stored rows (status taken from the version). */
   tableRows_(version, gender, component, variant) {
+    if (version.status === 'TEST_UNVERIFIED' && Fitness.testDraftEnabled_ && Fitness.isTestDraftId_(version.id)) {
+      const out = [];
+      Fitness.testDraftTables_().filter(function (t) { return t.gender === gender && t.component === component && (variant === undefined || t.variant === variant); }).forEach(function (t) { t.rows.forEach(function (r, i) { out.push({ gender: t.gender, component: t.component, variant: t.variant, kind: t.kind, score: r[0], from_value: r[1], to_value: r[2], row_no: i + 1 }); }); });
+      return out;
+    }
     const rows = Db.where('FitnessScoringRows', function (r) { return r.version_id === version.id && r.gender === gender && r.component === component && (variant === undefined || r.variant === variant); });
     return rows.sort(function (a, b) { return Number(a.row_no) - Number(b.row_no); });
   },
@@ -135,6 +154,7 @@ const Fitness = {
   },
   /** Table groups of a version: unique (gender, component, variant). */
   groups_(versionId) {
+    if (Fitness.testDraftEnabled_ && Fitness.isTestDraftId_(versionId)) return Fitness.testDraftTables_().map(function (t) { return { gender: t.gender, component: t.component, variant: t.variant }; });
     const g = {};
     Db.where('FitnessScoringRows', function (r) { return r.version_id === versionId; }).forEach(function (r) { g[r.gender + '|' + r.component + '|' + r.variant] = { gender: r.gender, component: r.component, variant: r.variant }; });
     return Object.keys(g).map(function (k) { return g[k]; });
@@ -247,7 +267,7 @@ const Fitness = {
 
   activeVersion_(courseId) {
     const vs = Db.where('FitnessScoringVersions', function (v) { return v.course_id === courseId && v.status === 'APPROVED'; }).sort(function (a, b) { return String(a.approved_at).localeCompare(String(b.approved_at)); });
-    return vs[vs.length - 1] || null;
+    return vs[vs.length - 1] || Fitness.testDraft_(courseId);
   },
 
   // ---------------- score computation ----------------
@@ -275,14 +295,14 @@ const Fitness = {
     else if (vk.length === 1) variant = vk[0];
     else return { score: null, reason: 'no_table' };
     const table = Fitness.buildTable_(version, all.filter(function (r) { return r.variant === variant; }));
-    try { return { score: Scoring.lookup(table, typeof raw === 'string' ? raw.trim() : raw), reason: 'ok' }; }
+    try { return { score: Scoring.lookup(table, typeof raw === 'string' ? raw.trim() : raw, version.status === 'TEST_UNVERIFIED' && Fitness.testDraftEnabled_ && Fitness.isTestDraftId_(version.id)), reason: 'ok' }; }
     catch (e) { if (e && e.code === 'OUT_OF_RANGE') return { score: null, reason: 'out_of_range' }; throw e; }
   },
 
   /** Pure-ish computation used by the record type. */
   compute_(courseId, soldier, type, raw, versionId) {
-    const version = versionId ? Db.get('FitnessScoringVersions', versionId) : Fitness.activeVersion_(courseId);
-    const usable = version && version.status !== 'DRAFT' ? version : null;     // a DRAFT is never used for calculation
+    const version = versionId ? (Fitness.isTestDraftId_(versionId) ? (versionId === Fitness.TEST_DRAFT_PREFIX + courseId ? Fitness.testDraft_(courseId) : null) : Db.get('FitnessScoringVersions', versionId)) : Fitness.activeVersion_(courseId);
+    const usable = version && version.course_id === courseId && (version.status === 'APPROVED' || version.status === 'SUPERSEDED' || (version.status === 'TEST_UNVERIFIED' && Fitness.testDraftEnabled_ && Fitness.isTestDraftId_(version.id))) ? version : null;
     const weights = Util.parseJson(type.weights_json, {}), variantCfg = Util.parseJson(type.variants_json, {}) || {};
     const comps = {}, scores = {};
     Object.keys(weights).forEach(function (c) { const r = Fitness.componentScore_(usable, soldier.gender, c, raw[c], variantCfg); comps[c] = r; scores[c] = r.score; });
@@ -355,7 +375,7 @@ const Fitness = {
     const gl = { M: 'בנים', F: 'בנות' }, active = Fitness.activeVersion_(courseId);
     let status, version = null, tables = [], source;
     if (active) {
-      status = 'APPROVED'; version = { id: active.id, label: active.label, status: active.status, approved_at: active.approved_at || '', source_note: active.source_note || '' }; source = 'version';
+      status = active.status; version = { id: active.id, label: active.label, status: active.status, approved_at: active.approved_at || '', source_note: active.source_note || '' }; source = active.status === 'TEST_UNVERIFIED' ? 'test_transcription' : 'version';
       Fitness.groups_(active.id).forEach(function (g) { const rows = Fitness.tableRows_(active, g.gender, g.component, g.variant), t = Fitness.buildTable_(active, rows); tables.push({ gender: g.gender, component: g.component, variant: g.variant, kind: t.kind, rows: Fitness.refRows_(t.kind, t.rows) }); });
     } else {
       status = 'NOT_APPROVED'; source = 'draft_transcription';
@@ -377,7 +397,7 @@ const Fitness = {
     const open = status === 'APPROVED' ? [] : (FITNESS_DRAFT.uncertain || []).filter(function (u) { return u.status !== 'CLOSED'; }).map(function (u) { return { id: u.id, topic: u.topic, detail: u.detail }; });
     return { status: status, source: source, version: version, test_type: 'מבחן כש״ג רגיל', weights: weights, weight_labels: Fitness.LABELS, tables: tables, missing_tables: missing, open_items: open,
       rule_note: Fitness.BOYS_PULLUPS_RULE_TEXT,
-      warning: status === 'APPROVED' ? '' : 'הטבלאות להלן הן טיוטת תמלול שטרם אושרה: אינן משמשות לחישוב ציון רשמי עד שמנהל מאשר שהערכים אומתו מול המקור.' };
+      warning: status === 'APPROVED' ? '' : status === 'TEST_UNVERIFIED' ? Fitness.TEST_DRAFT_LABEL : 'הטבלאות להלן הן טיוטת תמלול שטרם אושרה: אינן משמשות לחישוב ציון רשמי עד שמנהל מאשר שהערכים אומתו מול המקור.' };
   },
 
   /**
@@ -419,9 +439,9 @@ const Fitness = {
     const missing = [];
     if (!version) GENDERS.forEach(function (g) { if (!gl || g === gender) Object.keys(weights).forEach(function (c) { missing.push({ gender: g, gender_label: g === 'M' ? 'בנים' : 'בנות', component: c, component_label: Fitness.LABELS[c] }); }); });
     return { state: state, explain: explain, weighted: w.score, weighted_display: w.score === null ? null : Util.display1(w.score), components: comps, test_type: type.name, test_type_id: type.id,
-      version: version ? { id: version.id, label: version.label, approved_at: version.approved_at || '' } : null, missing_tables: missing,
+      version: version ? { id: version.id, label: version.label, status: version.status, approved_at: version.approved_at || '' } : null, test_only: !!version && version.status === 'TEST_UNVERIFIED', missing_tables: missing,
       has_draft: !version && Db.where('FitnessScoringVersions', function (v) { return v.course_id === courseId && v.status === 'DRAFT'; }).length > 0,
-      note: 'תצוגה מקדימה בלבד — לא נשמר דבר. הציון הרשמי מחושב מחדש בשרת בעת השמירה.' };
+      note: version && version.status === 'TEST_UNVERIFIED' ? Fitness.TEST_DRAFT_LABEL : 'תצוגה מקדימה בלבד — לא נשמר דבר. הציון הרשמי מחושב מחדש בשרת בעת השמירה.' };
   },
 
   // ---------------- read models ----------------
@@ -429,7 +449,7 @@ const Fitness = {
     const comps = Util.parseJson(r.component_scores_json, {}), raw = Util.parseJson(r.raw_values_json, {});
     const o = { id: r.id, soldier_id: r.soldier_id, test_date: Util.cellToIsoDate(r.test_date), test_type_id: r.test_type_id, raw: raw, components: comps,
       weighted_score: r.weighted_score === '' || r.weighted_score === null ? null : Number(r.weighted_score), weighted_display: r.weighted_score === '' || r.weighted_score === null ? Fitness.waitingText_(comps) : Util.display1(Number(r.weighted_score)), component_status: Fitness.statusTexts_(comps),
-      scoring_version_id: r.scoring_version_id, notes: r.notes || '', created_by_name: Navigation.userNames_()[String(r.created_by).toLowerCase()] || '', own: String(r.created_by).toLowerCase() === ctx.email };
+      scoring_version_id: r.scoring_version_id, test_only: Fitness.isTestDraftId_(r.scoring_version_id), notes: r.notes || '', created_by_name: Navigation.userNames_()[String(r.created_by).toLowerCase()] || '', own: String(r.created_by).toLowerCase() === ctx.email };
     if (ctx.role === ROLES.ADMIN) { o.created_by = r.created_by; o.record_status = r.record_status; o.updated_at = r.updated_at; }
     return Object.assign(o, extra || {});
   },
