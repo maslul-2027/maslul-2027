@@ -57,6 +57,21 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     assert.ok(await p.locator('#moreTools').isVisible());
     assert.ok(await p.locator('.more-groups .more-item').count()>0);
     await noOverflow(p,'dashboard first');
+    // The original tools are available even when a real report read is slow; the late
+    // response must not move the tools while they are being used.
+    await p.click('.tab[data-go=home]');
+    await p.evaluate(()=>{const original=window.appClient.api;window.__qaOriginalApi=original;const gate=new Promise(resolve=>{window.__qaReleaseGroup=resolve;});window.appClient.api=function(method,args,source){if(method==='dash.groups')return gate.then(()=>original.call(this,method,args,source));return original.call(this,method,args,source);};});
+    await p.click('.tab[data-go=more]');
+    await p.locator('#moreDashboard[aria-busy=true]').waitFor({state:'attached'});
+    await p.click('#moreToolsJump');
+    await p.locator('#moreTools').waitFor({state:'visible'});
+    assert.equal(await p.locator('#moreDashboard').isVisible(),false);
+    await p.evaluate(()=>window.__qaReleaseGroup());
+    await p.locator('#moreDashboard[aria-busy=false]').waitFor({state:'attached'});
+    assert.equal(await p.locator('#moreDashboard').isVisible(),false);
+    await p.click('#moreToolsJump');
+    assert.ok(await p.locator('#moreDashboard #ciStamp').isVisible());
+    await p.evaluate(()=>{window.appClient.api=window.__qaOriginalApi;delete window.__qaOriginalApi;delete window.__qaReleaseGroup;});
     await p.click('.tab[data-go=home]');
     assert.equal(await p.locator('.home-insight-detail').getAttribute('open'),null);
     await p.locator('.home-insight-detail summary').click();

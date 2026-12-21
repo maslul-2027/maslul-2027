@@ -418,8 +418,8 @@
     var body = courseReportPanel(cat0, fromReports, false);
     mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(fromReports ? 'more' : 'insight'); }, text: fromReports ? '→ חזרה לעוד' : '→ חזרה לתובנות ודוחות' }), h('h1', { class: 'page ci-title', text: fromReports ? 'דוחות וייצוא' : 'תמונת מצב קורס' }), body], fromReports ? 'דוחות וייצוא' : 'תמונת מצב קורס');
   }
-  function courseReportPanel(cat0, fromReports, embedded) {
-    var cat = CI_CATS.some(function (c) { return c[0] === cat0; }) ? cat0 : 'all', body = h('div', { class: 'ci-dashboard' + (embedded ? ' ci-dashboard-embedded' : ''), id: embedded ? 'moreDashboard' : null, 'aria-live': 'polite', 'aria-label': 'תמונת מצב מלאה' }, [skeleton(3)]), model = null, courseId = S.course.id;
+  function courseReportPanel(cat0, fromReports, embedded, onReady) {
+    var cat = CI_CATS.some(function (c) { return c[0] === cat0; }) ? cat0 : 'all', body = h('div', { class: 'ci-dashboard' + (embedded ? ' ci-dashboard-embedded' : ''), id: embedded ? 'moreDashboard' : null, 'aria-live': 'polite', 'aria-label': 'תמונת מצב מלאה', 'aria-busy': 'true' }, [skeleton(3)]), model = null, courseId = S.course.id;
     function paint() {
       if (!body.isConnected || !S.course || S.course.id !== courseId) return;
       body.replaceChildren(); var m = model; window.__insight.course = m;
@@ -455,7 +455,13 @@
       body.append(act);
       body.append(h('p', { class: 'muted', text: 'כל הערכים הם סיכומים קבוצתיים שהשרת מחשב ומסנן. אין ציון אישי, דירוג או חיזוי.' }));
     }
-    function load() { body.replaceChildren(skeleton(3)); inCourseLoad().then(function (m) { model = m; paint(); }, function (e) { if (body.isConnected) body.replaceChildren(errBox({ message: String(e && e.message || e) }, load)); }); }
+    function load() {
+      body.setAttribute('aria-busy', 'true');
+      if (!model) body.replaceChildren(skeleton(3));
+      else { var refresh = body.querySelector('#ciRefresh'); if (refresh) refresh.disabled = true; }
+      function done() { if (!body.isConnected || !S.course || S.course.id !== courseId) return; body.setAttribute('aria-busy', 'false'); if (onReady) onReady(); }
+      inCourseLoad().then(function (m) { model = m; paint(); done(); }, function (e) { if (body.isConnected) { model = null; body.replaceChildren(errBox({ message: String(e && e.message || e) }, load)); done(); } });
+    }
     load();
     return body;
   }

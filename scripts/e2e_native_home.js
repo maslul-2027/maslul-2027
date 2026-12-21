@@ -36,8 +36,11 @@ const srv=http.createServer((req,res)=>{
   assert.ok(await o.page.locator('#v7ActionSearch').count());
   assert.ok(await o.page.locator('.v3-finding').count()>0);
   assert.ok(await o.page.locator('.v3-finding').count()<=3);
+  assert.equal(await o.page.locator('.home-insight-detail').getAttribute('open'),null);
+  await o.page.locator('.home-insight-detail summary').click();
   const readback=await o.page.locator('.v3-finding').first().innerText();
   assert.match(readback,/מבוסס על \d+ תצפיות/);
+  await o.page.locator('.home-insight-detail summary').click();
   assert.ok(!/לא AI גנרטיבי/.test(await o.page.textContent('.v3-home-hero')));
   assert.equal(await o.page.locator('.v3-home #fuLink').count(),0);
   assert.equal(await o.page.evaluate(()=>window.__app.insightProvider.enabled),false);

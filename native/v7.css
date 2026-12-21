@@ -349,6 +349,8 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .dashboard-top .page{margin:0;min-width:0}
 #view .dashboard-top button{min-height:44px}
 #view .ci-dashboard{display:grid;gap:12px;min-width:0;max-width:100%}
+#view .ci-dashboard[hidden]{display:none}
+#view .ci-dashboard-embedded[aria-busy=true]:not(:has(#ciStamp)){min-height:55vh;align-content:start}
 #view .ci-dashboard> *{min-width:0;max-width:100%}
 #view .ci-dashboard .in-chip,#view .ci-dashboard .in-act button,#view .dashboard-top button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 #view .ci-dashboard .in-act{position:static;z-index:auto;background:none;padding:0;margin:0}
