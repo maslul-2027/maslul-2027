@@ -1174,6 +1174,10 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .ci-dashboard{display:grid;gap:12px;min-width:0;max-width:100%}
 #view .ci-dashboard> *{min-width:0;max-width:100%}
 #view .ci-dashboard .in-chip,#view .ci-dashboard .in-act button,#view .dashboard-top button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#view .ci-dashboard .in-act{position:static;z-index:auto;background:none;padding:0;margin:0}
+#view .ci-dashboard .in-kpis{margin:0}
+#view .ci-dashboard .in-chips{margin:0;gap:6px}
+#view .ci-dashboard .in-chip{padding-inline:10px}
 #view .ci-dashboard .ci-cov-row small{display:block;overflow-wrap:anywhere}
 #view .ci-dashboard .ci-visual-block{background:#fff;border:1px solid var(--v6-line);border-radius:18px;padding:14px;overflow-wrap:anywhere;min-width:0}
 #view .ci-dashboard .ci-visual-block>.section{margin-block:0 10px}
@@ -3763,7 +3767,7 @@ var RK = (function () {
       var chips = h('div', { class: 'in-chips', role: 'group', 'aria-label': 'סינון לפי תחום' }, CI_CATS.map(function (c) { return h('button', { class: 'in-chip', type: 'button', id: 'ciChip_' + c[0], 'aria-pressed': c[0] === cat ? 'true' : 'false', text: c[1], onclick: function () { cat = c[0]; if (!embedded) { try { history.replaceState(history.state, '', '#/insight/course' + (cat === 'all' ? '' : '/' + cat)); } catch (e) {} } paint(); } }); })); body.append(chips);
       body.append(h('div', { class: 'in-kpis' }, [kpi('חניכים פעילים', m.soldiers === null ? '—' : String(m.soldiers), 'בהיקף ההרשאה', 'ciK1'), kpi('תחומים שנקראו', String(m.sectionCount), 'מתוך 7', 'ciK2'), kpi('דורש טיפול', String(m.attention.length), m.attention.length ? 'ראו למטה' : 'אין פריטים', 'ciK3', m.attention.length ? 'neg' : ''), kpi('תובנות מגמה', String(m.insights.length), 'תיאוריות', 'ciK4')]));
       var act = h('div', { class: 'btns in-act' }); if (isAdmin()) act.append(h('button', { class: 'primary', type: 'button', id: 'ciPdf', text: 'יצירת דוח PDF', onclick: function () { inCourseFile(m, cat, 'pdf'); } }), h('button', { class: 'secondary', type: 'button', id: 'ciXlsx', text: 'ייצוא נתונים (Excel)', onclick: function () { inCourseFile(m, cat, 'xlsx'); } })); else act.append(h('p', { class: 'muted', id: 'ciNoExport', text: 'כפתורי ההורדה מוצגים למנהל בלבד (הסתרה בממשק; הקריאות מוגבלות בשרת להיקף ההרשאה).' }));
-      act.append(h('button', { class: 'secondary', type: 'button', id: 'ciRefresh', text: 'רענון', onclick: load })); body.append(act);
+      act.append(h('button', { class: 'secondary', type: 'button', id: 'ciRefresh', text: 'רענון', onclick: load }));
       if (fromReports) body.append(h('p', { class: 'muted', text: 'דוח קבוצתי וייצוא נתונים זמינים כאן. שמירת קבצים בשרת וייצוא אישי אינם מחוברים בסביבת הבדיקה.' }));
       if (cat === 'all') {
         var narrative = h('section', { class: 'ci-exec', id:'ciExecutive' }, [h('h2', { text:'שורה תחתונה' }), h('ul', {}, ciSummary(m).map(function(x){ return h('li',{ text:x }); }))]);
@@ -3788,6 +3792,7 @@ var RK = (function () {
       var secs = inCoursePick(m, cat); if (!secs.length) detailBody.append(emptyBox('אין נתונים זמינים לתחום זה.'));
       secs.forEach(function (s) { detailBody.append(sectionHead(s.title, s.source)); detailBody.append(h('table', { class: 'in-table', id: 'ciT_' + s.key }, [h('thead', {}, [h('tr', {}, ['מדד', 'ערך'].map(function (x) { return h('th', { scope: 'col', text: x }); }))]), h('tbody', {}, s.rows.map(function (r) { return h('tr', {}, [h('td', { text: String(r[0]) }), h('td', { text: ciCell(r[1]) })]); }))])); if (s.note) detailBody.append(h('p', { class: 'muted', text: s.note })); if (s.go) detailBody.append(h('button', { class: 'in-link', type: 'button', text: s.key === 'navigation' ? 'לתובנות הניווט' : 'למסך התחום', onclick: function () { go(s.go); } })); });
       if (detailBody !== body) body.append(h('details', { class: 'report-detail ci-full-detail' }, [h('summary', { text: 'פירוט מילולי וכל המדדים' }), detailBody]));
+      body.append(act);
       body.append(h('p', { class: 'muted', text: 'כל הערכים הם סיכומים קבוצתיים שהשרת מחשב ומסנן. אין ציון אישי, דירוג או חיזוי.' }));
     }
     function load() { body.replaceChildren(skeleton(3)); inCourseLoad().then(function (m) { model = m; paint(); }, function (e) { if (body.isConnected) body.replaceChildren(errBox({ message: String(e && e.message || e) }, load)); }); }
