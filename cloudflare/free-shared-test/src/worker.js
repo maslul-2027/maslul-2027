@@ -92,7 +92,7 @@ async function route(request, env, now) {
     if (FILE_ROUTES.has(method)) { if (ctx.role !== 'admin') throw new AuthError('FORBIDDEN', 'פעולה למנהל בלבד.'); return json(501, { ok: false, code: 'NOT_CONNECTED', message: 'גיבוי/שחזור וייצוא מלא דורשים אחסון קבצים שאינו מחובר בסביבת הבדיקה החינמית.' }); }   // would snapshot every table only to fail: refuse before spending CPU
     const em = await engineEmail(ctx.userId), tn = now ? now() : Date.now(); let ckey = '', cvers = '', ctabs = [];
     if (kind === 'read' && CACHEABLE.test(method) && hintFor(method).length) {
-      ctabs = Array.from(new Set(hintFor(method).concat(['Users', 'Courses', 'CommanderAssignments']))).sort(); ckey = await sha256Hex(['v1', method, JSON.stringify(args), ctx.userId, ctx.role, ctx.courseIds.join(','), new Date(tn).toISOString().slice(0, 10)].join('|'));
+      ctabs = Array.from(new Set(hintFor(method).concat(['Users', 'Courses', 'CommanderAssignments']))).sort(); ckey = await sha256Hex(['v1', env.FITNESS_SYNTHETIC_DRAFT === '1' ? 'fitness-test-draft-v103' : 'normal', method, JSON.stringify(args), ctx.userId, ctx.role, ctx.courseIds.join(','), new Date(tn).toISOString().slice(0, 10)].join('|'));
       const [mv, hit] = await db.batch([db.prepare('SELECT tbl, ver FROM meta WHERE tbl IN (' + ctabs.map(() => '?').join(',') + ')').bind(...ctabs), db.prepare('SELECT vers, body FROM cache WHERE k = ?1 AND exp > ?2').bind(ckey, tn)]);
       const vm = {}; mv.results.forEach(x => { vm[x.tbl] = x.ver; }); cvers = ctabs.map(t => t + ':' + (vm[t] || 0)).join('|');
       if (hit.results[0] && hit.results[0].vers === cvers) return new Response(hit.results[0].body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'x-maslul-cache': 'hit' }, SEC) });
@@ -107,7 +107,7 @@ async function route(request, env, now) {
         if (hit) return new Response(hit.body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'x-maslul-idem': 'replay' }, SEC) });
       }
     }
-    const r = await transaction(db, method, [], () => ({ out: callEngine(identOf(ctx), em, method, eargs) }), { readOnly: ctx.role === 'viewer' });
+    const r = await transaction(db, method, [], () => ({ out: callEngine(identOf(ctx), em, method, eargs, env.FITNESS_SYNTHETIC_DRAFT === '1') }), { readOnly: ctx.role === 'viewer' });
     if (ikey && r.out && r.out.ok) { const ib = JSON.stringify(r.out); if (ib.length < 90000) await db.prepare('INSERT INTO cache (k, vers, body, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (k) DO UPDATE SET vers = excluded.vers, body = excluded.body, exp = excluded.exp').bind(ikey, 'idem', ib, tn + 300000).run(); }
     if (ckey && !r.wrote && r.out && r.out.ok && r.tables.every(t => ctabs.includes(t))) { const body = JSON.stringify(r.out); if (body.length < CACHE_MAX) await db.batch([db.prepare('DELETE FROM cache WHERE exp < ?1').bind(tn), db.prepare('INSERT INTO cache (k, vers, body, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (k) DO UPDATE SET vers = excluded.vers, body = excluded.body, exp = excluded.exp').bind(ckey, cvers, body, tn + CACHE_TTL)]); }
     return json(200, r.out);
