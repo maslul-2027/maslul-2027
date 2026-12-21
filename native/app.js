@@ -286,7 +286,7 @@
       stats,
       h('div', { class: 'v3-section-title' }, [h('h2', { text: 'תקציר תובנות' }), updated]),
       h('div', { class: 'v3-actions', id: 'homeReportLink' }, [action('◈', 'פתיחת תמונת מצב מלאה', 'תרשימים וסיכומים קבוצתיים', 'insight/course', false)]),
-      findings,
+      h('details', { class: 'report-detail home-insight-detail' }, [h('summary', { text: 'תקציר מילולי ועדכונים' }), findings]),
       h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
         h('h2', { text: 'החניכים שלי' }),
         h('span', { class: 'v3-section-aside', text: '' })
@@ -599,7 +599,22 @@
     ]]
   ];
   function More() {
-    var nodes = [sectionHead('תובנות ודוחות', 'תמונה מקצועית בכל רגע'), card('מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', uiIcon('insight'), function () { go('insight'); }), card('מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', uiIcon('reports'), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null)], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { class: 'more-groups', 'aria-live': 'polite' });
+    var morePanel, toolsMounted = false, showMoreTools = function () {}, jump = h('button', { class: 'secondary', type: 'button', id: 'moreToolsJump', text: 'כלים וחשבון', onclick: function () {
+      if (!morePanel || !morePanel.isConnected) return;
+      if (morePanel.hidden) { morePanel.hidden = false; jump.textContent = 'כלים וחשבון'; window.scrollTo(0, 0); return; }
+      if (!toolsMounted) { morePanel.hidden = true; jump.textContent = 'תמונת מצב'; showMoreTools(); }
+      var t = document.getElementById('moreTools'); if (t) { t.setAttribute('tabindex', '-1'); t.scrollIntoView({ block: 'start' }); t.focus({ preventScroll: true }); }
+    } }), header = h('div', { class: 'dashboard-top' }, [h('h1', { class: 'page ci-title', text: 'תמונת מצב' }), jump]);
+    function mountMore(toolNodes) {
+      showMoreTools = function () {
+        if (toolsMounted || !morePanel || !morePanel.isConnected) return;
+        toolsMounted = true; view.append.apply(view, toolNodes.filter(Boolean));
+        if (!REDUCED) requestAnimationFrame(reveal);
+      };
+      morePanel = courseReportPanel('all', false, true, showMoreTools);
+      mount('more', [header, morePanel], 'עוד');
+    }
+    var nodes = [sectionHead('תובנות ודוחות', null), card('מרכז התובנות והדוחות', 'תוצאות, השוואות והפקת דוח מקצועי מתוך נתוני הקורס', uiIcon('insight'), function () { go('insight'); }), card('מגמות וניתוח קורס', 'העמקה במדדי ניווט, כש״ג, מבחנים וקליעה בהתאם להרשאות', uiIcon('reports'), function () { go('d/insights'); }), sectionHead('כל המקצועות והכלים', null, 'moreTools')], q = h('input', { class: 'search', type: 'search', placeholder: 'חיפוש תחום…', 'aria-label': 'חיפוש תחום', autocomplete: 'off' }), out = h('div', { class: 'more-groups', 'aria-live': 'polite' });
     if (S.courses.length > 1) { var sel = h('select', { id: 'courseSel', 'aria-label': 'קורס' }, S.courses.map(function (c) { return h('option', { value: c.id, text: c.name }); })); sel.value = S.course.id; sel.addEventListener('change', function () { S.course = S.courses.filter(function (c) { return c.id === sel.value; })[0]; cache.soldiers = null; loadContext().then(function () { toast('הקורס הוחלף'); More(); }); }); nodes.push(field('קורס פעיל', sel)); }
     nodes.push(q, out);
     function draw() {
@@ -612,12 +627,12 @@
     }
     q.addEventListener('input', draw); draw();
     if (C.mode === 'server') { var me = C.me || {}, RN = { admin: 'מנהל', commander: 'מפקד', viewer: 'צפייה בלבד', user: 'מפקד' };
-      mount('more', nodes.concat([h('div', {}, [sectionHead('חשבון', null), card(me.name || 'משתמש', 'תפקיד: ' + (RN[me.role] || me.role) + (me.role === 'viewer' ? ' · אי אפשר לבצע שינויים' : ''), uiIcon('people')), card('סביבת בדיקה פרטית', 'נתונים סינתטיים בלבד · אין אימות בעלות על מספר הטלפון · לא לשימוש מבצעי', uiIcon('shield')),
-        h('div', { class: 'btns' }, [h('button', { class: 'secondary', id: 'logout', type: 'button', text: 'התנתקות', onclick: function () { C.logout(); } })])])]), 'עוד'); return; }
+      mountMore(nodes.concat([h('div', {}, [sectionHead('חשבון', null), card(me.name || 'משתמש', 'תפקיד: ' + (RN[me.role] || me.role) + (me.role === 'viewer' ? ' · אי אפשר לבצע שינויים' : ''), uiIcon('people')), card('סביבת בדיקה פרטית', 'נתונים סינתטיים בלבד · אין אימות בעלות על מספר הטלפון · לא לשימוש מבצעי', uiIcon('shield')),
+        h('div', { class: 'btns' }, [h('button', { class: 'secondary', id: 'logout', type: 'button', text: 'התנתקות', onclick: function () { C.logout(); } })])])])); return; }
     var foot = h('div', {}, [sectionHead('מידע', null), card('התקנה במסך הבית', 'Safari ← שיתוף ← הוסף למסך הבית', uiIcon('phone')), card('סביבת הדגמה', 'ללא התחברות, ללא שרת, ללא נתוני אמת — הנתונים נשמרים במכשיר הזה בלבד', uiIcon('shield')),
       h('div', { class: 'btns' }, [h('button', { class: 'secondary', type: 'button', text: 'איפוס הדגמה', onclick: function () { dialog('איפוס נתוני הדגמה', [h('p', { text: 'כל הנתונים שהוזנו בדפדפן הזה יוחלפו בנתוני הדגמה מקוריים. לפני כן נשמר עותק אחד של המצב הנוכחי באותו דפדפן בלבד (לא בשרת ולא במכשיר אחר), וניתן לשחזר אותו מהמסך הזה. הגיבוי הוא תא יחיד: איפוס נוסף ידרוס אותו.' }), (C.hasPrev && C.hasPrev()) ? h('p', { class: 'msg err', role: 'alert', text: 'שימו לב: כבר קיים עותק קודם מהאיפוס האחרון, והאיפוס הזה יחליף אותו. כדי לשמור אותו, שחזרו אותו קודם או ייצאו לקובץ ממסך זה.' }) : null, h('p', { class: 'muted', text: 'לשמירה לטווח ארוך השתמשו ב"ייצוא נתוני הדגמה לקובץ" לפני האיפוס.' })], function () { C.reset(); }, 'איפוס (עם גיבוי)', true); } }), (C.hasPrev && C.hasPrev()) ? h('button', { class: 'secondary', type: 'button', id: 'demoRestore', text: 'שחזור לפני האיפוס האחרון', onclick: function () { C.restorePrev(); } }) : null, (C.exportData && C.mode !== 'server') ? h('button', { class: 'secondary', type: 'button', id: 'demoExport', text: 'ייצוא נתוני הדגמה לקובץ', onclick: function () { var d = C.exportData(); if (!d) { toast('אין נתונים לייצוא', 'err'); return; } var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d], { type: 'application/json' })); a.download = 'maslul-demo-state.json'; a.rel = 'noopener'; document.body.append(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('הקובץ יורד'); } }) : null, h('button', { class: 'secondary', id: 'role-switch', type: 'button', text: 'תפקיד הדגמה: ' + (C.role === 'commander' ? 'מפקד' : 'מנהל') + ' — החלפה', onclick: function () { C.as(C.role === 'commander' ? 'admin' : 'commander'); } }), h('button', { class: 'secondary', id: 'refresh-app', type: 'button', text: 'בדיקת עדכון', onclick: function () { if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function (registration) { return registration?.update(); }).finally(function () { var url = new URL(location.href); url.searchParams.set('v', String(Date.now())); location.replace(url); }); else location.reload(); } })]),
       h('p', { class: 'muted', text: 'הגרסה המחוברת תדרוש הרשמה ואישור מנהל, הרשאות צד שרת ואבטחת PIN. אלה אינם חלק מהדגמה זו.' }), (function () { var m = document.querySelector('meta[name="maslul-build"]'); return m && m.content ? h('p', { class: 'muted', id: 'buildId', text: 'גרסת קוד: ' + m.content.slice(0, 12) }) : null; })()].filter(Boolean));
-    mount('more', nodes.concat([foot]), 'עוד');
+    mountMore(nodes.concat([foot]));
   }
 
   /* ---------- ATTENDANCE (read) & ALERTS (read) ---------- */

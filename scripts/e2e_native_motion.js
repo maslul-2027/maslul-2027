@@ -34,8 +34,28 @@ const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
   await t('loading skeleton is held back ≥140ms (fast answers never flash a placeholder) and reserves its space (no layout shift)', async () => {
     const r = await p.evaluate(() => { const s = document.createElement('div'); s.className = 'skeleton'; document.getElementById('view').append(s); const cs = getComputedStyle(s); const out = { names: cs.animationName, delays: cs.animationDelay, h: s.getBoundingClientRect().height }; s.remove(); return out; }); assert.ok(/skHold/.test(r.names) && /0\.14s/.test(r.delays), JSON.stringify(r)); assert.ok(r.h >= 60); });
   await t('tap feedback starts on touch-down: the pressed card/button/tab shows its pressed state within one-two frames (median of 7), and press transition is shorter than release', async () => {
-    const lat = []; for (let i = 0; i < 7; i++) { await hash(p, '#/more'); await p.waitForSelector('#view .card'); const box = await p.locator('#view .card').first().boundingBox(); await p.mouse.move(box.x + 20, box.y + 20); await p.evaluate(() => { window.__fb = null; const el = document.querySelector('#view .card'); el.addEventListener('pointerdown', () => { const t0 = performance.now(); const tick = () => { if (getComputedStyle(el).transform !== 'none') window.__fb = performance.now() - t0; else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, { once: true }); }); await p.mouse.down(); await p.waitForFunction(() => window.__fb !== null, null, { timeout: 2000 }); lat.push(await p.evaluate(() => window.__fb)); await p.mouse.move(5, 5); await p.mouse.up(); }
-    perf.tapFeedbackMs = Math.round(med(lat) * 10) / 10; assert.ok(med(lat) <= 50, 'median tap feedback ' + med(lat) + ' ms'); const tdur = await p.evaluate(() => { const c = document.querySelector('#view .card'); return getComputedStyle(c).transitionDuration; }); assert.ok(/0\.15s/.test(tdur)); });
+    const lat = []; for (let i = 0; i < 7; i++) {
+      await hash(p, '#/more');
+      const target = p.locator('.more-groups .more-item').first();
+      // The dashboard now precedes the tools. Hover waits for a real, stable hit
+      // target after scroll and route motion; raw edge coordinates can hit fixed chrome.
+      await target.hover();
+      await target.evaluate(el => {
+        window.__fb = null; window.__pressedTarget = false;
+        el.addEventListener('pointerdown', () => {
+          window.__pressedTarget = true; const t0 = performance.now();
+          const tick = () => { if (getComputedStyle(el).transform !== 'none') window.__fb = performance.now() - t0; else if (performance.now() - t0 < 2000) requestAnimationFrame(tick); };
+          requestAnimationFrame(tick);
+        }, { once: true });
+      });
+      await p.mouse.down();
+      try {
+        assert.equal(await p.evaluate(() => window.__pressedTarget), true, 'pointer must reach the visible tools card');
+        await p.waitForFunction(() => window.__fb !== null, null, { timeout: 2000 });
+        lat.push(await p.evaluate(() => window.__fb));
+      } finally { await p.mouse.move(5, 5); await p.mouse.up(); }
+    }
+    perf.tapFeedbackMs = Math.round(med(lat) * 10) / 10; assert.ok(med(lat) <= 50, 'median tap feedback ' + med(lat) + ' ms'); const tdur = await p.evaluate(() => { const c = document.querySelector('.more-groups .more-item'); return getComputedStyle(c).transitionDuration; }); assert.ok(/0\.15s/.test(tdur)); });
   await t('tap → content: tab switch and opening a screen paint real content quickly (median of 5, normal and 4× CPU throttle) with no long tasks above 200ms in the journey', async () => {
     const run = async (page) => { const res = []; for (let i = 0; i < 5; i++) { await hash(page, '#/home'); await page.waitForTimeout(150); res.push(await page.evaluate(() => new Promise(r => { const t0 = performance.now(); document.querySelector('[data-go=soldiers]').click(); const tick = () => { if (document.querySelector('#people .card')) requestAnimationFrame(() => r(performance.now() - t0)); else requestAnimationFrame(tick); }; tick(); }))); } return med(res); };
     perf.tapToContentMs = Math.round(await run(p)); assert.ok(perf.tapToContentMs <= 250, 'tap→content ' + perf.tapToContentMs);

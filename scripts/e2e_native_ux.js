@@ -35,6 +35,47 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     await p.click('#homeReportLink button');
     await p.waitForFunction(()=>location.hash==='#/insight/course');
     await p.waitForSelector('.ci-title');
+    // The actual Insights tab, not an extra report link, must render the existing visual report.
+    await p.click('.tab[data-go=more]');
+    await p.waitForFunction(()=>location.hash==='#/more');
+    await p.locator('#moreDashboard #ciStamp').waitFor({state:'visible',timeout:15000});
+    assert.equal(await p.locator('#moreDashboard .in-kpi').count(),4);
+    assert.equal(await p.locator('#moreDashboard .ci-full-detail').getAttribute('open'),null);
+    assert.ok(await p.locator('#moreDashboard #ciCoverage').isVisible());
+    assert.equal(await p.locator('#moreDashboard .in-act').evaluate(e=>getComputedStyle(e).position),'static');
+    assert.ok(await p.evaluate(()=>!!(document.querySelector('#ciCoverage').compareDocumentPosition(document.querySelector('#moreDashboard .in-act'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+    const eligible=await p.evaluate(()=>window.__insight.course.comparison.some(r=>Number.isInteger(r[1])&&r[1]>=5));
+    if(eligible) assert.ok(await p.locator('#moreDashboard #ciProfiles svg').count()>0);
+    await p.locator('#moreDashboard .ci-full-detail summary').click();
+    assert.ok(await p.locator('#moreDashboard #ciExecutive').isVisible());
+    await p.locator('#moreDashboard .ci-full-detail summary').click();
+    const category=p.locator('#moreDashboard .in-chip').nth(1);
+    await category.click();assert.equal(await category.getAttribute('aria-pressed'),'true');
+    assert.equal(await p.evaluate(()=>location.hash),'#/more');
+    await p.click('#moreDashboard #ciChip_all');
+    await p.click('#moreToolsJump');
+    assert.ok(await p.locator('#moreTools').isVisible());
+    assert.ok(await p.locator('.more-groups .more-item').count()>0);
+    await noOverflow(p,'dashboard first');
+    // The original tools are available even when a real report read is slow; the late
+    // response must not move the tools while they are being used.
+    await p.click('.tab[data-go=home]');
+    await p.evaluate(()=>{const original=window.appClient.api;window.__qaOriginalApi=original;const gate=new Promise(resolve=>{window.__qaReleaseGroup=resolve;});window.appClient.api=function(method,args,source){if(method==='dash.groups')return gate.then(()=>original.call(this,method,args,source));return original.call(this,method,args,source);};});
+    await p.click('.tab[data-go=more]');
+    await p.locator('#moreDashboard[aria-busy=true]').waitFor({state:'attached'});
+    await p.click('#moreToolsJump');
+    await p.locator('#moreTools').waitFor({state:'visible'});
+    assert.equal(await p.locator('#moreDashboard').isVisible(),false);
+    await p.evaluate(()=>window.__qaReleaseGroup());
+    await p.locator('#moreDashboard[aria-busy=false]').waitFor({state:'attached'});
+    assert.equal(await p.locator('#moreDashboard').isVisible(),false);
+    await p.click('#moreToolsJump');
+    assert.ok(await p.locator('#moreDashboard #ciStamp').isVisible());
+    await p.evaluate(()=>{window.appClient.api=window.__qaOriginalApi;delete window.__qaOriginalApi;delete window.__qaReleaseGroup;});
+    await p.click('.tab[data-go=home]');
+    assert.equal(await p.locator('.home-insight-detail').getAttribute('open'),null);
+    await p.locator('.home-insight-detail summary').click();
+    assert.ok(await p.locator('.v3-findings').isVisible());
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','מסע');await p.locator('.v7-action-result').filter({hasText:'מסע'}).click();await p.waitForSelector('#x_location');
     await p.click('.tab[data-go=home]');await p.fill('#v7ActionSearch','zzzzzz');assert.equal(await p.locator('.v7-action-result').count(),0);
     await p.locator('#v7ActionSearch').press('Escape');assert.equal(await p.locator('#v7ActionSearch').inputValue(),'');
