@@ -389,13 +389,16 @@
     if (cat === 'all') {
       d.h2('שורה תחתונה'); d.bullets(ciSummary(m));
       if (m.comparison.length) { d.h2('השוואת מחלקות'); d.table(CI_COMPARE_HEAD, m.comparison.map(function(r){ return r.map(ciCell); })); d.p('ממוצעים לפי תוצאות שנרשמו, לא דירוג. נוכחות באחוזים; מקף מציין נתון חסר או מוסתר.', { size: 8.5, color: RK.colors.GREY }); }
+          body.append(profilePanel);
       if (m.coverage.length) { d.h2('כיסוי נתונים'); d.hbars({ title: 'שיעור החניכים עם רשומה בתחום', note: 'רשומה קיימת אינה בהכרח ציון מלא.', max: 100, rows: m.coverage.map(function(x){ return { label:x.label, value:x.pct, text:x.pct === null ? '—' : x.pct + '%', color:[0.55,0.13,0.24] }; }) }); d.table(['תחום','חניכים עם רשומה','כיסוי'], m.coverage.map(function(x){ return [x.label,x.text,x.pct === null ? '—' : x.pct + '%']; })); }
+          body.append(coveragePanel);
     }
     if (m.attention.length && cat !== 'all') { d.h2('מה דורש טיפול'); m.attention.forEach(function (a) { d.callout(a.text, { accent: R }); }); }
     if (m.insights.length && cat === 'all') { d.h2('מה השתנה', 44); m.insights.slice(0, 4).forEach(function (x) { d.callout(x.text + (x.n ? ' (N=' + x.n + ')' : '') + (x.caveat ? ' — ' + x.caveat : ''), { size: 9 }); }); }
     secs.forEach(function (s) { d.h2(s.title, 36); d.table(['מדד', 'ערך'], s.rows.map(function (r) { return [String(r[0]), ciCell(r[1])]; })); if (s.note) d.p(s.note, { size: 8.5, color: RK.colors.GREY }); });
     if (!secs.length) d.p('אין נתונים זמינים לתחום זה.');
     d.h2('איכות נתונים ושיטה', 50); d.table(['תחום', 'מקור', 'הערה'], m.sections.map(function (s) { return [s.title, s.source, s.note || '—']; }));
+      if (detailBody !== body) body.append(h('details', { class: 'report-detail ci-verbal-detail' }, [h('summary', { text: 'פירוט מילולי וכל המדדים' }), detailBody]));
     d.p('כל הערכים הם סיכומים קבוצתיים שהשרת מחשב ומסנן (N≥' + IN_MIN_N + '). ספירות אנשים קטנות מ-' + IN_MIN_N + ' מוצגות כ"פחות מ-' + IN_MIN_N + '". אין ספי עמידה (לא הוגדרו), אין דירוג אישי ואין חיזוי. תחומים שאין להם נתונים או שנכשלה קריאתם: ' + (m.failed.length ? m.failed.join(', ') : 'אין') + '. מידע סינתטי בלבד בסביבת בדיקה.', { size: 8.5, color: RK.colors.GREY });
     return d.build();
   }
@@ -415,37 +418,48 @@
     return inGated('course', pdf ? 'pdf' : 'xlsx', cat, function () { return pdf ? inCoursePdf(m, cat) : inCourseXlsx(m, cat); }, 'maslul-course-' + cat + '_' + String(m.generatedAt).slice(0, 10) + '_v2.' + (pdf ? 'pdf' : 'xlsx'));
   }
   function CourseInsight(cat0, fromReports) {
-    var cat = CI_CATS.some(function (c) { return c[0] === cat0; }) ? cat0 : 'all', body = h('div', { 'aria-live': 'polite' }, [skeleton(3)]), model = null;
+    var body = courseReportPanel(cat0, fromReports, false);
     mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(fromReports ? 'more' : 'insight'); }, text: fromReports ? '→ חזרה לעוד' : '→ חזרה לתובנות ודוחות' }), h('h1', { class: 'page ci-title', text: fromReports ? 'דוחות וייצוא' : 'תמונת מצב קורס' }), body], fromReports ? 'דוחות וייצוא' : 'תמונת מצב קורס');
+  }
+  function courseReportPanel(cat0, fromReports, embedded) {
+    var cat = CI_CATS.some(function (c) { return c[0] === cat0; }) ? cat0 : 'all', body = h('div', { class: 'ci-dashboard' + (embedded ? ' ci-dashboard-embedded' : ''), id: embedded ? 'moreDashboard' : null, 'aria-live': 'polite', 'aria-label': 'תמונת מצב מלאה' }, [skeleton(3)]), model = null, courseId = S.course.id;
     function paint() {
+      if (!body.isConnected || !S.course || S.course.id !== courseId) return;
       body.replaceChildren(); var m = model; window.__insight.course = m;
       body.append(h('p', { class: 'muted', id: 'ciStamp', text: 'נקרא מהשרת ' + new Date(m.generatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · סיכומים קבוצתיים מוגנים (N≥' + IN_MIN_N + ') · ' + (m.course || '') }));
-      var chips = h('div', { class: 'in-chips', role: 'group', 'aria-label': 'סינון לפי תחום' }, CI_CATS.map(function (c) { return h('button', { class: 'in-chip', type: 'button', id: 'ciChip_' + c[0], 'aria-pressed': c[0] === cat ? 'true' : 'false', text: c[1], onclick: function () { cat = c[0]; try { history.replaceState(history.state, '', '#/insight/course' + (cat === 'all' ? '' : '/' + cat)); } catch (e) {} paint(); } }); })); body.append(chips);
+      var chips = h('div', { class: 'in-chips', role: 'group', 'aria-label': 'סינון לפי תחום' }, CI_CATS.map(function (c) { return h('button', { class: 'in-chip', type: 'button', id: 'ciChip_' + c[0], 'aria-pressed': c[0] === cat ? 'true' : 'false', text: c[1], onclick: function () { cat = c[0]; if (!embedded) { try { history.replaceState(history.state, '', '#/insight/course' + (cat === 'all' ? '' : '/' + cat)); } catch (e) {} } paint(); } }); })); body.append(chips);
       body.append(h('div', { class: 'in-kpis' }, [kpi('חניכים פעילים', m.soldiers === null ? '—' : String(m.soldiers), 'בהיקף ההרשאה', 'ciK1'), kpi('תחומים שנקראו', String(m.sectionCount), 'מתוך 7', 'ciK2'), kpi('דורש טיפול', String(m.attention.length), m.attention.length ? 'ראו למטה' : 'אין פריטים', 'ciK3', m.attention.length ? 'neg' : ''), kpi('תובנות מגמה', String(m.insights.length), 'תיאוריות', 'ciK4')]));
       var act = h('div', { class: 'btns in-act' }); if (isAdmin()) act.append(h('button', { class: 'primary', type: 'button', id: 'ciPdf', text: 'יצירת דוח PDF', onclick: function () { inCourseFile(m, cat, 'pdf'); } }), h('button', { class: 'secondary', type: 'button', id: 'ciXlsx', text: 'ייצוא נתונים (Excel)', onclick: function () { inCourseFile(m, cat, 'xlsx'); } })); else act.append(h('p', { class: 'muted', id: 'ciNoExport', text: 'כפתורי ההורדה מוצגים למנהל בלבד (הסתרה בממשק; הקריאות מוגבלות בשרת להיקף ההרשאה).' }));
       act.append(h('button', { class: 'secondary', type: 'button', id: 'ciRefresh', text: 'רענון', onclick: load })); body.append(act);
       if (fromReports) body.append(h('p', { class: 'muted', text: 'דוח קבוצתי וייצוא נתונים זמינים כאן. שמירת קבצים בשרת וייצוא אישי אינם מחוברים בסביבת הבדיקה.' }));
       if (cat === 'all') {
-        body.append(h('section', { class: 'ci-exec', id:'ciExecutive' }, [h('h2', { text:'שורה תחתונה' }), h('ul', {}, ciSummary(m).map(function(x){ return h('li',{ text:x }); }))]));
+        var narrative = h('section', { class: 'ci-exec', id:'ciExecutive' }, [h('h2', { text:'שורה תחתונה' }), h('ul', {}, ciSummary(m).map(function(x){ return h('li',{ text:x }); }))]);
         if (m.comparison.length) {
-          body.append(sectionHead('השוואת מחלקות', null)); ciProfiles(body,m.comparison);
-          body.append(h('table', { class:'ci-group-table', id:'ciComparison', role:'table', 'aria-label':'השוואת מחלקות' }, [h('thead', {role:'rowgroup'}, [h('tr', {role:'row'}, CI_COMPARE_HEAD.map(function(x){ return h('th',{role:'columnheader',scope:'col',text:x}); }))]), h('tbody', {role:'rowgroup'}, m.comparison.map(function(r){ return h('tr', {role:'row'}, r.map(function(v,i){ return h('td',{role:'cell','data-label':CI_COMPARE_HEAD[i],text:ciCell(v)}); })); }))]));
+          var profilePanel = h('section', { class: 'ci-visual-block' }, [sectionHead('השוואת מחלקות', null)]); ciProfiles(profilePanel,m.comparison);
+          var comparisonTable = h('table', { class:'ci-group-table', id:'ciComparison', role:'table', 'aria-label':'השוואת מחלקות' }, [h('thead', {role:'rowgroup'}, [h('tr', {role:'row'}, CI_COMPARE_HEAD.map(function(x){ return h('th',{role:'columnheader',scope:'col',text:x}); }))]), h('tbody', {role:'rowgroup'}, m.comparison.map(function(r){ return h('tr', {role:'row'}, r.map(function(v,i){ return h('td',{role:'cell','data-label':CI_COMPARE_HEAD[i],text:ciCell(v)}); })); }))] );
+          profilePanel.append(embedded ? h('details', { class: 'report-detail' }, [h('summary', { text: 'טבלת השוואה מלאה' }), comparisonTable]) : comparisonTable);
+          body.append(profilePanel);
           body.append(h('p',{class:'muted',text:'ממוצעים לפי תוצאות שנרשמו, לא דירוג. נוכחות באחוזים; מקף מציין נתון חסר או מוסתר.'}));
         }
         if (m.coverage.length) {
-          body.append(sectionHead('כיסוי נתונים', null));
-          body.append(h('div',{class:'ci-coverage',id:'ciCoverage'},m.coverage.map(function(x){return h('div',{class:'ci-cov-row'},[h('div',{class:'ci-cov-label'},[h('b',{text:x.label}),h('span',{text:x.pct === null ? '—' : x.pct + '%'})]),h('div',{class:'ci-cov-track','aria-hidden':'true'},[h('i',{style:'width:'+(x.pct === null ? 0 : x.pct)+'%'})]),h('small',{text:x.text})]);})));
+          var coveragePanel = h('section', { class: 'ci-visual-block' }, [sectionHead('כיסוי נתונים', null)]);
+          coveragePanel.append(h('div',{class:'ci-coverage',id:'ciCoverage'},m.coverage.map(function(x){return h('div',{class:'ci-cov-row'},[h('div',{class:'ci-cov-label'},[h('b',{text:x.label}),h('span',{text:x.pct === null ? '—' : x.pct + '%'})]),h('div',{class:'ci-cov-track','aria-hidden':'true'},[h('i',{style:'width:'+(x.pct === null ? 0 : x.pct)+'%'})]),h('small',{text:x.text})]);})));
+          body.append(coveragePanel);
           body.append(h('p',{class:'muted',text:'שיעור החניכים עם רשומה בתחום; רשומה קיימת אינה בהכרח ציון מלא.'}));
         }
       }
+      var detailBody = embedded && cat === 'all' ? h('div', { class: 'ci-detail-body' }) : body;
+      if (cat === 'all') detailBody.append(narrative);
       if (m.failed.length) body.append(h('div', { class: 'msg err', id: 'ciFailed', role: 'alert', text: 'חלק מהנתונים לא נטענו (' + m.failed.join(', ') + ') — התחומים שלהם חסרים ואינם מוצגים כאפס.' }));
-      if (cat === 'all') { if (m.attention.length) { body.append(sectionHead('מה דורש טיפול', String(m.attention.length))); m.attention.forEach(function (a) { body.append(card(a.text, 'פתיחת המסך הרלוונטי', null, function () { go(a.go); })); }); } if (m.insights.length) { body.append(sectionHead('מה השתנה', null)); m.insights.slice(0, 4).forEach(function (x) { body.append(card(x.title, x.text + (x.caveat ? ' · ' + x.caveat : ''), null, null)); }); } }
-      var secs = inCoursePick(m, cat); if (!secs.length) body.append(emptyBox('אין נתונים זמינים לתחום זה.'));
-      secs.forEach(function (s) { body.append(sectionHead(s.title, s.source)); body.append(h('table', { class: 'in-table', id: 'ciT_' + s.key }, [h('thead', {}, [h('tr', {}, ['מדד', 'ערך'].map(function (x) { return h('th', { scope: 'col', text: x }); }))]), h('tbody', {}, s.rows.map(function (r) { return h('tr', {}, [h('td', { text: String(r[0]) }), h('td', { text: ciCell(r[1]) })]); }))])); if (s.note) body.append(h('p', { class: 'muted', text: s.note })); if (s.go) body.append(h('button', { class: 'in-link', type: 'button', text: s.key === 'navigation' ? 'לתובנות הניווט' : 'למסך התחום', onclick: function () { go(s.go); } })); });
+      if (cat === 'all') { if (m.attention.length) { detailBody.append(sectionHead('מה דורש טיפול', String(m.attention.length))); m.attention.forEach(function (a) { detailBody.append(card(a.text, 'פתיחת המסך הרלוונטי', null, function () { go(a.go); })); }); } if (m.insights.length) { detailBody.append(sectionHead('מה השתנה', null)); m.insights.slice(0, 4).forEach(function (x) { detailBody.append(card(x.title, x.text + (x.caveat ? ' · ' + x.caveat : ''), null, null)); }); } }
+      var secs = inCoursePick(m, cat); if (!secs.length) detailBody.append(emptyBox('אין נתונים זמינים לתחום זה.'));
+      secs.forEach(function (s) { detailBody.append(sectionHead(s.title, s.source)); detailBody.append(h('table', { class: 'in-table', id: 'ciT_' + s.key }, [h('thead', {}, [h('tr', {}, ['מדד', 'ערך'].map(function (x) { return h('th', { scope: 'col', text: x }); }))]), h('tbody', {}, s.rows.map(function (r) { return h('tr', {}, [h('td', { text: String(r[0]) }), h('td', { text: ciCell(r[1]) })]); }))])); if (s.note) detailBody.append(h('p', { class: 'muted', text: s.note })); if (s.go) detailBody.append(h('button', { class: 'in-link', type: 'button', text: s.key === 'navigation' ? 'לתובנות הניווט' : 'למסך התחום', onclick: function () { go(s.go); } })); });
+      if (detailBody !== body) body.append(h('details', { class: 'report-detail ci-full-detail' }, [h('summary', { text: 'פירוט מילולי וכל המדדים' }), detailBody]));
       body.append(h('p', { class: 'muted', text: 'כל הערכים הם סיכומים קבוצתיים שהשרת מחשב ומסנן. אין ציון אישי, דירוג או חיזוי.' }));
     }
-    function load() { body.replaceChildren(skeleton(3)); inCourseLoad().then(function (m) { model = m; paint(); }, function (e) { body.replaceChildren(errBox({ message: String(e && e.message || e) }, load)); }); }
+    function load() { body.replaceChildren(skeleton(3)); inCourseLoad().then(function (m) { model = m; paint(); }, function (e) { if (body.isConnected) body.replaceChildren(errBox({ message: String(e && e.message || e) }, load)); }); }
     load();
+    return body;
   }
   /* shown after a VERIFIED navigation save (bulk): direct, working actions for this event */
   function NavAfterSave(box, typeId, date) {
