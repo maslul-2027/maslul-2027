@@ -284,7 +284,8 @@
         recentLink
       ]),
       stats,
-      h('div', { class: 'v3-section-title' }, [h('h2', { text: 'תובנות' }), updated]),
+      h('div', { class: 'v3-section-title' }, [h('h2', { text: 'תקציר תובנות' }), updated]),
+      h('div', { class: 'v3-actions', id: 'homeReportLink' }, [action('◈', 'פתיחת תמונת מצב מלאה', 'תרשימים וסיכומים קבוצתיים', 'insight/course', false)]),
       findings,
       h('div', { class: 'v3-section-title v4-soldiers-heading' }, [
         h('h2', { text: 'החניכים שלי' }),
