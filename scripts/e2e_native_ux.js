@@ -45,7 +45,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     assert.equal(await p.locator('#moreDashboard .in-act').evaluate(e=>getComputedStyle(e).position),'static');
     assert.ok(await p.evaluate(()=>!!(document.querySelector('#ciCoverage').compareDocumentPosition(document.querySelector('#moreDashboard .in-act'))&Node.DOCUMENT_POSITION_FOLLOWING)));
     const eligible=await p.evaluate(()=>window.__insight.course.comparison.some(r=>Number.isInteger(r[1])&&r[1]>=5));
-    if(eligible) assert.ok(await p.locator('#moreDashboard #ciProfiles svg').count()>0);
+    if(eligible) { const expected = await p.evaluate(()=>window.__insight.course.comparison.filter(r=>Number.isInteger(r[1])&&r[1]>=5).reduce((n,r)=>n+r.slice(2,6).filter(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100||typeof v==='string'&&/^\d+(\.\d+)?%$/.test(v)&&parseFloat(v)<=100).length,0)); assert.equal(await p.locator('#moreDashboard #ciProfiles .ci-metric-track').count(),expected); assert.equal(await p.locator('#moreDashboard #ciProfiles .ci-metric-row[data-available=false] .ci-metric-track').count(),0); }
     await p.locator('#moreDashboard .ci-full-detail summary').click();
     assert.ok(await p.locator('#moreDashboard #ciExecutive').isVisible());
     await p.locator('#moreDashboard .ci-full-detail summary').click();
