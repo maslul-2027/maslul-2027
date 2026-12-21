@@ -3,6 +3,10 @@
 --   * a session that was revoked after that minute would be valid again  -> revoke ALL sessions now (everyone logs in again);
 --   * the result cache may hold answers computed after that minute        -> clear it;
 --   * a user removed after that minute may be active again               -> the admin must re-check the user list (docs/CLOUDFLARE_FREE_TEST.md, runbook step 6).
+-- Revoke any unsubmitted intake invitation that could be resurrected by restoration.
+-- The table is created idempotently if restoring a pre-intake schema; Worker migration will add the index/version.
+CREATE TABLE IF NOT EXISTS intake (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, course_id TEXT NOT NULL, department_id TEXT NOT NULL, team_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','pending','approved','revoked','rejected')), expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL, submitted_at INTEGER, reviewed_at INTEGER, reviewed_by TEXT, payload_box TEXT, receipt_hash TEXT, soldier_id TEXT);
+UPDATE intake SET state='revoked',reviewed_at=CAST(strftime('%s','now') AS INTEGER)*1000 WHERE state='open';
 UPDATE sessions SET revoked = 1;
 DELETE FROM cache;
 DELETE FROM rate;

@@ -10,4 +10,7 @@ CREATE TABLE IF NOT EXISTS rate (k TEXT PRIMARY KEY, n INTEGER NOT NULL, win INT
 CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, vers TEXT NOT NULL, body TEXT NOT NULL, exp INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS cache_exp ON cache (exp);
 CREATE TABLE IF NOT EXISTS schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), v INTEGER NOT NULL);
-INSERT OR IGNORE INTO schema_version (id, v) VALUES (1, 1);
+CREATE TABLE IF NOT EXISTS intake (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, course_id TEXT NOT NULL, department_id TEXT NOT NULL, team_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','pending','approved','revoked','rejected')), expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL, submitted_at INTEGER, reviewed_at INTEGER, reviewed_by TEXT, payload_box TEXT, receipt_hash TEXT, soldier_id TEXT);
+CREATE INDEX IF NOT EXISTS intake_course_state ON intake (course_id, state, expires_at);
+INSERT OR IGNORE INTO schema_version (id, v) VALUES (1, 2);
+UPDATE schema_version SET v = 2 WHERE id = 1 AND v < 2;

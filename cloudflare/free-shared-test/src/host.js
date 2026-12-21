@@ -85,6 +85,7 @@ export async function transaction(db, key, base, fn, opt) {
       if (!miss.length) break; if (++passes > 6) throw new Error('table discovery did not converge'); miss.forEach(t => tables.add(t));
     }
     HINT.set(key, new Set(tables));
+    if (res && res.abort) return { out: res.out, wrote: false, tables: Array.from(tables) }; // composed mutation failed: discard all draft writes
     const out = res && Object.prototype.hasOwnProperty.call(res, 'out') ? res.out : res, extra = res && res.extra ? res.extra(db) : [];
     const changes = opt.readOnly ? [] : diff(loaded, loaded.mem, loaded.dirty).concat(Object.keys(loaded.appends || {}).map(t => ({ t, up: loaded.appends[t].map(r => JSON.stringify(r)), del: [] })));
     if (!changes.length && !extra.length) return { out, wrote: false, tables: Array.from(tables) };

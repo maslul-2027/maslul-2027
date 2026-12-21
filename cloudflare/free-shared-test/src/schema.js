@@ -1,5 +1,5 @@
 // Schema applied idempotently by the Worker on first use (so the owner never runs a migration command) and mirrored to migrations/0001_init.sql by scripts/build_cf_worker.js.
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS rows (ord INTEGER PRIMARY KEY AUTOINCREMENT, tbl TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, UNIQUE (tbl, id))',
   'CREATE TABLE IF NOT EXISTS meta (tbl TEXT PRIMARY KEY, ver INTEGER NOT NULL DEFAULT 0)',
@@ -12,7 +12,10 @@ export const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS cache (k TEXT PRIMARY KEY, vers TEXT NOT NULL, body TEXT NOT NULL, exp INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS cache_exp ON cache (exp)',
   'CREATE TABLE IF NOT EXISTS schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), v INTEGER NOT NULL)',
+  "CREATE TABLE IF NOT EXISTS intake (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, course_id TEXT NOT NULL, department_id TEXT NOT NULL, team_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','pending','approved','revoked','rejected')), expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL, submitted_at INTEGER, reviewed_at INTEGER, reviewed_by TEXT, payload_box TEXT, receipt_hash TEXT, soldier_id TEXT)",
+  'CREATE INDEX IF NOT EXISTS intake_course_state ON intake (course_id, state, expires_at)',
   'INSERT OR IGNORE INTO schema_version (id, v) VALUES (1, ' + SCHEMA_VERSION + ')',
+  'UPDATE schema_version SET v = ' + SCHEMA_VERSION + ' WHERE id = 1 AND v < ' + SCHEMA_VERSION,
 ];
 let ready = new WeakSet();
 export async function ensureSchema(db) {
