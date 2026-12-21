@@ -55,12 +55,21 @@
     loadRoster(); return dlg;
   }
   var CID = function () { return { courseId: S.course.id }; };
+  /* One ordered definition for both personal and group entry. Presentation only; scoring stays on the server. */
+  var FIT_INPUTS = [
+    { n: 'pullups', l: 'מתח (חזרות)' },
+    { n: 'parallel_bars', l: 'מקבילים (חזרות)' },
+    { n: 'trap_bar', l: 'Trap Bar (חזרות)' },
+    { n: 'run150x2', l: 'ריצת 300 מ׳ (דק׳:שנ׳)', time: true, ph: '00:50' },
+    { n: 'run3km', l: 'ריצת 3 ק״מ (דק׳:שנ׳)', time: true, ph: '13:00' }
+  ];
+  function fitnessPersonalFields() { return FIT_INPUTS.map(function (f) { return f.time ? { n: f.n, l: f.l, comp: 1, ph: f.ph } : { n: f.n, l: f.l, comp: 1, t: 'number' }; }); }
   var D = {
     attendance: { title: 'נוכחות ואירועים', lists: [{ h: 'אירועי נוכחות', m: 'attendance.events', a: CID, row: function (e) { return [(e.type_name || 'אירוע') + ' · ' + fmtD(e.event_date), 'נוכחים ' + (e.present === null || e.present === undefined ? 'מדוכא' : e.present) + ' · חסרים ' + (e.absent === null || e.absent === undefined ? 'מדוכא' : e.absent) + ' · סה״כ ' + (e.total || 0) + ' · לחצו לעריכת משתתפים']; }, click: function (e, reload) { participantEditor('attendance', e, reload); } }],
       forms: [{ t: 'אירוע נוכחות חדש', m: 'attendance.create', pre: ['acttypes.list'], fields: function (P) { return [{ n: 'event_date', l: 'תאריך', t: 'date', req: 1 }, { n: 'activity_type_id', l: 'סוג פעילות', t: 'select', req: 1, o: (P['acttypes.list'] || []).filter(function (t) { return t.active; }).map(function (t) { return [t.id, t.name]; }) }, { n: 'absent', l: 'חסרים', t: 'multisoldier' }]; }, build: function (x, requestId) { return { request_id: requestId, event_date: x.event_date, activity_type_id: x.activity_type_id, scope_type: myScope().t, scope_id: myScope().id, absent: (x.absent || []).map(function (id) { return { soldier_id: id }; }) }; } },
         { t: 'סוג פעילות חדש', admin: 1, m: 'acttypes.create', fields: function () { return [{ n: 'name', l: 'שם', req: 1 }]; }, build: function (x) { return { courseId: S.course.id, name: x.name }; }, raw: 1 }] },
     fitness: { title: 'כשירות גופנית', lists: [{ h: 'תוצאות', m: 'fitness.list', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + fmtD(r.test_date) + (r.type_name ? ' · ' + r.type_name : ''), fitScoreText(r)]; } }],
-      forms: [{ t: 'הזנה קבוצתית — כש״ג', m: 'fitness.create', screen: function () { BulkEntry(BULK.fitness); } }, { t: 'הזנת כש״ג — חניך בודד', m: 'fitness.create', pre: ['fitness.types'], live: fitLive, fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'test_type_id', l: 'סוג מבחן', t: 'select', req: 1, o: regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }) }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1 }, { n: 'pullups', comp: 1, l: 'מתח — חזרות', t: 'number' }, { n: 'parallel_bars', comp: 1, l: 'מקבילים — חזרות', t: 'number' }, { n: 'trap_bar', comp: 1, l: 'Trap Bar — חזרות', t: 'number' }, { n: 'run150x2', comp: 1, l: 'ריצת הלוך־חזור 300 מ׳ (דק׳:שנ׳)', ph: '00:50' }, { n: 'run3km', comp: 1, l: 'ריצת 3 ק״מ (דק׳:שנ׳)', ph: '13:00' }, { n: 'notes', l: 'הערות' }]; } }] },
+      forms: [{ t: 'הזנה קבוצתית — כש״ג', m: 'fitness.create', screen: function () { BulkEntry(BULK.fitness); } }, { t: 'הזנת כש״ג — חניך בודד', m: 'fitness.create', pre: ['fitness.types'], live: fitLive, fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'test_type_id', l: 'סוג מבחן', t: 'select', req: 1, o: regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }) }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1 }].concat(fitnessPersonalFields(), [{ n: 'notes', l: 'הערות' }]); } }] },
     exams: { title: 'מבחנים עיוניים', lists: [{ h: 'ניסיונות', m: 'exams.attempts', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + (r.exam_name || ''), 'מועד ' + r.attempt + ' · ' + fmtD(r.attempt_date) + ' · ציון ' + r.score]; } }, { h: 'שיחות/ועדות נדרשות', m: 'exams.meetings', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + (r.exam_name || ''), 'בוצע: ' + YES(r.done)]; } }],
       forms: [{ t: 'הזנה קבוצתית — ציוני מבחן (ברירת מחדל)', m: 'exams.attempt', screen: function () { BulkEntry(BULK.exams); } }, { t: 'הגדרת מבחן', admin: 1, m: 'exams.defCreate', fields: function () { return [{ n: 'name', l: 'שם המבחן', req: 1 }]; } }, { t: 'הזנת מועד (א׳/ב׳/ג׳)', m: 'exams.attempt', pre: ['exams.defs'], fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'exam_id', l: 'מבחן', t: 'select', req: 1, o: (P['exams.defs'] || []).map(function (d) { return [d.id, d.name]; }) }, { n: 'attempt', l: 'מועד', t: 'select', req: 1, o: [['A', 'א׳'], ['B', 'ב׳'], ['C', 'ג׳']] }, { n: 'attempt_date', l: 'תאריך', t: 'date', req: 1 }, { n: 'score', l: 'ציון', t: 'number', req: 1 }]; }, build: function (x) { return Object.assign({ request_id: rid() }, x); } }] },
     nav: { title: 'ניווט', lists: [{ h: 'תוצאות', m: 'nav.list', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + fmtD(r.test_date), 'ציון סופי: ' + (r.final_score === null || r.final_score === undefined ? '—' : Math.round(r.final_score * 10) / 10)]; } }],
@@ -265,29 +274,26 @@
     var box = h('div', { class: 'card', id: 'fitLive', style: 'display:block', 'aria-live': 'polite' }), types = c.P['fitness.types'] || [], seq = 0, timer = null, ins = c.ins;
     var tf = ins.test_type_id; if (tf) { var sel = regularFitnessTypes(types); if (sel.length === 1) { if (!tf.value) { tf.value = sel[0].id; tf.dispatchEvent(new Event('change')); } var tw = c.wraps && c.wraps.test_type_id; if (tw && !tw.dataset.fixed) { tw.dataset.fixed = '1'; tw.style.display = 'none'; tw.after(h('div', { id: 'fit_fixed_type', hidden: true })); } } else if (!sel.length) { c.f.append(h('div', { class: 'notice', role: 'status', id: 'fit_no_type', text: 'לא מוגדר מבחן כש״ג פעיל יחיד. יש לפנות למנהל.' })); } }
     c.f.append(box);
-    function comps() { var raw = {}; ['pullups', 'parallel_bars', 'trap_bar', 'run150x2', 'run3km'].forEach(function (k) { var i = ins[k]; if (i && i.value !== '' && !c.wraps[k].hidden) raw[k] = (k === 'run150x2' || k === 'run3km') ? i.value.trim() : Number(i.value); }); return raw; }
-    function line(label, val) { return h('div', { style: 'display:flex;justify-content:space-between;gap:10px;min-height:28px;align-items:center' }, [h('span', { text: label }), h('b', { text: val })]); }
+    function comps() { var raw = {}; FIT_INPUTS.forEach(function (f) { var i = ins[f.n]; if (i && i.value !== '' && !c.wraps[f.n].hidden) raw[f.n] = f.time ? i.value.trim() : Number(i.value); }); return raw; }
+    function renderScore(value, message, warning) {
+      box.replaceChildren(h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px' }, [h('h3', { style: 'margin:0', text: 'ציון משוקלל' }), h('b', { id: 'fitScore', style: 'font-size:24px;font-variant-numeric:tabular-nums', text: value === null || value === undefined ? '—' : String(value) })]));
+      if (message) box.append(h('p', { class: warning ? 'notice' : 'muted', style: 'margin:8px 0 0', text: message }));
+    }
     function draw(d) {
-      box.replaceChildren(h('h3', { text: 'חישוב מיידי (תצוגה מקדימה)' }));
-      if (d.state === 'no_approved_table') {
-        var miss = {}; (d.missing_tables || []).forEach(function (m) { (miss[m.gender_label] = miss[m.gender_label] || []).push(m.component_label); });
-        var ban = h('div', { class: 'notice', role: 'status', style: 'font-weight:600' }, [h('div', { text: 'אין טבלאות ניקוד מאושרות — לא ניתן לחשב ציון סופי.' })]);
-        Object.keys(miss).forEach(function (g) { ban.append(h('div', { style: 'font-weight:400', text: 'טבלאות חסרות — ' + g + ': ' + miss[g].join(', ') })); });
-        ban.append(h('div', { style: 'font-weight:400', text: d.has_draft ? 'קיימת טיוטה שטרם אושרה — היא אינה משמשת לחישוב.' : 'טרם נטענה טיוטת טבלאות.' }));
-        if (isAdmin()) ban.append(h('button', { class: 'secondary', type: 'button', text: 'לניהול גרסאות הניקוד', onclick: function () { go('d/fitadmin'); } })); else ban.append(h('div', { style: 'font-weight:400', text: 'יש לפנות למנהל המערכת לאישור טבלאות הניקוד.' }));
-        box.append(ban);
+      if (d.state === 'no_approved_table' || d.state === 'missing_table') {
+        renderScore(null, 'לא ניתן לחשב ציון סופי — אין טבלאות ניקוד מאושרות.', true); return;
       }
-      Object.keys(d.components || {}).forEach(function (k) { var x = d.components[k]; if (c.wraps[k] && c.wraps[k].hidden) return; box.append(line(x.label + ' (' + x.weight + '%)', x.score === null ? (x.text || '—') : x.score + ' נק׳ → ' + x.points + ' בציון')); });
-      box.append(h('div', { style: 'border-top:1px solid #dce3e6;margin-top:6px;padding-top:6px' }, [line('ציון משוקלל', d.weighted_display !== null && d.weighted_display !== undefined ? d.weighted_display : '—')]));
-      if (d.explain) box.append(h('p', { class: 'muted', text: d.explain }));
-      box.append(h('p', { class: 'muted', text: d.version ? 'גרסת ניקוד מאושרת: ' + d.version.label : 'הציון הרשמי מחושב ונשמר בשרת בלבד.' }));
+      var details = [];
+      if (d.state === 'invalid' || d.state === 'out_of_range') FIT_INPUTS.forEach(function (f) { var x = (d.components || {})[f.n]; if (x && (x.reason === 'invalid' || x.reason === 'out_of_range')) details.push(x.label + ': ' + x.text); });
+      renderScore(d.weighted_display, d.state === 'ok' ? 'הציון יאומת בעת השמירה.' : [d.explain].concat(details).filter(Boolean).join(' · '), d.state !== 'ok' && d.state !== 'incomplete');
     }
     function run() {
-      var my = ++seq, sid = ins.soldier_id && ins.soldier_id.value;
-      if (!sid) { box.replaceChildren(h('h3', { text: 'חישוב מיידי (תצוגה מקדימה)' }), h('p', { class: 'muted', text: 'בחרו חייל והזינו ערכים — הציון יוצג כאן מיד.' })); return; }
-      api('fitness.preview', { courseId: S.course.id, data: { soldier_id: sid, test_type_id: tf && tf.value || undefined, raw: comps() } }, 'fresh').then(function (r) { if (my !== seq) return; if (!r.ok) { box.replaceChildren(h('h3', { text: 'חישוב מיידי (תצוגה מקדימה)' }), h('p', { class: 'msg err', text: msgOf(r) })); return; } draw(r.data); });
+      var my = ++seq, sid = ins.soldier_id && ins.soldier_id.value, courseId = S.course.id;
+      if (!sid) { renderScore(null, 'בחרו חניך והזינו תוצאות.'); return; }
+      renderScore(null, 'מחשב ציון…');
+      api('fitness.preview', { courseId: courseId, data: { soldier_id: sid, test_type_id: tf && tf.value || undefined, raw: comps() } }, 'fresh').then(function (r) { if (my !== seq || !box.isConnected || !S.course || S.course.id !== courseId) return; if (!r.ok) { renderScore(null, msgOf(r), true); return; } draw(r.data); }).catch(function () { if (my === seq && box.isConnected && S.course && S.course.id === courseId) renderScore(null, 'לא ניתן לחשב כרגע — נסו להזין שוב.', true); });
     }
-    function later() { clearTimeout(timer); timer = setTimeout(run, 220); }
+    function later() { ++seq; clearTimeout(timer); renderScore(null, 'מחשב ציון…'); timer = setTimeout(run, 220); }
     Object.keys(ins).forEach(function (k) { ins[k].addEventListener('input', later); ins[k].addEventListener('change', later); }); run();
   }
   var TBL = { fitness: 'FitnessTests', nav: 'NavigationTests', mk: 'MarksmanshipTests', exams: 'TheoreticalExamAttempts', marches: 'Marches', readiness: 'ReadinessRecords', events: 'SoldierEvents' };
