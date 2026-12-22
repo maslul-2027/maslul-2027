@@ -8,6 +8,7 @@ import { SEED_CHUNKS, SEED_TABLES } from './seed.generated.js';
 import { upsertSql } from './store.js';
 import { ROUTE_TABLES } from './route_tables.generated.js';
 import { warmup } from './warm.js';
+import { publicIntake, adminIntake } from './intake.js';
 import { eq, sha256Hex } from './util.js';
 seedHints(ROUTE_TABLES);
 warmup();   // compile the hot engine paths during start-up, not inside the first user request (see warm.js)
@@ -75,6 +76,8 @@ async function route(request, env, now) {
   if (m === 'POST' && p === '/auth/enroll/start') return ok(await auth.enrollStart(body, ip));
   if (m === 'POST' && p === '/auth/enroll/confirm') return ok(await auth.enrollConfirm(body, ip));
   if (m === 'POST' && p === '/auth/login') { const s = await auth.login(body, ip); return ok({ role: s.role, name: s.name, csrf: s.csrf }, { 'set-cookie': sess(s.token, Math.floor(CFG.sessionAbsMs / 1000)) }); }
+  if ((p.startsWith('/intake/') || p.startsWith('/admin/intake/')) && env.INTAKE_SYNTHETIC_TEST !== '1') throw new AuthError('POLICY_BLOCKED', 'הקליטה זמינה רק בסביבת TEST סינתטית מאושרת.');
+  if (m === 'POST' && (p === '/intake/check' || p === '/intake/submit')) return ok(await publicIntake(db, auth, ip, p, body, now ? now() : Date.now()));
   const token = cookieOf(request.headers.get('cookie'), COOKIE), ctx = await auth.authenticate(token);
   if (m === 'POST' && p === '/auth/logout') { if (ctx && !eq(request.headers.get('x-csrf-token'), ctx.csrf)) throw new AuthError('CSRF', 'אסימון CSRF חסר או שגוי.'); await auth.logout(ctx); return ok({}, { 'set-cookie': sess('', 0) }); }
   if (!ctx) throw new AuthError('UNAUTHENTICATED', 'נדרשת התחברות.');
@@ -115,6 +118,7 @@ async function route(request, env, now) {
   if (m === 'GET' && /^\/api\/download\/(report|document)\/[A-Za-z0-9-]{3,64}$/.test(p)) {   // generated reports / stored documents need PDF + file storage: NOT_CONNECTED on the free plan (never a fake file)
     return json(501, { ok: false, code: 'NOT_CONNECTED', message: 'הורדת קבצים (דוחות PDF/XLSX ומסמכים) אינה מחוברת בסביבת הבדיקה החינמית.' });
   }
+  if ((m === 'GET' && (p === '/admin/intake/list' || p === '/admin/intake/detail')) || (m === 'POST' && /^\/admin\/intake\/(create|approve|reject|revoke)$/.test(p))) return ok(await adminIntake(db, auth, ctx, p, body, url, now ? now() : Date.now()));
   // ----- admin console -----
   if (p.startsWith('/admin/')) {
     needAdmin(ctx); const admIdent = identOf(ctx), admEm = await engineEmail(ctx.userId);
@@ -162,7 +166,7 @@ export async function handle(request, env, now) {
 }
 export default { async fetch(request, env) {
   const u = new URL(request.url);
-  if (/^\/(api|auth|admin|audit)(\/|$)/.test(u.pathname)) return handle(request, env);
-  if (env.ASSETS) { const r = await env.ASSETS.fetch(request); const h = new Headers(r.headers); Object.keys(SEC).forEach(k => { if (k !== 'cache-control') h.set(k, SEC[k]); }); h.set('cache-control', 'no-cache'); return new Response(r.body, { status: r.status, headers: h }); }
+  if (/^\/(api|auth|admin|audit|intake)(\/|$)/.test(u.pathname)) return handle(request, env);
+  if (env.ASSETS) { const r = await env.ASSETS.fetch(request); const h = new Headers(r.headers); Object.keys(SEC).forEach(k => { if (k !== 'cache-control') h.set(k, SEC[k]); }); h.set('cache-control', /^\/intake-form(?:\.html|\/)?$/.test(u.pathname) ? 'no-store' : 'no-cache'); return new Response(r.body, { status: r.status, headers: h }); }
   return json(404, { ok: false, code: 'NOT_FOUND' });
 } };

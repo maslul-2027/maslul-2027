@@ -27,3 +27,6 @@ ALLOW_LOCAL_HTTP = "0"      # "1" only in local development (.dev.vars); product
 
 # Temporary owner-authorized synthetic TEST scoring. Never enable on a real-data target.
 FITNESS_SYNTHETIC_DRAFT = "1"
+
+# Owner-authorized one-time intake in synthetic TEST only.
+INTAKE_SYNTHETIC_TEST = "1"
