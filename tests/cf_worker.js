@@ -555,9 +555,64 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     if(process.env.MASLUL_PERIOD_PDF)fs.writeFileSync(process.env.MASLUL_PERIOD_PDF,pdf);
 
   });
+  await T('PERIOD PARTICIPATION: exact attendance/march results, missing month, small/foreign groups and complementary suppression',async()=>{
+    const roster=(await admin.api('soldiers.list',{courseId:cid})).data.filter(x=>x.active&&x.record_status!=='cancelled'),mine=roster.filter(x=>x.team_id===t1.id),types=await admin.api('acttypes.list',{courseId:cid});assert.ok(types.ok&&mine.length>=5&&roster.length>=10);const type=types.data.find(t=>t.active).id, unitCounts=new Map();
+    roster.forEach(s=>{if(s.team_id)unitCounts.set(s.team_id,(unitCounts.get(s.team_id)||0)+1);});assert.ok([...unitCounts.values()].every(n=>n>=5)&&unitCounts.size>=3,'synthetic baseline has three or more eligible teams');
+    for(const [month,abs] of [['01',[]],['02',[{soldier_id:mine[0].id}]],['03',[]]]){
+      const shared={scope_type:'course',scope_id:cid,absent:abs};
+      const att=await admin.api('attendance.create',{courseId:cid,data:{...shared,request_id:'period-att-'+month+'-'+stamp,event_date:'2092-'+month+'-05',activity_type_id:type}});assert.ok(att.ok,JSON.stringify(att));
+      const march=await admin.api('marches.create',{courseId:cid,data:{...shared,request_id:'period-march-'+month+'-'+stamp,march_date:'2092-'+month+'-06',location:'Synthetic',km_no_stretcher:1,km_stretcher:0}});assert.ok(march.ok,JSON.stringify(march));
+    }
+    const report=async(who,from,to,by='team')=>{const r=await who.api('reports.preview',{courseId:cid,spec:{periodic:true,from,to,by}});assert.ok(r.ok,JSON.stringify(r));return r.data.data;};
+    const all=await report(admin,'2092-01-01','2092-03-31'),feb=await report(admin,'2092-02-01','2092-02-29'),jan=await report(admin,'2092-01-01','2092-01-31'),own=await report(A.c,'2092-02-01','2092-02-29'),other=await report(C.c,'2092-01-01','2092-01-31'),dept=await report(admin,'2092-01-01','2092-01-31','department');
+    for(const k of ['attendance','marches']){
+      const t=all.trends.find(x=>x.key===k);assert.equal(t.available,true);assert.deepEqual(t.points.map(x=>[x.period,x.mean,x.n,x.soldiers]),[['2092-01',100,roster.length,roster.length],['2092-03',100,roster.length,roster.length]]);
+      assert.deepEqual(feb.trends.find(x=>x.key===k).points,[],'single absence month suppressed, no value/count');assert.equal(feb.kpis.find(x=>x.key===k).value,null);
+      const j=jan.bars.find(x=>x.key===k);assert.equal(j.metric,'participation');assert.equal(j.items.length,unitCounts.size);assert.ok(j.items.every(x=>x.value===100&&x.n>=5));
+      const f=feb.bars.find(x=>x.key===k);assert.equal(f.items.length,unitCounts.size-2,'complementary suppression hides second team');assert.ok(!f.items.some(x=>x.label===t1.name));assert.ok(f.items.every(x=>x.value===100&&x.n>=5));assert.ok(f.hidden_note);
+      assert.deepEqual(own.bars.find(x=>x.key===k).items,[]);assert.deepEqual(own.trends.find(x=>x.key===k).points,[]);
+      assert.deepEqual(other.bars.find(x=>x.key===k).items,[{n:roster.filter(s=>s.team_id===t2.id).length,label:t2.name,value:100}]);
+      assert.ok(dept.bars.find(x=>x.key===k).items.every(x=>x.value===100&&x.n>=5));
+    }
+    for(const s of roster){assert.ok(!JSON.stringify(all).includes(s.id),'no individual id');assert.ok(!JSON.stringify(all).includes(s.full_name),'no individual name');}
+    const vm=require('vm'),root=path.join(__dirname,'..'),assets=path.join(root,'backend_next','assets'),ctx=vm.createContext({window:{},TextEncoder,atob,Uint8Array,DataView,console});
+    ctx.RK_FONTS={metrics:JSON.parse(fs.readFileSync(path.join(assets,'font_metrics.json'),'utf8')),regular:fs.readFileSync(path.join(assets,'report_font_regular.ttf')).toString('base64'),bold:fs.readFileSync(path.join(assets,'report_font_bold.ttf')).toString('base64')};
+    vm.runInContext(fs.readFileSync(path.join(root,'native','reportkit.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'native','insight.js'),'utf8'),ctx);
+    const ui=ctx.window.__insight,model=ui.periodModel(all,{from:'2092-01-01',to:'2092-03-31',by:'team'},['attendance','marches'],'קורס סינתטי');assert.deepEqual(Array.from(model.trends,x=>x.key),['attendance','marches']);
+    for(const t of model.trends){const v=ui.periodSeries(t);assert.equal(v.gap,true);assert.equal(v.points.length,2);assert.deepEqual(Array.from(v.chunks[0],x=>x.mean),[100,null,100]);}
+    const pdf=Buffer.from(ui.periodPdf(model));assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.match(pdf.subarray(-16).toString(),/%%EOF/);if(process.env.MASLUL_PERIOD_PARTICIPATION_PDF)fs.writeFileSync(process.env.MASLUL_PERIOD_PARTICIPATION_PDF,pdf);
+  });
   await T('OWNER structure: new course one department, four assignment cohorts, existing course untouched',async()=>{
     const before=await admin.api('courses.org',{courseId:cid}), c=await admin.api('courses.create',{name:'מחלקה אחת סינתטית '+stamp,start_date:'2027-03-01',structure:'one_department_four'});assert.ok(c.ok);
     const o=await admin.api('courses.org',{courseId:c.data.id});assert.ok(o.ok);assert.equal(o.data.departments.length,1);assert.equal(o.data.teams.length,4);assert.ok(o.data.teams.every(t=>t.department_id===o.data.departments[0].id));assert.deepEqual((await admin.api('courses.org',{courseId:cid})).data,before.data);
+  });
+  await T('OWNER ACCEPTANCE API: shared intake, four real scoped accounts, canonical results, scoped aggregate and audited actual PDF',async()=>{
+    const c=await admin.api('courses.create',{name:'Synthetic acceptance four '+stamp,start_date:'2027-03-01',structure:'one_department_four'});assert.ok(c.ok);const id=c.data.id,o=(await admin.api('courses.org',{courseId:id})).data,dep=o.departments[0].id,teams=o.teams;assert.equal(teams.length,4);
+    const g=await admin('POST','/admin/intake/create',{courseId:id,departmentId:dep,days:1,mode:'group'});assert.ok(g.ok,JSON.stringify(g));const groups=[], users=[];
+    // Exactly four fictional applicants on the SAME invitation; remaining synthetic records are entered via the existing manual card path.
+    for(let i=0;i<4;i++){const data={full_name:'Synthetic acceptance applicant '+i,personal_number:'99001000000'+i,gender:'M'}, f=client();assert.ok((await f('POST','/intake/submit',{token:g.token,synthetic:true,data})).ok);groups.push({data,ids:[]});}
+    const pending=await admin('GET','/admin/intake/list?courseId='+id);assert.equal(pending.items.filter(x=>groups.some(z=>z.data.full_name===x.name)).length,4);assert.deepEqual((await admin.api('soldiers.list',{courseId:id})).data,[],'pending intake is not a canonical card');
+    for(let i=0;i<4;i++){const t=teams[i],z=groups[i],row=pending.items.find(x=>x.name===z.data.full_name),a=await admin('POST','/admin/intake/approve',{id:row.id,courseId:id,teamId:t.id});assert.ok(a.ok,JSON.stringify(a));z.ids.push(a.soldierId);
+      for(let j=1;j<=4;j++){const r=await admin.api('soldiers.create',{courseId:id,data:{full_name:'Synthetic acceptance '+i+' '+j,personal_number:'9900200000'+i+j,gender:'F',department_id:dep,team_id:t.id}});assert.ok(r.ok,JSON.stringify(r));z.ids.push(r.data.id);}
+      users.push(await addPerson('owner4-'+i,'Synthetic commander '+i,'owner4-'+i+'-'+stamp+'@example.test',{role:'commander',courseIds:[id],unitIds:[],scope:{type:'team',id:t.id}}));
+    }
+    const roster=(await admin.api('soldiers.list',{courseId:id})).data;assert.equal(roster.length,20);assert.equal(new Set(users.map(u=>u.c.jar.c)).size,4);
+    const def=await admin.api('exams.defCreate',{courseId:id,data:{name:'Synthetic acceptance exam'}});assert.ok(def.ok,JSON.stringify(def));const eid=def.data.id, date='2094-04-03', preview={courseId:id,spec:{periodic:true,by:'team',from:'2094-04-01',to:'2094-04-30'}}, gate={courseId:id,req:{kind:'course',format:'pdf',scope:'period synthetic'}};
+    for(let i=0;i<4;i++){
+      const u=users[i],own=groups[i],foreign=groups[(i+1)%4];assert.deepEqual((await u.c.api('soldiers.list',{courseId:id})).data.map(s=>s.id).sort(),own.ids.slice().sort());
+      assert.ok((await u.c.api('soldiers.card',{id:own.ids[0]})).ok);assert.equal((await u.c.api('soldiers.card',{id:foreign.ids[0]})).ok,false);
+      const dir=(await u.c.api('soldiers.list',{courseId:id,opts:{directory:true}})).data;assert.equal(dir.length,20);assert.ok(dir.slice(0,5).every(x=>x.assigned_to_me));assert.ok(dir.slice(5).every(x=>!x.assigned_to_me&&!('personal_number' in x)));
+      const arg=sid=>({courseId:id,data:{request_id:'owner4-'+i+'-'+sid,exam_id:eid,soldier_id:sid,attempt:'A',attempt_date:date,score:70+i}});
+      assert.equal((await u.c.api('exams.attempt',arg(foreign.ids[0]))).ok,false,'foreign entry denied');assert.equal((await u.c.api('reports.preview',{...preview,courseId:cid})).ok,false,'cross-course report denied');assert.equal((await u.c.api('reports.exportAuthorize',gate)).ok,false,'full export remains admin-only');
+      for(const sid of own.ids){const r=await u.c.api('exams.attempt',arg(sid));assert.ok(r.ok,JSON.stringify(r));}const repeat=await u.c.api('exams.attempt',arg(own.ids[0]));assert.ok(repeat.ok&&repeat.data.duplicate);
+      assert.ok((await login(u.c,u)).ok,'fresh sign-in');const attempts=(await u.c.api('exams.attempts',{courseId:id,opts:{}})).data;assert.equal(attempts.length,5);assert.ok(attempts.every(x=>own.ids.includes(x.soldier_id)&&x.score===70+i));
+      const r=await u.c.api('reports.preview',preview);assert.ok(r.ok,JSON.stringify(r));const m=r.data.data;assert.equal(m.kpis.find(x=>x.key==='exams').value,70+i);assert.deepEqual(m.bars.find(x=>x.key==='exams').items,[{label:teams[i].name,value:70+i,n:5}]);assert.ok(m.trends.find(x=>x.key==='exams').points.every(x=>x.mean===70+i));
+      for(const s of roster)assert.ok(!JSON.stringify(m).includes(s.id)&&!JSON.stringify(m).includes(s.full_name),'aggregate excludes personal identity');
+    }
+    const r=await admin.api('reports.preview',preview);assert.ok(r.ok);assert.equal(r.data.data.kpis.find(x=>x.key==='exams').value,(70+71+72+73)/4);assert.equal(r.data.data.bars.find(x=>x.key==='exams').items.length,4);
+    const vm=require('vm'),root=path.join(__dirname,'..'),assets=path.join(root,'backend_next','assets'),ctx=vm.createContext({window:{},TextEncoder,atob,Uint8Array,DataView,console});ctx.RK_FONTS={metrics:JSON.parse(fs.readFileSync(path.join(assets,'font_metrics.json'),'utf8')),regular:fs.readFileSync(path.join(assets,'report_font_regular.ttf')).toString('base64'),bold:fs.readFileSync(path.join(assets,'report_font_bold.ttf')).toString('base64')};vm.runInContext(fs.readFileSync(path.join(root,'native','reportkit.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'native','insight.js'),'utf8'),ctx);const u=ctx.window.__insight,bytes=Buffer.from(u.periodPdf(u.periodModel(r.data.data,preview.spec,['exams'],'Synthetic acceptance'))),pages=(bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g)||[]).length,sha256=require('crypto').createHash('sha256').update(bytes).digest('hex');assert.ok(pages>0&&bytes.subarray(0,5).toString()==='%PDF-');
+    const auth=await admin.api('reports.exportAuthorize',gate);assert.ok(auth.ok,JSON.stringify(auth));const complete=await admin.api('reports.exportComplete',{courseId:id,req:{ticket:auth.data.ticket,sha256,bytes:bytes.length,pages}});assert.ok(complete.ok,JSON.stringify(complete));const audit=await admin.api('audit.list',{courseId:id});assert.ok(audit.ok&&audit.data.some(x=>x.action==='REPORT_EXPORT_COMPLETED'&&JSON.parse(x.after_json).sha256===sha256));
+    assert.ok((await admin('POST','/admin/intake/revoke',{id:g.id,courseId:id})).ok);
   });
   if(!HTTP) await T('INTAKE: version-one D1 upgrade retains rows; feature disabled fails closed; expired token denied',async()=>{
     const sch=await imp('schema.js'),{D1}=require('./lib/d1_shim.js'), old=new D1();

@@ -421,16 +421,46 @@
     return {course:course,from:spec.from,to:spec.to,by:spec.by,generated:data.generated_at,domains:PERIOD_DOMAINS.filter(function(x){return selected.includes(x[0]);}).map(function(x){return x[1];}),small:!!data.small_group,
       kpis:(data.kpis||[]).filter(function(x){return x.key==='soldiers'||includes(x);}),bars:(data.bars||[]).filter(includes),trends:(data.trends||[]).filter(includes),definitions:data.definitions||[]};
   }
+  // View model consumes only the server's already suppressed monthly projection.
+  // Missing calendar months are represented by a gap, never by zero or interpolated data.
+  function periodSeries(t){
+    var p=(t.points||[]).filter(function(x){return /^\d{4}-(0[1-9]|1[0-2])$/.test(x.period)&&typeof x.mean==='number'&&Number.isFinite(x.mean);}).slice().sort(function(a,b){return a.period.localeCompare(b.period);});
+    var timeline=[], month=function(s){return Number(s.slice(0,4))*12+Number(s.slice(5));};
+    p.forEach(function(x,i){if(i&&month(x.period)>month(p[i-1].period)+1)timeline.push({period:'—',mean:null});timeline.push(x);});
+    var chunks=[];for(var i=0;i<timeline.length;i+=6)chunks.push(timeline.slice(i,i+6));
+    return {points:p,chunks:chunks,max:Math.max(100,Math.ceil(Math.max.apply(null,p.map(function(x){return x.mean;}).concat([0])))),gap:timeline.some(function(x){return x.mean===null;})};
+  }
+  function periodParticipation(t){return t.metric==='participation'||t.key==='attendance'||t.key==='marches';}
+  function periodValue(v,t){return typeof v==='number'&&periodParticipation(t)?ciCell(v)+'%':ciCell(v);}
+  function periodTrendText(t,series){
+    var p=series.points, first=p[0],last=p[p.length-1];if(!first)return t.reason||'אין נתונים מותרים להצגה.';
+    if(p.length===1)return 'בחודש '+first.period+' הערך הוא '+periodValue(first.mean,t)+'; אין חודש נוסף להשוואה.';
+    return 'בחודש המוצג הראשון '+first.period+' הערך הוא '+periodValue(first.mean,t)+', ובאחרון '+last.period+' — '+periodValue(last.mean,t)+'.';
+  }
+  function periodTrendMethod(t,series){return (periodParticipation(t)?'שיעור נוכחים מתוך רישומי השתתפות בחודש.':'ממוצע הרישומים בחודש; לא ציון סופי חדש.')+' הרכב המדידות עשוי להשתנות בין חודשים; אין השוואה אישית.'+(series.gap?' מקף מייצג חודש או חודשים ללא נתון מוצג; אין חיבור מעליהם.':'');}
+  function periodBarMethod(b){return periodParticipation(b)?'שיעור נוכחים מתוך רישומי ההשתתפות בקבוצה; קבוצות קטנות ומשלימות מוסתרות.':'ממוצע ממוצעי החניכים; קבוצות קטנות ומשלימות מוסתרות.';}
+  function periodTrendRows(t,series){return series.points.map(function(x){return [x.period,periodValue(x.mean,t),ciCell(x.n),ciCell(x.soldiers)];});}
+  function periodChart(q,t,max){
+    var W=320,H=160,x=function(i){return q.length===1?W/2:W-31-i*(W-62)/(q.length-1);},y=function(v){return 120-v/max*88;};
+    var svg=sv('svg',{viewBox:'0 0 '+W+' '+H,class:'in-svg period-chart',role:'img','aria-label':t.label+': '+q.map(function(z){return z.period+' '+(z.mean===null?'חודש או חודשים ללא נתון מוצג':periodValue(z.mean,t));}).join('; ')});
+    [0,0.5,1].forEach(function(n){svg.append(sv('line',{x1:24,x2:W-12,y1:y(n*max),y2:y(n*max),class:'in-axis'}),stext(19,y(n*max)+3,ciCell(n*max),{'class':'in-t in-ty'}));});
+    q.forEach(function(z,i){svg.append(stext(x(i),140,z.period,{class:'in-t period-month'}));if(z.mean===null)return;if(i&&q[i-1].mean!==null)svg.append(sv('line',{x1:x(i-1),y1:y(q[i-1].mean),x2:x(i),y2:y(z.mean),class:'period-line'}));svg.append(sv('circle',{cx:x(i),cy:y(z.mean),r:4,class:'period-point','data-period':z.period}),stext(x(i),y(z.mean)-9,periodValue(z.mean,t),{class:'in-t in-tv'}));});return svg;
+  }
   function periodPdf(m){
     var d=RK.Pdf({title:'דוח תקופתי',stamp:inStamp(m.generated),theme:'signature'});
     d.header('דוח תקופתי',m.course+' · '+m.from+' — '+m.to,['תחומים: '+m.domains.join(' · '),'נתונים סינתטיים בלבד · קבוצות מוגנות N≥5 · ממוצעים לפי נתונים קיימים']);
     for(var n=0;n<m.kpis.length;n+=4)d.kpis(m.kpis.slice(n,n+4).map(function(k){return {label:k.label,value:ciCell(k.value),note:k.note||'בהיקף ההרשאה'};}));
-    m.trends.forEach(function(t){d.h2('מגמה — '+t.label,t.available?200:20);var p=t.points||[];if(!t.available){d.p(t.reason||'אין מספיק נתונים למגמה');return;}
-      for(var i=0;i<p.length;i+=12){var q=p.slice(i,i+12);d.lines({title:t.label,note:'ממוצע מדידות בחודשים עם די נתונים; לא חיזוי ולא התאמה אישית.',labels:q.map(function(x){return x.period;}),yMin:0,yMax:Math.max(100,Math.ceil(Math.max.apply(null,q.map(function(x){return x.mean;})))),series:[{values:q.map(function(x){return x.mean;})}]});}
-      d.table(['חודש','ממוצע','מספר רישומים'],p.map(function(x){return [x.period,ciCell(x.mean),ciCell(x.n)];}));
+    var missing=[];
+    m.trends.forEach(function(t){var series=periodSeries(t);if(!series.points.length){missing.push('מגמה — '+t.label+': אין נתונים מותרים להצגה.');return;}
+      series.chunks.forEach(function(q,i){var points=q.filter(function(x){return x.mean!==null;});if(!points.length)return;
+        d.h2('מגמה — '+t.label+(i?' · המשך':''),158+points.length*21);if(!i)d.p(periodTrendText(t,series));
+        d.lines({title:'',note:periodTrendMethod(t,series),h:86,labels:q.map(function(x){return x.period;}),yMin:0,yMax:series.max,series:[{values:q.map(function(x){return x.mean;})}]});
+        d.table(['חודש','ערך','רישומים','חניכים'],periodTrendRows(t,{points:points}));
+      });
     });
-    m.bars.forEach(function(b){d.h2(b.title,b.available?Math.min(400,65+(b.items||[]).length*17):20);if(!b.available){d.p(b.reason||'אין נתונים זמינים');return;}d.hbars({title:b.title,note:'ממוצע ממוצעי החניכים; קבוצות קטנות או משלימות מוסתרות.',max:Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;}))),rows:b.items.map(function(x){return {label:x.label,value:x.value,text:ciCell(x.value)};})});d.table(['קבוצה','ממוצע','חניכים עם תוצאה'],b.items.map(function(x){return [x.label,ciCell(x.value),ciCell(x.n)];}));if(b.hidden_note)d.p(b.hidden_note);});
-    d.h2('שיטת חישוב');d.bullets(m.definitions.concat(['דוח תקופתי על בסיס חניכים הפעילים כיום; אינו שחזור הרכב היסטורי.','נתוני הסמכות וכשירות נכללים בתמונת המצב הנוכחית בלבד.']));
+    m.bars.forEach(function(b){if(!b.available||!b.items.length){missing.push(b.title+': אין נתונים מותרים להצגה.');return;}d.h2(b.title,Math.min(590,105+b.items.length*39));d.hbars({title:'',note:periodBarMethod(b),max:Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;}))),rows:b.items.map(function(x){return {label:x.label,value:x.value,text:periodValue(x.value,b)};})});d.table(['קבוצה','ערך',periodParticipation(b)?'חניכים עם רישום':'חניכים עם תוצאה'],b.items.map(function(x){return [x.label,periodValue(x.value,b),ciCell(x.n)];}));if(b.hidden_note)d.p(b.hidden_note);});
+    if(missing.length){d.h2('נתונים שאינם זמינים',50);d.bullets(missing);}
+    d.h2('שיטת חישוב',100);d.bullets(m.definitions.concat(['דוח תקופתי על בסיס חניכים הפעילים כיום; אינו שחזור הרכב היסטורי. חודשי הקצה בטווח עשויים להיות חלקיים.','נתוני הסמכות וכשירות נכללים בתמונת המצב הנוכחית בלבד.']));
     return d.build();
   }
   function PeriodicInsight(){
@@ -439,23 +469,26 @@
     var run=h('button',{type:'button',id:'periodLoad',class:'primary',text:'הצגת הדוח',onclick:load});
     function invalidate(){serial++;run.disabled=false;box.replaceChildren(emptyBox('המסננים השתנו. לחצו על הצגת הדוח לקבלת נתונים מעודכנים.'));msg.textContent='';}
     [from,to,by].forEach(function(x){x.addEventListener('change',invalidate);});
-    function table(head,rows){return h('table',{class:'in-table'},[h('thead',{},[h('tr',{},head.map(function(x){return h('th',{scope:'col',text:x});}))]),h('tbody',{},rows.map(function(r){return h('tr',{},r.map(function(v){return h('td',{text:ciCell(v)});}));}))]);}
-    function bars(rows,max){return h('div',{class:'ci-coverage'},rows.map(function(x){return h('div',{class:'ci-cov-row'},[h('div',{class:'ci-cov-label'},[h('b',{text:x.label}),h('span',{text:ciCell(x.value)})]),h('div',{class:'ci-cov-track','aria-hidden':'true'},[h('i',{style:'width:'+Math.max(0,Math.min(100,100*x.value/max))+'%'})])]);}));}
+    function preset(n){var end=new Date(), start=new Date(end.getFullYear(),end.getMonth(),end.getDate()-(n-1)),iso=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};from.value=iso(start);to.value=iso(end);invalidate();}
+    function table(head,rows){return h('details',{class:'in-det period-detail'},[h('summary',{text:'טבלת נתונים'}),h('table',{class:'in-table'},[h('thead',{},[h('tr',{},head.map(function(x){return h('th',{scope:'col',text:x});}))]),h('tbody',{},rows.map(function(r){return h('tr',{},r.map(function(v){return h('td',{text:ciCell(v)});}));}))])]);}
+    function bars(b,max){return h('div',{class:'ci-coverage'},b.items.map(function(x){return h('div',{class:'ci-cov-row'},[h('div',{class:'ci-cov-label'},[h('b',{text:x.label}),h('span',{text:periodValue(x.value,b)})]),h('div',{class:'ci-cov-track','aria-hidden':'true'},[h('i',{style:'width:'+Math.max(0,Math.min(100,100*x.value/max))+'%'})])]);}));}
     function paint(m){
       box.replaceChildren();if(m.small){box.append(emptyBox('אין קבוצה בגודל המותר לתצוגה.'));return;}
       box.append(h('h2',{text:'תוצאות לתקופה שנבחרה'}),h('p',{class:'muted',text:m.from+' — '+m.to+' · '+m.domains.join(' · ')}),h('div',{class:'in-kpis'},m.kpis.map(function(k){return kpi(k.label,ciCell(k.value),k.note||'בהיקף ההרשאה');})));
-      m.trends.forEach(function(t){var p=t.points||[];box.append(sectionHead('מגמה — '+t.label,null));if(!t.available){box.append(emptyBox(t.reason||'אין מספיק נתונים'));return;}box.append(bars(p.map(function(x){return {label:x.period,value:x.mean};}),Math.max(100,Math.max.apply(null,p.map(function(x){return x.mean;})))),h('p',{class:'muted',text:'ממוצע המדידות בחודשים שיש בהם מספיק נתונים; אין התאמה אישית בין חודשים.'}),table(['חודש','ממוצע','רישומים'],p.map(function(x){return [x.period,x.mean,x.n];})));});
-      m.bars.forEach(function(b){box.append(sectionHead(b.title,null));if(!b.available){box.append(emptyBox(b.reason||'אין מספיק נתונים'));return;}box.append(bars(b.items,Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;})))),h('p',{class:'muted',text:'ממוצע ממוצעי החניכים; קבוצות קטנות ומשלימות אינן נחשפות.'}),table(['קבוצה','ממוצע','עם תוצאה'],b.items.map(function(x){return [x.label,x.value,x.n];})));});
       if(isAdmin())box.append(h('button',{type:'button',id:'periodPdf',class:'primary',text:'הפקת PDF לתקופה',onclick:function(){inGated('course','pdf','period '+m.from+' '+m.to+' '+m.by+' '+m.domains.join(','),function(){return periodPdf(m);},'maslul-period-'+m.from+'-'+m.to+'.pdf');}}));
       else box.append(h('p',{class:'muted',text:'תצוגה קבוצתית בהיקף ההרשאה. יצוא PDF למנהל בלבד.'}));
-      box.append(h('p',{class:'muted',text:'מבוסס על החניכים הפעילים כיום. אין שימוש במידע אישי, דירוג או הערכה אוטומטית. כשירות והסמכות: בתמונת המצב הנוכחית.'}));
+      m.trends.forEach(function(t){var series=periodSeries(t),sec=h('section',{class:'in-fig period-section','data-period-trend':t.key},[h('h3',{text:'מגמה — '+t.label})]);box.append(sec);if(!series.points.length){sec.append(emptyBox(t.reason||'אין מספיק נתונים'));return;}
+        sec.append(h('p',{text:periodTrendText(t,series)}));series.chunks.forEach(function(q){sec.append(periodChart(q,t,series.max));});sec.append(h('p',{class:'muted',text:periodTrendMethod(t,series)}),table(['חודש','ערך','רישומים','חניכים'],periodTrendRows(t,series)));});
+      m.bars.forEach(function(b){var sec=h('section',{class:'in-fig period-section','data-period-comparison':b.key},[h('h3',{text:b.title})]);box.append(sec);if(!b.available||!b.items.length){sec.append(emptyBox(b.reason||'אין מספיק נתונים'));return;}sec.append(bars(b,Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;})))),h('p',{class:'muted',text:periodBarMethod(b)}),table(['קבוצה','ערך',periodParticipation(b)?'חניכים עם רישום':'חניכים עם תוצאה'],b.items.map(function(x){return [x.label,periodValue(x.value,b),x.n];})));if(b.hidden_note)sec.append(h('p',{class:'muted',text:b.hidden_note}));});
+      box.append(h('p',{class:'muted',text:'מבוסס על החניכים הפעילים כיום; חודשי הקצה בטווח עשויים להיות חלקיים. אין מידע אישי או דירוג. כשירות והסמכות: בתמונת המצב הנוכחית.'}));
     }
     function load(){
       if(!from.value||!to.value||from.value>to.value||!chosen.length){msg.textContent='בחרו תאריך התחלה, תאריך סיום תקין ותחום אחד לפחות.';msg.className='msg err';return;}
       var seq=++serial, spec={from:from.value,to:to.value,by:by.value,periodic:true}, selected=chosen.slice();msg.textContent='';run.disabled=true;box.replaceChildren(skeleton(3));
-      api('reports.preview',{courseId:cid,spec:spec},'fresh').then(function(r){if(seq!==serial||!box.isConnected||S.course.id!==cid)return;run.disabled=false;if(!r.ok){box.replaceChildren(errBox(r,load));return;}var m=periodModel(r.data.data,spec,selected,course);paint(m);});
+      function current(){return seq===serial&&box.isConnected&&S.course&&S.course.id===cid;}
+      api('reports.preview',{courseId:cid,spec:spec},'fresh').then(function(r){if(!current())return;run.disabled=false;if(!r.ok){box.replaceChildren(errBox(r,load));return;}var m=periodModel(r.data.data,spec,selected,course);paint(m);}).catch(function(){if(current()){run.disabled=false;box.replaceChildren(errBox({message:'הדוח לא נטען. נסו שוב.'},load));}});
     }
-    mount('more',[h('button',{class:'back',type:'button',text:'→ חזרה לתובנות',onclick:function(){go('insight');}}),h('h1',{class:'page',text:'דוח תקופתי'}),h('div',{class:'card period-filters',style:'display:block'},[h('div',{class:'be-two'},[field('מתאריך',from),field('עד תאריך',to)]),field('השוואה לפי',by),h('p',{text:'בחרו תחומים'}),checks,msg,run]),box],'דוח תקופתי');
+    mount('more',[h('button',{class:'back',type:'button',text:'→ חזרה לתובנות',onclick:function(){go('insight');}}),h('h1',{class:'page',text:'דוח תקופתי'}),h('div',{class:'card period-filters',style:'display:block'},[h('div',{class:'period-presets'},[h('button',{class:'secondary',type:'button',text:'30 ימים אחרונים',onclick:function(){preset(30);}}),h('button',{class:'secondary',type:'button',text:'90 ימים אחרונים',onclick:function(){preset(90);}})]),h('div',{class:'be-two'},[field('מתאריך',from),field('עד תאריך',to)]),field('השוואה לפי',by),h('p',{text:'בחרו תחומים'}),checks,msg,run]),box],'דוח תקופתי');
   }
   function CourseInsight(cat0, fromReports) {
     var body = courseReportPanel(cat0, fromReports, false);
@@ -536,4 +569,4 @@
       box.append(h('p', { class: 'muted', id: 'progStamp', text: 'נקרא מהשרת ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · מקור: nav.list של החניך (בהיקף ההרשאה)' }), h('p', { class: 'muted', text: 'תיאור עובדתי בלבד — אין ציון אישי מחושב, דירוג או חיזוי.' }));
     });
   }
-  window.__insight = { periodModel:periodModel, periodPdf:periodPdf, courseModel: inCourseModel, coursePdf: inCoursePdf, courseXlsx: inCourseXlsx, build: inBuildModel, pdf: inNavPdf, xlsx: inNavXlsx, load: inLoad, min: IN_MIN_N, model: null };
+  window.__insight = { periodModel:periodModel, periodPdf:periodPdf, periodSeries:periodSeries, courseModel: inCourseModel, coursePdf: inCoursePdf, courseXlsx: inCourseXlsx, build: inBuildModel, pdf: inNavPdf, xlsx: inNavXlsx, load: inLoad, min: IN_MIN_N, model: null };

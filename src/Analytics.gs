@@ -272,6 +272,18 @@ const Analytics = {
       bars.push({ key: p[0], title: 'ממוצע ' + p[1] + (by==='team'?' לפי צוות':' לפי מחלקה'), available: items.length >= 1, reason: items.length ? '' : 'אין קבוצה עם לפחות ' + MIN + ' חיילים בעלי תוצאת ' + p[1] + ' — אין מספיק נתונים.', hidden_note: all.length > items.length ? 'קבוצות קטנות מ-' + MIN + ' חיילים אינן מוצגות.' : '', items: items });
     });
 
+    // Periodic participation comparisons: reuse the approved presence calculation.
+    // A group must pass the distinct-person presence/absence AND coverage tests;
+    // suppress a second group when exactly one group is hidden to protect its complement.
+    if(f.periodic) [['attendance','שיעור נוכחות',attRows],['marches','שיעור השתתפות במסעות',marchRows]].forEach(function(p){
+      const all=Object.keys(depSize).map(function(did){
+        const rs=p[2].filter(function(r){return depOf[r.soldier_id]===did;}), w=Analytics.distinct_(rs), a=Analytics.presenceGroup_(rs,false,depSize[did]);
+        return {n:w,label:dn[did]||'',value:w>=MIN&&a.ok&&a.total?Analytics.r1_(a.percent):null};
+      });
+      const elig=all.filter(function(x){return x.value!==null;}), shown=Analytics.shownGroups_(elig,all.length-elig.length).slice(0,12);
+      bars.push({key:p[0],metric:'participation',title:p[1]+(by==='team'?' לפי צוות':' לפי מחלקה'),available:shown.length>0,reason:shown.length?'':'אין מספיק נתונים מותרים להצגה.',hidden_note:all.length>shown.length?'קבוצות ללא נתון זמין או מוגנות מטעמי פרטיות אינן מוצגות.':'',items:shown});
+    });
+
     // GROUP ONLY (owner requirement, D5 final privacy fix): the analytic report carries NO per-soldier element. Scatter points, radar profiles and the achievements table are intentionally empty;
     // the individual per-soldier values exist only inside this function (as `rows`) to build department/course aggregates under the N>=MIN rule and are never returned.
     const GROUP_ONLY = 'דוח קבוצתי בלבד — לא מוצגים נתונים אישיים (טבלת הישגים, נקודות פיזור ופרופילי רדאר הוסרו)';
@@ -283,6 +295,11 @@ const Analytics = {
     const am = Object.create(null), amw = Object.create(null); attRows.forEach(function (r) { const d = r._parent && Util.cellToIsoDate(r._parent.event_date); if (!d) return; const p = d.slice(0, 7); (am[p] = am[p] || []).push(r); (amw[p] = amw[p] || Object.create(null))[r.soldier_id] = true; });
     const aser = Object.keys(am).sort().filter(function (p) { return Object.keys(amw[p]).length >= MIN && Analytics.presenceGroup_(am[p], false, N).ok; }).map(function (p) { const w = Object.keys(amw[p]).length; return { period: p, n: am[p].length, soldiers: Analytics.splitOk_(w, N - w) ? w : null, mean: pct(am[p]) }; });
     trends.push({ key: 'attendance', label: 'נוכחות %', available: aser.length >= 2, reason: aser.length >= 2 ? '' : 'אירועי נוכחות בחודש אחד בלבד, או פחות מ-' + MIN + ' חיילים בחודש — אין מגמה.', points: aser });
+    if(f.periodic){
+      const mm=Object.create(null);marchRows.forEach(function(r){const d=r._parent&&Util.cellToIsoDate(r._parent.march_date);if(d){const p=d.slice(0,7);(mm[p]=mm[p]||[]).push(r);}});
+      const ms=Object.keys(mm).sort().reduce(function(out,p){const rs=mm[p],w=Analytics.distinct_(rs),a=Analytics.presenceGroup_(rs,false,N);if(w>=MIN&&a.ok&&a.total)out.push({period:p,n:a.total,soldiers:w,mean:Analytics.r1_(a.percent)});return out;},[]);
+      trends.push({key:'marches',label:'השתתפות במסעות %',available:ms.length>=2,reason:ms.length>=2?'':'אין די חודשים עם נתונים מותרים להשוואה.',points:ms});
+    }
 
     const completeness = [['כש״ג', 'fitness'], ['ניווט', 'navigation'], ['קליעה', 'marksmanship'], ['מבחנים', 'exams']].map(function (p) { const have = rows.filter(function (r) { return r[p[1]] !== null; }).length, c = Analytics.coverage_(have, N); return c.suppressed ? { label: p[0], have: null, total: null, missing: null, suppressed: true, reason: c.reason } : { label: p[0], have: c.with_data, total: N, missing: c.missing }; });
     const ins = Analytics.insights(ctx, courseId, { departmentId: flt.departmentId, teamId: flt.teamId, from:flt.from, to:flt.to });

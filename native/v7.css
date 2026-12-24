@@ -398,6 +398,17 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 .period-domains input{width:20px;height:20px;min-height:20px;flex:0 0 auto;accent-color:var(--v6-accent,#8d213d)}
 .period-filters .be-two{min-width:0}
 #periodResult .in-table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
+.period-presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.period-presets button{min-height:44px;flex:1;min-width:120px;white-space:normal}
+#periodResult .period-section{display:block;min-width:0;overflow-wrap:anywhere;padding:14px}
+#periodResult .period-section h3{font-size:16px;margin:0 0 9px}
+#periodResult .period-section>p{margin:8px 0}
+#periodResult .period-chart{max-width:520px;margin:8px auto;overflow:visible}
+#periodResult .period-line{stroke:var(--v6-wine);stroke-width:2;fill:none}
+#periodResult .period-point{fill:var(--v6-wine);stroke:white;stroke-width:1.5}
+#periodResult .period-month{font-size:9px;direction:ltr}
+#periodResult .period-detail{margin-bottom:0;min-width:0}
+
 
 /* Same-course read directory: incoming assignment always appears first and never changes entry scope. */
 #view .directory-switch{display:flex;gap:8px;flex-wrap:wrap;margin-block:0 12px}

@@ -473,7 +473,16 @@
         return next().then(function(){if(!here())return;return read(qid);}).then(function(r){
           if(!here())return;var current=r&&r.ok?r.data:[],bad=d.rows.filter(function(x){return !current.some(function(a){return a.id===x.vals.assignment_id&&a.soldier_id===x.id&&!a.excluded&&match(a,d);});}),n=d.rows.length-bad.length;
           var finish=function(){saving=false;msgBox.replaceChildren(h('div',{class:'msg '+(bad.length?'err':'ok'),role:'status',text:(useDraft?'אומתו ':'עודכנו ')+n+(useDraft?' · לא אומתו ':' · לא עודכנו ')+bad.length+'. '+(bad.length?'בדקו את השיוכים ונסו שוב או בטלו את הטיוטה.':'המצב אומת בשרת.')}),bad.length?h('ul',{class:'be-fails'},bad.map(function(x){var a=rowsA.find(function(z){return z.id===x.vals.assignment_id;}),f=fail.find(function(y){return y.row.id===x.id;});return h('li',{text:(a?a.soldier_name:'שיוך')+' — '+(f?f.message:'לא אומת בקריאה החוזרת')});})):h('span'));sync();};
-          if(bad.length){notice('האישור טרם הושלם במלואו. ניסיון חוזר יבדוק קודם את המצב השמור.',true);if(!useDraft){confirmed=false;sel={};bad.forEach(function(x){sel[x.vals.assignment_id]=x;});}finish();return;}
+          if(bad.length){notice('האישור טרם הושלם במלואו. ניסיון חוזר יבדוק קודם את המצב השמור.',true);
+            if(!useDraft){
+              // Refresh the visible assignments after a partial confirmation, without
+              // replacing the failed rows' captured versions. A newly selected row
+              // must use its CURRENT status/date (including a newly completed row).
+              confirmed=false;sel={};bad.forEach(function(x){sel[x.vals.assignment_id]=x;});
+              if(r&&r.ok)rowsA=current;paint();
+            }
+            finish();return;
+          }
           var close=useDraft?call('clear',{revision:revision}):Promise.resolve({ok:true});return close.then(function(c){if(!c.ok){notice('התוצאות אומתו אך סגירת הטיוטה לא אומתה. פתחו מחדש כדי לבדוק אותה.',true);finish();return;}return openQ(qid).then(function(){finish();toast('ההסמכות עודכנו ואומתו');});});
         });
       }).catch(function(){saving=false;notice('התוצאה אינה ודאית. בדקו מחדש לפני ניסיון נוסף.',true);sync();});
