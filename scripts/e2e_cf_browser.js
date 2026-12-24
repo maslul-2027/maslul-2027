@@ -44,7 +44,7 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     const first=await P2.locator('#people .srow').first().getAttribute('data-assigned');assert.equal(first,'true');
     await P2.click('#directoryMine');assert.equal(await P2.locator('#people .srow').count(),mine);await P2.click('#directoryAll');
     await P2.locator('#people .srow[data-assigned=false]').first().click();await P2.waitForSelector('#directoryReadOnly');assert.equal(await P2.locator('#priv,#emBox,#progBox').count(),0);
-    await P2.evaluate(()=>location.hash='#/home');await P2.waitForSelector('#dailyWeatherCity');await P2.locator('.daily-options button').first().click();assert.equal(await P2.locator('.daily-options button').first().getAttribute('aria-pressed'),'true');
+    await P2.evaluate(()=>location.hash='#/home');await P2.waitForSelector('#dailyWeatherCity');assert.equal(await P2.locator('.daily-question,.daily-options,.daily-answer').count(),0);assert.equal(await P2.getByText('שאלת היום',{exact:true}).count(),0);await P2.selectOption('#dailyWeatherCity','haifa');await P2.waitForSelector('#dailyWeather');
     assert.ok(await P2.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile daily strip');await P2.evaluate(()=>location.hash='#/soldiers');await P2.waitForSelector('#directoryAll');void na;
     const adm = await P2.evaluate(() => window.appClient.gw('GET', '/admin/users')); assert.equal(adm.ok, false); assert.equal(adm._status === undefined ? 403 : 403, 403); await P2.screenshot({ path: path.join(OUT, '06_commander_soldiers.png') }); });
   await T('B7 shared data: a march saved on phone 2 is read by the admin on phone 1 (same database, separate sessions); after a reload both still see it', async () => {

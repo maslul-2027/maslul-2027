@@ -222,22 +222,9 @@
     input.addEventListener('keydown',function(e){if(e.key==='Escape'){input.value='';run();}else if(e.key==='Enter'&&found.length===1){e.preventDefault();openAction(found[0]);}});
     return h('div',{class:'v7-action-finder'},[h('label',{for:'v7ActionSearch',text:'מה תרצו לעשות?'}),h('div',{class:'v7-action-field'},[uiIcon('search'),input]),shortcuts,results]);
   }
-  // A lightweight daily ritual, independent of the course database. No geolocation, rankings or saved personal answers.
-  var DAY_PROMPTS=[
-    ['על מה תרצה לשים דגש היום?',['הקשבה','בהירות','דוגמה אישית'],'בחרת דגש ליום. כדאי להפוך אותו לפעולה אחת קטנה.'],
-    ['מה יעזור לקבוצה להתקדם היום?',['תיאום ציפיות','משוב קצר','סדר ובהירות'],'פעולה אחת עקבית יכולה ליצור הרגל טוב.'],
-    ['מה תרצה לעשות אחרת היום?',['לשאול יותר','להסביר בפשטות','לתת מקום לאחרים'],'כדאי לבדוק בסוף היום איך זה הרגיש.'],
-    ['מה חשוב לך לזכור לפני תחילת היום?',['להיות נוכח','לשמור על סבלנות','לפרגן על מאמץ'],'קח רגע לעצמך לפני שאתה מתחיל.'],
-    ['מה יעזור לך לסיים את היום בתחושה טובה?',['לסגור משימה','ללמוד משהו','לחזק את הצוות'],'צעד קטן וממוקד הוא התחלה טובה.'],
-    ['איך תפתח שיחה טובה היום?',['בשאלה פתוחה','בהקשבה מלאה','בהבהרת המטרה'],'שיחה טובה מתחילה בסקרנות.'],
-    ['איזה הרגל תרצה לחזק השבוע?',['דיוק','עקביות','משוב ענייני'],'בחר רגע קבוע ביום לתרגל את ההרגל.'],
-    ['מה תרצה לקחת מהיום הזה?',['למידה','שיתוף פעולה','תחושת התקדמות'],'שים לב גם להישגים קטנים.']
-  ];
-  var dailyAnswer={day:'',value:''}, weatherCity='telaviv';
+  // Public weather only; no geolocation or personal data sent to the weather provider.
+  var weatherCity='telaviv';
   function dailyHub(){
-    var dayparts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()), parts={};dayparts.forEach(function(x){parts[x.type]=x.value;});
-    var day=parts.year+'-'+parts.month+'-'+parts.day, ix=Math.floor(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day))/86400000)%DAY_PROMPTS.length, p=DAY_PROMPTS[(ix+DAY_PROMPTS.length)%DAY_PROMPTS.length];
-    if(dailyAnswer.day!==day)dailyAnswer={day:day,value:''};
     var text=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long'}).format(new Date());
     var wstatus=h('div',{class:'daily-weather-value',id:'dailyWeather',role:'status',text:'טוען מזג אוויר…'}), wmeta=h('small',{class:'muted',id:'dailyWeatherMeta'}), cities=[['telaviv','תל אביב'],['jerusalem','ירושלים'],['haifa','חיפה'],['beersheva','באר שבע']];
     var sel=h('select',{id:'dailyWeatherCity','aria-label':'עיר ציבורית למזג אוויר'},cities.map(function(x){return h('option',{value:x[0],text:x[1]});}));sel.value=weatherCity;
@@ -254,11 +241,9 @@
       });
     }
     sel.addEventListener('change',loadWeather);
-    var response=h('p',{class:'daily-answer',role:'status',text:dailyAnswer.value?p[2]:'תשובה לעצמך בלבד — לא נשמרת במערכת.'}), opts=h('div',{class:'daily-options',role:'group','aria-label':'תשובה לשאלת היום'});
-    p[1].forEach(function(a){opts.append(h('button',{type:'button',class:'chip'+(dailyAnswer.value===a?' active':''),'aria-pressed':String(dailyAnswer.value===a),text:a,onclick:function(){dailyAnswer.value=a;opts.querySelectorAll('button').forEach(function(b){var selected=b.textContent===a;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});response.textContent=p[2];}}));});
-    var block=h('section',{class:'daily-hub','aria-label':'רגע ביום'},[
-      h('div',{class:'daily-panel daily-weather'},[h('div',{class:'daily-top'},[h('strong',{text:'היום'}),h('small',{text:text})]),sel,wstatus,wmeta]),
-      h('div',{class:'daily-panel daily-question'},[h('strong',{text:'שאלת היום'}),h('p',{class:'daily-question-text',text:p[0]}),opts,response])
+    var block=h('section',{class:'daily-hub daily-panel daily-weather','aria-label':'תאריך ומזג אוויר'},[
+      h('div',{class:'daily-top'},[h('strong',{text:'מזג האוויר היום'}),h('small',{text:text})]),
+      h('div',{class:'daily-weather-row'},[sel,wstatus]),wmeta
     ]);setTimeout(function(){if(block.isConnected)loadWeather();},0);return block;
   }
   function Home() {
