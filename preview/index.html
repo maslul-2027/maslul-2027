@@ -1530,7 +1530,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
         action('🧭', 'ניווטים', 'תוצאות והשוואת אירועים', 'd/nav'),
         action('🏃', 'כש״ג', 'ביצועים לפי רכיב', 'insight/fit'),
         action('📝', 'מבחנים', 'מועדים וציונים סופיים', 'd/exams'),
-        action('📄', 'טופס קליטת לוחם', C.cf && isAdmin() ? 'קישור חד־פעמי ואישור קליטה' : 'עדכון פרטי לוחם קיים', C.cf && isAdmin() ? 'intake-admin' : 'd/forms')
+        action('📄', 'טופס קליטת לוחם', C.cf && isAdmin() ? 'קישור קבוצתי ואישור קליטה' : 'עדכון פרטי לוחם קיים', C.cf && isAdmin() ? 'intake-admin' : 'd/forms')
       ])
     ]);
     mount('home', [root], 'בית');
@@ -4198,7 +4198,7 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
       team=h('select',{id:'intakeTeam'}), days=h('select',{id:'intakeDays'},[1,3,7].map(function(n){return h('option',{value:n,text:n===1?'יום אחד':n+' ימים'});}));days.value='3';
     function changeTeams(){team.replaceChildren(h('option',{value:'',text:'בחרו צוות'}));(org.teams||[]).filter(function(t){return t.department_id===dep.value;}).forEach(function(t){team.append(h('option',{value:t.id,text:t.name}));});}
     dep.addEventListener('change',changeTeams);changeTeams();
-    var issue=h('button',{type:'submit',class:'primary',id:'intakeIssue',text:'יצירת קישור חד־פעמי'}), msg=h('div',{role:'alert'}), form=h('form',{class:'card',style:'display:block'},[field('מחלקה',dep),field('צוות',team),field('תוקף הקישור',days),msg,issue]);
+    var issue=h('button',{type:'submit',class:'primary',id:'intakeIssue',text:'יצירת קישור קבוצתי'}), msg=h('div',{role:'alert'}), form=h('form',{class:'card',style:'display:block'},[field('מחלקה',dep),field('צוות',team),field('תוקף הקישור',days),msg,issue]);
     var get=function(path,args){return C.gw('GET','/admin/intake/'+path+'?'+Object.keys(args).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(args[k]);}).join('&'));};
     var post=function(path,body){return C.gw('POST','/admin/intake/'+path,body);};
     function scope(r){var t=(org.teams||[]).find(function(t){return t.id===r.teamId;});return [depName(r.departmentId),t&&t.name].filter(Boolean).join(' · ');}
@@ -4207,14 +4207,14 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
     form.addEventListener('submit',function(e){
       e.preventDefault();if(issue.disabled)return;msg.textContent='';msg.className='';
       if(!dep.value||!team.value){error(msg,{message:'בחרו מחלקה וצוות.'});return;}
-      busy(issue,true,'יצירת קישור חד־פעמי');linkBox.replaceChildren();
-      post('create',{courseId:cid,departmentId:dep.value,teamId:team.value,days:Number(days.value)}).then(function(r){
-        busy(issue,false,'יצירת קישור חד־פעמי');if(!r.ok){error(msg,r);load();return;}
-        var url=location.origin+'/intake-form.html#'+r.token, inp=h('input',{id:'intakeLink',readonly:true,value:url,dir:'ltr','aria-label':'קישור חד־פעמי למילוי'});
+      busy(issue,true,'יצירת קישור קבוצתי');linkBox.replaceChildren();
+      post('create',{courseId:cid,departmentId:dep.value,teamId:team.value,days:Number(days.value),mode:'group'}).then(function(r){
+        busy(issue,false,'יצירת קישור קבוצתי');if(!r.ok){error(msg,r);load();return;}
+        var url=location.origin+'/intake-form.html#'+r.token, inp=h('input',{id:'intakeLink',readonly:true,value:url,dir:'ltr','aria-label':'קישור קבוצתי למילוי'});
         var copy=h('button',{class:'primary',type:'button',text:'העתקת קישור',onclick:function(){
           if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){toast('הקישור הועתק');},function(){inp.focus();inp.select();toast('אפשר להעתיק את הכתובת המסומנת');});else{inp.focus();inp.select();toast('אפשר להעתיק את הכתובת המסומנת');}
         }});
-        linkBox.replaceChildren(h('div',{class:'card',style:'display:block'},[h('h3',{text:'הקישור מוכן לשליחה'}),h('p',{text:'תוקף עד '+when(r.expiresAt)+' · מוצג פעם אחת בלבד. שלחו לחניך אחד לצורך בדיקה סינתטית.'}),inp,h('div',{class:'btns'},[copy,h('a',{class:'secondary',href:url,target:'_blank',rel:'noopener noreferrer',text:'פתיחת הטופס',style:'display:inline-flex;align-items:center;justify-content:center;min-height:44px'})])]));
+        linkBox.replaceChildren(h('div',{class:'card',style:'display:block'},[h('h3',{text:'הקישור מוכן לשליחה'}),h('p',{text:'תוקף עד '+when(r.expiresAt)+' · מוצג פעם אחת בלבד. שלחו לכל חברי הקבוצה לבדיקה סינתטית; כל אחד ממלא פעם אחת.'}),inp,h('div',{class:'btns'},[copy,h('a',{class:'secondary',href:url,target:'_blank',rel:'noopener noreferrer',text:'פתיחת הטופס',style:'display:inline-flex;align-items:center;justify-content:center;min-height:44px'})])]));
         offset=0;load();
       });
     });
@@ -4230,7 +4230,7 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
       });
     }
     function decide(item,kind){
-      var reject=kind==='reject';dialog(reject?'דחיית בקשה':'ביטול קישור',[h('p',{text:reject?'הבקשה תימחק מתור הקליטה, ללא יצירת כרטיס.':'הקישור יפסיק להיות תקף.'})],function(m){return post(kind,{id:item.id,courseId:cid}).then(function(r){if(!r.ok){error(m,r);return false;}toast(reject?'הבקשה נדחתה':'הקישור בוטל');offset=0;load();});},reject?'דחייה':'ביטול קישור',true);
+      var reject=kind==='reject';dialog(reject?'דחיית בקשה':'ביטול קישור',[h('p',{text:reject?'הבקשה תימחק מתור הקליטה, ללא יצירת כרטיס.':'הקישור יפסיק לקבל בקשות חדשות. בקשות שכבר התקבלו יישארו לבדיקה.'})],function(m){return post(kind,{id:item.id,courseId:cid}).then(function(r){if(!r.ok){error(m,r);return false;}toast(reject?'הבקשה נדחתה':'הקישור בוטל');offset=0;load();});},reject?'דחייה':'ביטול קישור',true);
     }
     function load(){
       page.replaceChildren(skeleton(2));get('list',{courseId:cid,offset:offset}).then(function(r){
@@ -4238,12 +4238,12 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
         if(!r.ok){page.append(errBox(r,load));return;}
         if(!r.items.length)page.append(emptyBox('אין בקשות וקישורים פתוחים בעמוד זה.'));
         r.items.forEach(function(item){
-          var pending=item.state==='pending', box=h('div',{class:'card',style:'display:block'},[h('h3',{text:pending?item.name:'קישור טרם נוצל'}),h('p',{class:'muted',text:scope(item)+' · '+(pending?'התקבל '+when(item.submittedAt):'תוקף עד '+when(item.expiresAt))}),h('div',{class:'btns'},[pending?h('button',{class:'primary',type:'button',text:'בדיקה ואישור',onclick:function(){review(item);}}):null,h('button',{class:'secondary',type:'button',text:pending?'דחייה':'ביטול קישור',onclick:function(){decide(item,pending?'reject':'revoke');}})])]);page.append(box);
+          var pending=item.state==='pending', box=h('div',{class:'card',style:'display:block'},[h('h3',{text:pending?item.name:(item.kind==='group'?'קישור קבוצתי פתוח':'קישור אישי טרם נוצל')}),h('p',{class:'muted',text:scope(item)+' · '+(pending?'התקבל '+when(item.submittedAt):'תוקף עד '+when(item.expiresAt))}),h('div',{class:'btns'},[pending?h('button',{class:'primary',type:'button',text:'בדיקה ואישור',onclick:function(){review(item);}}):null,h('button',{class:'secondary',type:'button',text:pending?'דחייה':'ביטול קישור',onclick:function(){decide(item,pending?'reject':'revoke');}})])]);page.append(box);
         });
         if(offset||r.hasMore)page.append(h('div',{class:'btns'},[offset?h('button',{class:'secondary',type:'button',text:'לעמוד הקודם',onclick:function(){offset=Math.max(0,offset-10);load();}}):null,r.hasMore?h('button',{class:'secondary',type:'button',text:'לעמוד הבא',onclick:function(){offset+=10;load();}}):null]));
       });
     }
-    mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לכרטיסי חניכים',onclick:function(){go('soldiers');}}),h('h1',{class:'page',text:'קליטת חניך בקישור'}),h('p',{class:'muted',text:'בחרו צוות, צרו קישור ושלחו אותו לחניך אחד. רק אישור שלכם ייצור כרטיס. נתונים סינתטיים בלבד.'}),form,linkBox,sectionHead('בקשות קליטה וקישורים פתוחים',null),h('button',{type:'button',class:'secondary',text:'רענון בקשות',onclick:function(){offset=0;load();}}),page,h('button',{class:'linkbtn',type:'button',text:'הזנה ידנית של חניך',onclick:function(){go('soldier-new');}}),h('button',{class:'linkbtn',type:'button',text:'טפסי עדכון חניך קיים (מסלול קודם)',onclick:function(){go('d/forms');}})],'קליטת חניך');load();
+    mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לכרטיסי חניכים',onclick:function(){go('soldiers');}}),h('h1',{class:'page',text:'קליטה קבוצתית בקישור'}),h('p',{class:'muted',text:'בחרו צוות, צרו קישור אחד ושלחו לכל חבריו. כל חניך ממלא פעם אחת; רק אישור שלכם ייצור כרטיס. נתונים סינתטיים בלבד.'}),form,linkBox,sectionHead('בקשות קליטה וקישורים פתוחים',null),h('button',{type:'button',class:'secondary',text:'רענון בקשות',onclick:function(){offset=0;load();}}),page,h('button',{class:'linkbtn',type:'button',text:'הזנה ידנית של חניך',onclick:function(){go('soldier-new');}}),h('button',{class:'linkbtn',type:'button',text:'טפסי עדכון חניך קיים (מסלול קודם)',onclick:function(){go('d/forms');}})],'קליטה קבוצתית');load();
   }
 
   /* ---------- router ---------- */

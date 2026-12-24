@@ -2,7 +2,7 @@
 // Genuine clicks in separate authenticated and anonymous browser contexts. All values are invented.
 const assert=require('assert/strict');
 module.exports=async function checkIntake(browser,admin,base){
-  const full='חניך טופס סינתטי', pn='991234567893';
+  const full='חניך טופס סינתטי א', pn='991234567893', full2='חניך טופס סינתטי ב', pn2='991234567894';
   await admin.goto(base+'/#/soldiers');await admin.waitForSelector('button:has-text("קליטה בקישור")');
   await admin.getByRole('button',{name:'קליטה בקישור',exact:true}).click();
   await admin.waitForSelector('#intakeDep');
@@ -11,7 +11,8 @@ module.exports=async function checkIntake(browser,admin,base){
   const url=await admin.locator('#intakeLink').inputValue();
   assert.ok(url.startsWith(base+'/intake-form.html#'));assert.equal(url.split('#')[1].length,43);
   const ctx=await browser.newContext({viewport:{width:320,height:844},locale:'he-IL'}), p=await ctx.newPage();
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const ctx2=await browser.newContext({viewport:{width:390,height:844},locale:'he-IL'}), p2=await ctx2.newPage();
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p2.on('pageerror',e=>errors.push(e.message));
   try{
     await p.goto(url);await p.waitForSelector('#intakeForm:not([hidden])');
     for(const width of [320,390,414,768]){
@@ -22,12 +23,19 @@ module.exports=async function checkIntake(browser,admin,base){
     }
     await p.fill('#inName',full);await p.fill('#inNumber',pn);await p.selectOption('#inGender','M');await p.fill('#inDate','2026-09-01');await p.fill('#inPakal','דוגמה');
     await p.fill('#inContactName','פרטי קשר מומצאים');await p.fill('#inRelation','קרוב');await p.fill('#inContactPhone','0000000000');await p.check('#inSynthetic');
-    await p.click('#inSubmit');await p.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה בהצלחה'));
+    await p.click('#inSubmit');await p.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה לבדיקה'));
     assert.equal(await p.locator('#intakeForm').count(),0);assert.equal(new URL(p.url()).hash,'');
-    await p.goto(url);await p.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הקישור אינו תקף'));
-    assert.equal(await p.locator('#intakeForm').isVisible(),false);
+    await p2.goto(url);await p2.waitForSelector('#intakeForm:not([hidden])');
+    await p2.fill('#inName',full2);await p2.fill('#inNumber',pn2);await p2.selectOption('#inGender','F');await p2.check('#inSynthetic');
+    await p2.click('#inSubmit');await p2.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה לבדיקה'));
+    assert.equal(new URL(p2.url()).hash,'');
+    // Same group link accepts a second person, while a repeated identity is not inserted again.
+    await p.goto(url);await p.waitForSelector('#intakeForm:not([hidden])');
+    await p.fill('#inName','ניסיון כפול שלא יישמר');await p.fill('#inNumber',pn);await p.selectOption('#inGender','M');await p.check('#inSynthetic');
+    await p.click('#inSubmit');await p.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה לבדיקה'));
     await admin.reload();await admin.waitForSelector('#intakeIssue');
     assert.ok(!(await admin.evaluate(async name=>{let s=await window.appClient.api('soldiers.list',{courseId:window.__app.state.course.id});return s.data.some(x=>x.full_name===name);},full)),'not a soldier before approval');
+    await admin.locator('#intakeRequests .card',{hasText:full2}).waitFor();assert.equal(await admin.locator('#intakeRequests .card',{hasText:'ניסיון כפול שלא יישמר'}).count(),0);
     const row=admin.locator('#intakeRequests .card',{hasText:full});await row.waitFor();await row.getByRole('button',{name:'בדיקה ואישור'}).click();
     await admin.waitForSelector('dialog');assert.equal(await admin.locator('dialog input[readonly]').first().inputValue(),full);
     assert.ok((await admin.locator('dialog').innerText()).includes('פרטי קשר מומצאים'));
@@ -35,6 +43,13 @@ module.exports=async function checkIntake(browser,admin,base){
     await admin.waitForURL(/#\/soldier\//);await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);
     await admin.reload();await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);
     assert.equal(await admin.evaluate(async name=>{let s=await window.appClient.api('soldiers.list',{courseId:window.__app.state.course.id});return s.data.filter(x=>x.full_name===name).length;},full),1);
+    await admin.goto(base+'/#/intake-admin');await admin.waitForSelector('#intakeIssue');
+    const second=admin.locator('#intakeRequests .card',{hasText:full2});await second.waitFor();
+    await second.getByRole('button',{name:'בדיקה ואישור'}).click();await admin.waitForSelector('dialog');
+    await admin.getByRole('button',{name:'אישור ויצירת כרטיס',exact:true}).click();
+    await admin.waitForURL(/#\/soldier\//);await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full2);
+    await admin.reload();await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full2);
+    assert.equal(await admin.evaluate(async name=>{let s=await window.appClient.api('soldiers.list',{courseId:window.__app.state.course.id});return s.data.filter(x=>x.full_name===name).length;},full2),1);
     assert.deepEqual(errors,[]);
-  }finally{await ctx.close();}
+  }finally{await ctx.close();await ctx2.close();}
 };

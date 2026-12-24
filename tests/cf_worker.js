@@ -320,13 +320,69 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.equal((await admin.api('soldiers.list',{courseId:cid})).data.length,before+1);
     if(!HTTP){assert.equal((await db.prepare("SELECT count(*) AS n FROM audit WHERE ev='intake_approved' AND json_extract(data,'$.request')=?1").bind(c.id).first()).n,1);}
   });
+  await T('GROUP INTAKE: one link, distinct pending submissions, duplicate and concurrent retry, no overwrite, admin approval and complete field readback',async()=>{
+    const issue={courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'}, post=(p,b)=>admin('POST','/admin/intake/'+p,b);
+    const f1=client(), f2=client(), f3=client(), a=await post('create',issue);
+    assert.ok(a.ok,JSON.stringify(a));assert.equal(a.kind,'group');
+    assert.equal((await A.c('POST','/admin/intake/create',issue))._status,403);
+    const check=f=>f('POST','/intake/check',{token:a.token});
+    const send=(f,data,extra)=>f('POST','/intake/submit',{token:a.token,synthetic:true,data},extra);
+    const p1={full_name:'חניך קבוצתי סינתטי א',personal_number:'991234567893',gender:'M',enlistment_date:'2026-09-01',pakal:'בדיקה א',contact:{name:'איש קשר דוגמה',relation:'קרוב',phone:'0000000000'}};
+    const p2={full_name:'חניך קבוצתי סינתטי ב',personal_number:'991234567894',gender:'F',enlistment_date:'2026-09-02',pakal:'בדיקה ב',contact:null};
+    const p3={...p2,full_name:'בקשה לדחייה סינתטית',personal_number:'991234567895'};
+    assert.ok((await check(f1)).ok);
+    for(let i=0;i<31;i++) assert.ok((await check(f1)).ok,'valid group link supports shared-network bursts without legacy 30-request limit');
+    assert.equal((await send(f1,{...p1,team_id:t2.id}))._status,400);
+    assert.equal((await send(f1,p1,{origin:'https://evil.example'}))._status,403);
+    const pre=(await admin.api('soldiers.list',{courseId:cid})).data.length;
+    const race=await Promise.all([send(f1,p1),send(f2,p1),send(f3,p2)]);
+    assert.ok(race.every(r=>r.ok&&r.submitted),JSON.stringify(race.map(r=>r.code||'ok')));
+    assert.ok((await check(f2)).ok,'group token remains valid after first submit');
+    assert.ok((await send(f1,{...p1,full_name:'ניסיון כפילות ללא דריסה'})).ok);
+    assert.ok((await send(f3,p3)).ok);
+    assert.equal((await admin.api('soldiers.list',{courseId:cid})).data.length,pre);
+    const list=await admin('GET','/admin/intake/list?courseId='+cid);assert.ok(list.ok);
+    const group=list.items.find(x=>x.id===a.id);assert.ok(group&&group.kind==='group'&&group.state==='open'&&!group.token);
+    const rows=list.items.filter(x=>[p1.full_name,p2.full_name,p3.full_name].includes(x.name));
+    assert.equal(rows.length,3,'three distinct pending requests, never a duplicate');
+    assert.equal(new Set(rows.map(x=>x.id)).size,3);assert.ok(rows.every(x=>x.id!==a.id));
+    const pending=rows.find(x=>x.name===p1.full_name), second=rows.find(x=>x.name===p2.full_name), rejected=rows.find(x=>x.name===p3.full_name);
+    const details=x=>'/admin/intake/detail?courseId='+cid+'&id='+x.id;
+    assert.deepEqual((await admin('GET',details(pending))).item.data,p1);
+    assert.deepEqual((await admin('GET',details(second))).item.data,p2);
+    for(const f of [f1,A.c,V.c])assert.ok(!(await f('GET',details(pending))).ok);
+    if(!HTTP){const claims=(await db.prepare('SELECT * FROM intake_group_claims WHERE group_id=?1').bind(a.id).all()).results;assert.equal(claims.length,3);assert.ok(!JSON.stringify(claims).includes(p1.personal_number));}
+    assert.equal((await post('approve',{id:a.id,courseId:cid}))._status,404);
+    assert.ok((await post('revoke',{id:a.id,courseId:cid})).ok);
+    assert.equal((await check(f1)).code,'BAD_TOKEN');
+    assert.equal((await send(f1,{...p1,personal_number:'991234567896'})).code,'BAD_TOKEN');
+    assert.ok((await post('reject',{id:rejected.id,courseId:cid})).ok);
+    const approved=await post('approve',{id:pending.id,courseId:cid}), approved2=await post('approve',{id:second.id,courseId:cid});
+    assert.ok(approved.ok&&approved2.ok,JSON.stringify([approved.code,approved2.code]));
+    assert.equal((await post('approve',{id:pending.id,courseId:cid})).soldierId,approved.soldierId);
+    const fresh=client();assert.ok((await fresh('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);
+    const all=(await fresh.api('soldiers.list',{courseId:cid})).data;assert.equal(all.length,pre+2);
+    for(const [ap,expected] of [[approved,p1],[approved2,p2]]){
+      const c=await fresh.api('soldiers.card',{id:ap.soldierId});assert.ok(c.ok);
+      const row=c.data.soldier;for(const k of ['full_name','personal_number','gender','enlistment_date','pakal'])assert.equal(row[k],expected[k],k);
+      assert.equal(row.team_id,t1.id);assert.equal(row.department_id,t1.department_id);
+      assert.equal((await C.c.api('soldiers.card',{id:ap.soldierId})).ok,false);
+    }
+    assert.ok(!all.some(x=>x.personal_number===p3.personal_number));
+    const contact=await fresh.api('emergency.get',{courseId:cid,soldierId:approved.soldierId});assert.ok(contact.ok);assert.equal(contact.data.phone,p1.contact.phone);
+    assert.equal((await A.c.api('emergency.get',{courseId:cid,soldierId:approved.soldierId})).ok,false);
+  });
   if(!HTTP) await T('INTAKE: version-one D1 upgrade retains rows; feature disabled fails closed; expired token denied',async()=>{
     const sch=await imp('schema.js'),{D1}=require('./lib/d1_shim.js'), old=new D1();
-    for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake')&&!s.startsWith('UPDATE schema_version'))) await old.prepare(sql.replace('VALUES (1, 2)','VALUES (1, 1)')).run();
-    await old.prepare("INSERT INTO meta(tbl,ver) VALUES ('preserved',17)").run();await sch.ensureSchema(old);assert.equal((await old.prepare('SELECT v FROM schema_version').first()).v,2);assert.equal((await old.prepare("SELECT ver FROM meta WHERE tbl='preserved'").first()).ver,17);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake').first()).n,0);
+    for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake')&&!s.startsWith('UPDATE schema_version'))) await old.prepare(sql.replace('VALUES (1, 3)','VALUES (1, 1)')).run();
+    await old.prepare("INSERT INTO meta(tbl,ver) VALUES ('preserved',17)").run();await sch.ensureSchema(old);assert.equal((await old.prepare('SELECT v FROM schema_version').first()).v,3);assert.equal((await old.prepare("SELECT ver FROM meta WHERE tbl='preserved'").first()).ver,17);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_groups').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_group_claims').first()).n,0);
+    const old2=new D1();for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake_groups')&&!s.includes('intake_group_claims')&&!s.startsWith('UPDATE schema_version')))await old2.prepare(sql.replace('VALUES (1, 3)','VALUES (1, 2)')).run();
+    await old2.prepare("INSERT INTO intake(id,token_hash,course_id,department_id,team_id,state,expires_at,created_at,created_by) VALUES ('preserved','fakehash','test','d','t','open',1000,0,'synthetic')").run();
+    await sch.ensureSchema(old2);assert.equal((await old2.prepare("SELECT state FROM intake WHERE id='preserved'").first()).state,'open');assert.equal((await old2.prepare('SELECT v FROM schema_version').first()).v,3);
     env.INTAKE_SYNTHETIC_TEST='0';try{assert.equal((await client()('POST','/intake/check',{token:'a'.repeat(43)}))._status,403);}finally{env.INTAKE_SYNTHETIC_TEST='1';}
     const a=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(a.ok);const hash=await U.sha256Hex('intake-v1|'+a.token);
     await db.prepare('UPDATE intake SET expires_at=?1 WHERE token_hash=?2').bind(clock-1,hash).run();assert.equal((await client()('POST','/intake/check',{token:a.token})).code,'BAD_TOKEN');
+    const g=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(g.ok);await db.prepare('UPDATE intake_groups SET expires_at=?1 WHERE id=?2').bind(clock-1,g.id).run();assert.equal((await client()('POST','/intake/check',{token:g.token})).code,'BAD_TOKEN');
   });
 
   await T('S18 security headers on API responses', async () => { const r = await admin('GET', '/auth/me'); for (const [k, v] of [['x-content-type-options', 'nosniff'], ['x-frame-options', 'DENY'], ['referrer-policy', 'no-referrer']]) assert.equal(r._h.get(k), v); assert.match(r._h.get('content-security-policy'), /default-src 'self'/); assert.match(r._h.get('strict-transport-security'), /max-age/); assert.equal(r._h.get('cache-control'), 'no-store'); });
@@ -337,12 +393,12 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
       const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok); clock += 61 * 60e3; assert.equal((await l.api('courses.list'))._status, 401, 'idle timeout'); assert.ok((await login(l, B)).ok); const t0 = clock; let denied = false; for (let i = 0; i < 20 && !denied; i++) { clock += 50 * 60e3; denied = (await l.api('courses.list'))._status === 401; if (!denied) assert.ok(clock - t0 < 12 * 3600e3, 'still valid past 12 h'); } assert.ok(denied && clock - t0 >= 12 * 3600e3 - 1, 'absolute 12 h limit enforced (elapsed ' + Math.round((clock - t0) / 60e3) + ' min)'); });
     await T('S21 recovery runbook: after a (simulated) Time Travel restore, ops/post_restore.sql revokes every session and clears the cache; users log in again; audit records the operator action', async () => {
       const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok);
-      assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);
+      assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);const restoreGroup=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(restoreGroup.ok);
       const sql = fs.readFileSync(path.join(__dirname, '..', 'cloudflare', 'free-shared-test', 'ops', 'post_restore.sql'), 'utf8').split('\n').filter(x => !/^\s*--/.test(x)).join('\n').split(';').map(x => x.trim()).filter(Boolean);
       assert.ok(sql.length >= 4); for (const st of sql) await db.prepare(st).run();
       assert.equal((await l.api('courses.list'))._status, 401, 'a session that existed before the restore must not survive it'); assert.equal((await admin.api('courses.list'))._status, 401, 'admin session too');
       const again = client(); assert.ok((await login(again, B)).ok, 'login works again after the runbook'); assert.ok((await again.api('courses.list')).ok);
-      assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');
+      assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');assert.equal((await client()('POST','/intake/check',{token:restoreGroup.token})).code,'BAD_TOKEN');
       const ev = await db.prepare("SELECT count(*) n FROM audit WHERE ev = 'operator_post_restore'").first('n'); assert.equal(ev, 1); });
     await T('S22 first deploy BEFORE the Worker secrets exist: /auth/status answers (configured:false), every other door fails closed (503), the deploy smoke test reports NOT READY (not "finished"); with the secrets it reports READY; an open data route makes it fail', async () => {
       const L = require('../scripts/cf_local_server.js'), cp = require('child_process'), smoke = u => new Promise(res => { cp.execFile(process.execPath, [path.join(__dirname, '..', 'scripts', 'cf_ci_smoke.js'), u], { encoding: 'utf8', env: Object.assign({}, process.env, { SMOKE_RETRIES: '2', SMOKE_WAIT_MS: '50' }) }, (err, stdout) => res({ status: err ? err.code : 0, stdout })); });

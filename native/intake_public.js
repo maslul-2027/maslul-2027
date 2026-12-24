@@ -21,7 +21,7 @@
       pending=false;btn.disabled=false;btn.textContent='שליחת בקשת קליטה';
       if(!r.ok){show(msg,r.code==='NETWORK'?'לא התקבל אישור מהשרת. נסו שוב עם אותם הפרטים — לא תיווצר בקשה כפולה.':r.message||'השליחה נכשלה.','message err');return;}
       if(r.submitted!==true){show(msg,'לא התקבל אישור שמירה. נסו שוב.','message err');return;}
-      form.reset();form.remove();status.hidden=false;show(status,'הבקשה התקבלה בהצלחה. הפרטים ממתינים לאישור מנהל; אין צורך למלא שוב.','card success');token='';history.replaceState(null,'',location.pathname);
+      form.reset();form.remove();status.hidden=false;show(status,'הבקשה התקבלה לבדיקה. פרטים כפולים לא יוצרים כרטיס נוסף. אין צורך למלא שוב.','card success');token='';history.replaceState(null,'',location.pathname);
     });
   });
   check();
