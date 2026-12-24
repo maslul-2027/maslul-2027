@@ -29,3 +29,7 @@ Scope: original repository, synthetic TEST only; this is a draft candidate, not 
 
 ## Latest owner correction
 Removed the daily question completely from the app, including answer state, question data, and related controls/styles; kept a compact weather panel. Updated browser assertions to check the question is absent. Weather source still disabled pending review. No live deployment.
+
+## Entry experience — owner decision 20
+- Entry centre now first asks for personal or group entry. Only the selected type's domain tiles, search and recent screens are revealed; switching type clears the search. Existing routes, data validation, scoring and authorization remain unchanged. Responsive layout and accessible buttons are included.
+- Updated existing browser suites and screenshot paths to follow the type-first interaction rather than directly clicking formerly visible domain tiles. Added explicit tests of initial hiding, switching, scoped search, recent screens and mobile geometry. Local syntax, static and source identity checks passed; tracked preview and Cloudflare build succeeded. Browser execution locally is blocked because Chromium's underlying binary is unavailable; CI must verify this exact candidate before release.

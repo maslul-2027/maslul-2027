@@ -51,8 +51,10 @@ const srv=http.createServer((req,res)=>{
   ok('home aggregate insights do not expose individual names');
   await o.page.locator('.v3-actions .v3-action-main').click();
   await o.page.waitForFunction(()=>location.hash==='#/entry');
-  await o.page.waitForSelector('.eh-tile');
-  assert.ok(await o.page.locator('.eh-tile').count()>=8);
+  await o.page.waitForSelector('#ehTypeGroup');
+  assert.equal(await o.page.locator('.eh-tile:visible').count(),0);
+  await o.page.click('#ehTypeGroup'); const groupCount=await o.page.locator('.eh-g:visible').count();
+  await o.page.click('#ehTypePersonal'); assert.ok(groupCount+await o.page.locator('.eh-p:visible').count()>=8);
   const retired=await o.page.locator('[data-entry=rdy-g],[data-entry=rdy-p],[data-entry=evt-p]').count();
   assert.equal(retired,0);
   await o.page.locator('.tab[data-go=more]').click();

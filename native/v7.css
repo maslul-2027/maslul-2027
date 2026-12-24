@@ -417,3 +417,13 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .daily-weather-value{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0;min-height:36px}
 #view .daily-temp{font-size:30px;font-variant-numeric:tabular-nums}
 @media(max-width:300px){#view .daily-weather-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Entry begins with an explicit scope choice; no duplicated form or new entry permission. */
+#view .eh-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:4px 14px}
+#view .eh-type{display:flex;align-items:center;gap:12px;border:1px solid var(--v6-line);border-radius:14px;background:#fff;padding:14px;min-height:84px;text-align:start;min-width:0}
+#view .eh-type.active{border-color:#8d213d;background:#fff5f7;box-shadow:0 0 0 1px #8d213d inset}
+#view .eh-type-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;color:#8d213d;background:#f8edf0;border-radius:10px}
+#view .eh-type-text{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+#view .eh-type-text small{color:#68727a;font-size:12px;white-space:normal}
+#view .eh-step[hidden],#view .eh-sec[hidden]{display:none!important}
+@media(max-width:370px){#view .eh-type-grid{grid-template-columns:minmax(0,1fr)}#view .eh-type{min-height:68px}}

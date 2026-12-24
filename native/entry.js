@@ -34,23 +34,37 @@
     var nodes = [sectionHead('הזנות', 'בחרו פעולה קבוצתית או עדכון אישי')];
     if (viewer) { nodes.push(emptyBox('לחשבון צפייה אין הרשאת הזנה. אפשר לצפות בכרטיסי הלוחמים ובתובנות.')); mount('entry', nodes, 'הזנה'); return; }
     if (!items.length) { nodes.push(emptyBox('אין כרגע פעולות הזנה זמינות לחשבון זה.')); mount('entry', nodes, 'הזנה'); return; }
-    var search = h('input', { type: 'search', id: 'ehSearch', placeholder: 'חיפוש לפי מקצוע או פעולה', 'aria-label': 'חיפוש פעולות הזנה', autocomplete: 'off' });
-    var noMatch = h('p', { class: 'muted', id: 'ehNoMatch', role: 'status', hidden: true, text: 'לא נמצאה פעולה מתאימה.' });
-    nodes.push(h('div', { class: 'eh-search' }, [field('חיפוש פעולה', search), noMatch]));
+    var chosen='', search=h('input',{type:'search',id:'ehSearch',placeholder:'חיפוש בתחום שנבחר', 'aria-label':'חיפוש פעולות הזנה',autocomplete:'off'});
+    var noMatch=h('p',{class:'muted',id:'ehNoMatch',role:'status',hidden:true,text:'לא נמצאה פעולה מתאימה.'});
+    var searchWrap=h('div',{class:'eh-search eh-step',id:'ehSearchWrap',hidden:true},[field('חיפוש תחום',search),noMatch]);
     function tile(x, cls) { return h('button', { class: 'eh-tile ' + cls, type: 'button', id: 'eh_' + x.it.id, 'data-entry': x.it.id, onclick: function () { ehOpen(x.it, x.idx); } }, [h('span', { class: 'eh-ic', 'aria-hidden': 'true' }, [uiIcon(x.it.dom)]), h('span', { class: 'eh-tx' }, [h('strong', { text: x.it.name }), h('small', { text: x.it.desc })]), h('span', { class: 'arrow', 'aria-hidden': 'true', text: '←' })]); }
-    var recent = EH_RECENT.map(function (id) { return items.filter(function (x) { return x.it.id === id; })[0]; }).filter(Boolean);
-    if (recent.length) nodes.push(h('section', { 'aria-labelledby': 'ehRecH', class: 'eh-sec' }, [h('h2', { id: 'ehRecH', class: 'eh-h', text: 'נפתחו לאחרונה' }), h('div', { class: 'eh-chips' }, recent.map(function (x) { return h('button', { class: 'chip', type: 'button', 'data-recent': x.it.id, text: (x.it.kind === 'g' ? 'קבוצתית · ' : 'אישית · ') + x.it.name, onclick: function () { ehOpen(x.it, x.idx); } }); }))]));
-    var g = items.filter(function (x) { return x.it.kind === 'g'; }), p = items.filter(function (x) { return x.it.kind === 'p'; });
-    if (g.length) nodes.push(h('section', { 'aria-labelledby': 'ehGH', class: 'eh-sec' }, [h('h2', { id: 'ehGH', class: 'eh-h', text: 'הזנה קבוצתית' }), h('p', { class: 'muted eh-sub', text: 'פתיחת אירוע או הזנת תוצאות לכמה חניכים.' }), h('div', { class: 'eh-grid' }, g.map(function (x) { return tile(x, 'eh-g'); }))]));
-    if (p.length) nodes.push(h('section', { 'aria-labelledby': 'ehPH', class: 'eh-sec' }, [h('h2', { id: 'ehPH', class: 'eh-h', text: 'הזנה אישית' }), h('p', { class: 'muted eh-sub', text: 'תוצאה לחניך אחד או תיקון השתתפות באירוע קיים.' }), h('div', { class: 'eh-list' }, p.map(function (x) { return tile(x, 'eh-p'); }))]));
+    var g=items.filter(function(x){return x.it.kind==='g';}),p=items.filter(function(x){return x.it.kind==='p';}),groups={
+      g:h('section',{'aria-labelledby':'ehGH',class:'eh-sec',hidden:true},[h('h2',{id:'ehGH',class:'eh-h',text:'הזנה קבוצתית'}),h('div',{class:'eh-grid'},g.map(function(x){return tile(x,'eh-g');}))]),
+      p:h('section',{'aria-labelledby':'ehPH',class:'eh-sec',hidden:true},[h('h2',{id:'ehPH',class:'eh-h',text:'הזנה אישית'}),h('div',{class:'eh-list'},p.map(function(x){return tile(x,'eh-p');}))])
+    };
+    function kindButton(kind,id,title,sub,icon,available){return h('button',{class:'eh-type',id:id,type:'button',disabled:!available,'aria-pressed':'false',onclick:function(){choose(kind);}},[h('span',{class:'eh-type-icon','aria-hidden':'true'},[uiIcon(icon)]),h('span',{class:'eh-type-text'},[h('strong',{text:title}),h('small',{text:sub})])]);}
+    var gb=kindButton('g','ehTypeGroup','קבוצתית','אירוע או תוצאות למספר חניכים','people',g.length),pb=kindButton('p','ehTypePersonal','אישית','חניך אחד או תיקון השתתפות','entry',p.length);
+    var types=h('div',{class:'eh-type-grid',role:'group','aria-label':'סוג הזנה'},[gb,pb]);
+    var recWrap=h('section',{'aria-labelledby':'ehRecH',class:'eh-sec',hidden:true},[h('h2',{id:'ehRecH',class:'eh-h',text:'נפתחו לאחרונה'}),h('div',{class:'eh-chips',id:'ehRecentList'})]);
+    nodes.push(types,searchWrap,recWrap,groups.g,groups.p);
+    function choose(kind){
+      chosen=kind;gb.setAttribute('aria-pressed',String(kind==='g'));pb.setAttribute('aria-pressed',String(kind==='p'));
+      gb.classList.toggle('active',kind==='g');pb.classList.toggle('active',kind==='p');
+      search.value='';searchWrap.hidden=false;
+      var recent=EH_RECENT.map(function(id){return items.find(function(x){return x.it.id===id&&x.it.kind===kind;});}).filter(Boolean);
+      recWrap.querySelector('#ehRecentList').replaceChildren.apply(recWrap.querySelector('#ehRecentList'),recent.map(function(x){return h('button',{class:'chip',type:'button','data-recent':x.it.id,text:x.it.name,onclick:function(){ehOpen(x.it,x.idx);}});}));
+      recWrap.hidden=!recent.length;paint();
+    }
+    function norm(q) { return String(q || '').toLowerCase().replace(/[״׳\u0022\u0027–־-]/g, '').trim(); }
+    function paint(){
+      var words=norm(search.value).split(/\s+/).filter(Boolean),count=0;
+      items.forEach(function(x){var label=norm(x.it.name+' '+x.it.desc+' '+(x.it.dom==='fitness'?'כושר כשג':x.it.dom==='marches'?'מסע מסעות':'')),yes=x.it.kind===chosen&&words.every(function(w){return label.includes(w);});var btn=groups[x.it.kind].querySelector('#eh_'+x.it.id);if(btn)btn.hidden=!yes;if(yes)count++;});
+      groups.g.hidden=chosen!=='g'||!count;groups.p.hidden=chosen!=='p'||!count;
+      noMatch.hidden=!chosen||count>0;
+      recWrap.hidden=!chosen||!!words.length||!recWrap.querySelector('[data-recent]');
+    }
+    search.addEventListener('input',paint);
     nodes.push(h('div', { class: 'btns' }, [h('button', { class: 'secondary', type: 'button', id: 'ehMore', text: 'לתובנות, לדוחות ולטופס הקליטה', onclick: function () { go('more'); } })]));
     mount('entry', nodes, 'הזנה');
-    function norm(q) { return String(q || '').toLowerCase().replace(/[״׳\u0022\u0027–־-]/g, '').trim(); }
-    search.addEventListener('input', function () {
-      var words = norm(search.value).split(/\s+/).filter(Boolean), count = 0;
-      items.forEach(function (x) { var label = norm(x.it.name + ' ' + x.it.desc + ' ' + (x.it.dom === 'fitness' ? 'כושר כשג' : x.it.dom === 'marches' ? 'מסע מסעות' : '')); var yes = words.every(function (w) { return label.includes(w); }); var btn = document.getElementById('eh_' + x.it.id); if (btn) btn.hidden = !yes; if (yes) count++; });
-      document.querySelectorAll('#view .eh-sec').forEach(function (sec) { var tiles = Array.from(sec.querySelectorAll('.eh-tile')); sec.hidden = tiles.length ? !tiles.some(function (t) { return !t.hidden; }) : !!words.length; });
-      noMatch.hidden = count > 0;
-    });
   }
   window.EntryHub = EntryHub;
