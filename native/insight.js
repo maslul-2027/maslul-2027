@@ -464,11 +464,17 @@
     return d.build();
   }
   function PeriodicInsight(){
-    var cid=S.course.id, course=S.course.name, from=h('input',{id:'periodFrom',type:'date'}), to=h('input',{id:'periodTo',type:'date'}), by=h('select',{id:'periodBy'},[h('option',{value:'team',text:'צוותים'}),h('option',{value:'department',text:'מחלקות'})]), chosen=PERIOD_DOMAINS.map(function(x){return x[0];}), box=h('div',{id:'periodResult','aria-live':'polite'}), msg=h('div',{role:'alert'}), serial=0;
-    var checks=h('div',{class:'period-domains'},PERIOD_DOMAINS.map(function(x){var cb=h('input',{type:'checkbox',id:'period_'+x[0]});cb.checked=true;cb.addEventListener('change',function(){chosen=PERIOD_DOMAINS.filter(function(a){return $('#period_'+a[0]).checked;}).map(function(a){return a[0];});invalidate();});return h('label',{for:cb.id},[cb,h('span',{text:x[1]})]);}));
+    var cid=S.course.id, course=S.course.name, from=h('input',{id:'periodFrom',type:'date'}), to=h('input',{id:'periodTo',type:'date'}), by=h('select',{id:'periodBy'},[h('option',{value:'team',text:'צוותים'}),h('option',{value:'department',text:'מחלקות'})]), box=h('div',{id:'periodResult','aria-live':'polite'}), msg=h('div',{id:'periodError',role:'alert'}), serial=0;
+    var count=h('span',{id:'periodDomainCount',class:'muted','aria-live':'polite'}), controls=[];
+    var checks=h('div',{class:'period-domains'},PERIOD_DOMAINS.map(function(x){var cb=h('input',{type:'checkbox',id:'period_'+x[0]});controls.push({key:x[0],element:cb});cb.checked=true;cb.addEventListener('change',function(){updateCount();invalidate();});return h('label',{for:cb.id},[cb,h('span',{text:x[1]})]);}));
+    function selection(){return controls.filter(function(c){return c.element.checked;}).map(function(c){return c.key;});}
+    function updateCount(){count.textContent='נבחרו '+selection().length+' מתוך '+controls.length;}
+    function selectDomains(value){controls.forEach(function(c){c.element.checked=value;});updateCount();invalidate();}
+    updateCount();
     var run=h('button',{type:'button',id:'periodLoad',class:'primary',text:'הצגת הדוח',onclick:load});
     function invalidate(){serial++;run.disabled=false;box.replaceChildren(emptyBox('המסננים השתנו. לחצו על הצגת הדוח לקבלת נתונים מעודכנים.'));msg.textContent='';}
     [from,to,by].forEach(function(x){x.addEventListener('change',invalidate);});
+    [from,to].forEach(function(x){x.addEventListener('input',invalidate);});
     function preset(n){var end=new Date(), start=new Date(end.getFullYear(),end.getMonth(),end.getDate()-(n-1)),iso=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};from.value=iso(start);to.value=iso(end);invalidate();}
     function table(head,rows){return h('details',{class:'in-det period-detail'},[h('summary',{text:'טבלת נתונים'}),h('table',{class:'in-table'},[h('thead',{},[h('tr',{},head.map(function(x){return h('th',{scope:'col',text:x});}))]),h('tbody',{},rows.map(function(r){return h('tr',{},r.map(function(v){return h('td',{text:ciCell(v)});}));}))])]);}
     function bars(b,max){return h('div',{class:'ci-coverage'},b.items.map(function(x){return h('div',{class:'ci-cov-row'},[h('div',{class:'ci-cov-label'},[h('b',{text:x.label}),h('span',{text:periodValue(x.value,b)})]),h('div',{class:'ci-cov-track','aria-hidden':'true'},[h('i',{style:'width:'+Math.max(0,Math.min(100,100*x.value/max))+'%'})])]);}));}
@@ -483,12 +489,13 @@
       box.append(h('p',{class:'muted',text:'מבוסס על החניכים הפעילים כיום; חודשי הקצה בטווח עשויים להיות חלקיים. אין מידע אישי או דירוג. כשירות והסמכות: בתמונת המצב הנוכחית.'}));
     }
     function load(){
-      if(!from.value||!to.value||from.value>to.value||!chosen.length){msg.textContent='בחרו תאריך התחלה, תאריך סיום תקין ותחום אחד לפחות.';msg.className='msg err';return;}
-      var seq=++serial, spec={from:from.value,to:to.value,by:by.value,periodic:true}, selected=chosen.slice();msg.textContent='';run.disabled=true;box.replaceChildren(skeleton(3));
+      var selected=selection();
+      if(!from.value||!to.value||from.value>to.value||!selected.length){msg.textContent='בחרו תאריך התחלה, תאריך סיום תקין ותחום אחד לפחות.';msg.className='msg err';return;}
+      var seq=++serial, spec={from:from.value,to:to.value,by:by.value,periodic:true};msg.textContent='';run.disabled=true;box.replaceChildren(skeleton(3));
       function current(){return seq===serial&&box.isConnected&&S.course&&S.course.id===cid;}
       api('reports.preview',{courseId:cid,spec:spec},'fresh').then(function(r){if(!current())return;run.disabled=false;if(!r.ok){box.replaceChildren(errBox(r,load));return;}var m=periodModel(r.data.data,spec,selected,course);paint(m);}).catch(function(){if(current()){run.disabled=false;box.replaceChildren(errBox({message:'הדוח לא נטען. נסו שוב.'},load));}});
     }
-    mount('more',[h('button',{class:'back',type:'button',text:'→ חזרה לתובנות',onclick:function(){go('insight');}}),h('h1',{class:'page',text:'דוח תקופתי'}),h('div',{class:'card period-filters',style:'display:block'},[h('div',{class:'period-presets'},[h('button',{class:'secondary',type:'button',text:'30 ימים אחרונים',onclick:function(){preset(30);}}),h('button',{class:'secondary',type:'button',text:'90 ימים אחרונים',onclick:function(){preset(90);}})]),h('div',{class:'be-two'},[field('מתאריך',from),field('עד תאריך',to)]),field('השוואה לפי',by),h('p',{text:'בחרו תחומים'}),checks,msg,run]),box],'דוח תקופתי');
+    mount('more',[h('button',{class:'back',type:'button',text:'→ חזרה לתובנות',onclick:function(){go('insight');}}),h('h1',{class:'page',text:'דוח תקופתי'}),h('div',{class:'card period-filters',style:'display:block'},[h('div',{class:'period-presets'},[h('button',{class:'secondary',type:'button',text:'30 ימים אחרונים',onclick:function(){preset(30);}}),h('button',{class:'secondary',type:'button',text:'90 ימים אחרונים',onclick:function(){preset(90);}})]),h('div',{class:'be-two'},[field('מתאריך',from),field('עד תאריך',to)]),field('השוואה לפי',by),h('p',{text:'בחרו תחומים'}),h('div',{class:'period-domain-actions'},[h('button',{type:'button',class:'secondary',id:'periodSelectAll',text:'בחירת כל התחומים',onclick:function(){selectDomains(true);}}),h('button',{type:'button',class:'secondary',id:'periodClearAll',text:'ניקוי בחירת תחומים',onclick:function(){selectDomains(false);}}),count]),checks,msg,run]),box],'דוח תקופתי');
   }
   function CourseInsight(cat0, fromReports) {
     var body = courseReportPanel(cat0, fromReports, false);
