@@ -128,7 +128,14 @@ async function route(request, env, now) {
     }
     const rosterGuard=Object.prototype.hasOwnProperty.call(eargs,'expectedRoster');
     if(rosterGuard&&(!['attendance.create','marches.create'].includes(method)||!Array.isArray(eargs.expectedRoster)||eargs.expectedRoster.length>1000||new Set(eargs.expectedRoster).size!==eargs.expectedRoster.length||eargs.expectedRoster.some(x=>typeof x!=='string'||!x||x.length>100)))throw new AuthError('INVALID','רשימת אישור משתתפים לא תקינה.');
+    const qualGuard=Object.prototype.hasOwnProperty.call(eargs,'expectedQualification');
+    const qg=eargs.expectedQualification;
+    if(qualGuard&&(method!=='qual.update'||!qg||typeof qg!=='object'||Array.isArray(qg)||Object.keys(qg).length!==2||![qg.qualificationId,qg.soldierId,eargs.courseId,eargs.id,eargs.expected_updated_at].every(v=>typeof v==='string'&&v.length>0&&v.length<=100)))throw new AuthError('INVALID','אישור שיוך הסמכה לא תקין.');
     const r = await transaction(db, method, [], () => {
+      if(qualGuard){
+        const ident=identOf(ctx),cid=eargs.courseId, q=callEngine(ident,em,'qual.list',{courseId:cid}),s=callEngine(ident,em,'soldiers.list',{courseId:cid,opts:{}}),a=callEngine(ident,em,'qual.assignments',{courseId:cid,opts:{qualificationId:qg.qualificationId,soldierId:qg.soldierId}});
+        if(!q.ok||!s.ok||!a.ok||!q.data.some(x=>x.active&&x.id===qg.qualificationId)||!s.data.some(x=>x.active&&x.id===qg.soldierId&&x.record_status!=='cancelled')||!a.data.some(x=>!x.excluded&&x.id===eargs.id&&x.soldier_id===qg.soldierId))return {out:{ok:false,code:'CONFLICT',message:'שיוך ההסמכה או ההרשאה השתנו. לא בוצע עדכון.'},abort:true};
+      }
       if(rosterGuard){const d=eargs.data||{}, actual=entryFormRoster(identOf(ctx),em,eargs.courseId,d.scope_type,d.scope_id), expected=new Set(eargs.expectedRoster);
         if(!actual||actual.length!==expected.size||actual.some(x=>!expected.has(x)))return {out:{ok:false,code:'CONFLICT',message:'רשימת המשתתפים או התחולה השתנו לפני השמירה. יש לבדוק מחדש, לא נשמר אירוע.'},abort:true};}
       return {out:callEngine(identOf(ctx), em, method, eargs, env.FITNESS_SYNTHETIC_DRAFT === '1')};

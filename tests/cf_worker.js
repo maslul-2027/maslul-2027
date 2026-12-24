@@ -483,6 +483,34 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     const fin=await A.c.api('marches.list',{courseId:cid,opts:{marchId:first.data.march.id,includeRoster:true}});assert.ok(fin.ok&&fin.data.length===1);assert.equal(fin.data[0].roster.length,roster.length);assert.equal(fin.data[0].roster.filter(r=>!r.present).length,1);
     assert.ok((await post(A.c,'clear',{...a,revision:aa.revision})).ok);assert.deepEqual((await post(A.c,'load',m)).draft,march);assert.ok((await post(A.c,'clear',{...m,revision:mm.revision})).ok);
   });
+  await T('QUALIFICATION DRAFT: separate definitions, assignment/role scope, stale final guard and exact canonical history',async()=>{
+    const post=(f,m,b)=>f('POST','/api/draft/'+m,b), roster=(await admin.api('soldiers.list',{courseId:cid})).data,own=roster.find(s=>s.active&&s.team_id===t1.id),other=roster.find(s=>s.active&&s.team_id===t2.id);
+    const define=async(name,ids)=>{const r=await admin.api('qual.define',{courseId:cid,data:{name:'Synthetic qualification '+name+stamp,completion_terms:'Synthetic test only',scope_type:'individual',soldier_ids:ids}});assert.ok(r.ok,JSON.stringify(r));return r.data.qualification.id;};
+    const q1=await define('one',[own.id,other.id]),q2=await define('two',[own.id]);
+    const list=async(f,q)=>(await f.api('qual.assignments',{courseId:cid,opts:{qualificationId:q}})).data;
+    const a=(await list(A.c,q1))[0], b=(await list(A.c,q2))[0], foreign=(await list(admin,q1)).find(x=>x.soldier_id===other.id);assert.equal(a.soldier_id,own.id);
+    const base=q=>({courseId:cid,domain:'qual/'+q}), row=x=>({id:x.soldier_id,base:String(x.updated_at),vals:{assignment_id:x.id,prior_status:x.status,prior_date:x.completion_date||''}}), make=(q,x)=>({shared:{qualification_id:q,status:'completed',completion_date:'2090-02-10',confirmed:'0'},reason:'Synthetic',rows:[row(x)]});
+    const d1=make(q1,a),d2=make(q2,b);
+    assert.equal((await post(V.c,'load',base(q1)))._status,403);
+    assert.equal((await post(A.c,'load',base('missing')))._status,403);
+    assert.equal((await post(A.c,'save',{...base(q1),draft:make(q1,foreign),revision:''}))._status,403);
+    assert.equal((await post(A.c,'save',{...base(q1),draft:d2,revision:''}))._status,403);
+    assert.equal((await post(A.c,'save',{...base(q1),draft:make(q1,b),revision:''}))._status,403);
+    const s1=await post(A.c,'save',{...base(q1),draft:d1,revision:''}),s2=await post(A.c,'save',{...base(q2),draft:d2,revision:''});assert.ok(s1.ok&&s2.ok,JSON.stringify([s1,s2]));
+    assert.deepEqual((await post(A.c,'load',base(q1))).draft,d1);assert.deepEqual((await post(A.c,'load',base(q2))).draft,d2);assert.equal((await post(admin,'load',base(q1))).draft,null);assert.equal((await post(B.c,'load',base(q1))).draft,null);
+    assert.deepEqual((await list(A.c,q1))[0],a,'draft cannot write canonical assignment or history');
+    const patch={status:'completed',completion_date:'2090-02-10'},arg={courseId:cid,id:a.id,patch,expected_updated_at:a.updated_at,reason:'Synthetic',expectedQualification:{qualificationId:q1,soldierId:own.id}};
+    assert.equal((await A.c.api('qual.update',{...arg,expectedQualification:{qualificationId:q2,soldierId:own.id}})).code,'CONFLICT');
+    assert.ok(!(await C.c.api('qual.update',arg)).ok);
+    const confirmed={...d1,shared:{...d1.shared,confirmed:'1'}},c=await post(A.c,'save',{...base(q1),draft:confirmed,revision:s1.revision});assert.ok(c.ok);
+    const update=await A.c.api('qual.update',arg);assert.ok(update.ok,JSON.stringify(update));const final=(await list(A.c,q1))[0];assert.equal(final.status,'completed');assert.equal(final.completion_date,patch.completion_date);assert.equal(final.history.length,a.history.length+1);
+    assert.deepEqual((await post(A.c,'load',base(q1))).draft,confirmed,'stable base is retained across confirmation/reload');
+    const stale=await A.c.api('qual.update',{...arg,patch:{status:'in_progress'}});assert.equal(stale.code,'CONFLICT');assert.deepEqual((await list(A.c,q1))[0],final);
+    assert.ok((await post(A.c,'clear',{...base(q1),revision:c.revision})).ok);assert.deepEqual((await post(A.c,'load',base(q2))).draft,d2);
+    assert.ok((await admin.api('qual.setActive',{id:q2,active:false,reason:'Synthetic'})).ok);
+    assert.equal((await post(A.c,'load',base(q2)))._status,403);
+    assert.equal((await A.c.api('qual.update',{...arg,id:b.id,expected_updated_at:b.updated_at,expectedQualification:{qualificationId:q2,soldierId:own.id}})).code,'CONFLICT');
+  });
   await T('PERIOD REPORT: exact date window, domain data, team comparison and no private record rows',async()=>{
     const args={courseId:cid,spec:{periodic:true,by:'team',from:'2090-01-01',to:'2090-01-31'}};
     const r=await admin.api('reports.preview',args);assert.ok(r.ok,JSON.stringify(r).slice(0,200));const d=r.data.data;

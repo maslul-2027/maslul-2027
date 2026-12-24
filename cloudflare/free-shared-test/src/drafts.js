@@ -31,12 +31,23 @@ function formValid(d,dom,scopes,roster){
   const ids=new Set(roster.filter(s=>s.active&&s.record_status!=='cancelled'&&(t==='course'||t==='department'&&s.department_id===k||t==='team'&&s.team_id===k)).map(s=>s.id));
   return d.rows.length===ids.size&&d.rows.every(r=>ids.has(r.id)&&r.base===''&&Object.keys(r.vals).length===1&&['0','1'].includes(r.vals.absent));
 }
+// Qualification drafts are keyed to an actual active definition, with each selected
+// soldier bound to their authorized live assignment. The saved base is NOT rebased
+// to a newer timestamp: the final canonical update must enforce optimistic concurrency.
+function qualValid(d,qid,assignments){
+  const keys=['qualification_id','status','completion_date','confirmed'];
+  if(Object.keys(d.shared).length!==keys.length||!keys.every(k=>typeof d.shared[k]==='string')||d.shared.qualification_id!==qid||!['pending','in_progress','completed'].includes(d.shared.status)||!['0','1'].includes(d.shared.confirmed)||!(d.shared.completion_date===''||/^\d{4}-\d{2}-\d{2}$/.test(d.shared.completion_date)))return false;
+  if(d.shared.confirmed==='1'&&(!d.rows.length||d.shared.status==='completed'&&!d.shared.completion_date))return false;
+  const bySoldier=new Map(assignments.filter(a=>!a.excluded&&a.record_status==='active').map(a=>[a.soldier_id,a]));
+  return d.rows.every(r=>{const a=bySoldier.get(r.id);return a&&r.base.length>0&&Object.keys(r.vals).length===3&&r.vals.assignment_id===a.id&&['pending','in_progress','completed'].includes(r.vals.prior_status)&&typeof r.vals.prior_date==='string';});
+}
 export async function entryDraft(db,auth,ctx,body,path,now) {
   if(!['admin','commander','user'].includes(ctx.role))throw new AuthError('FORBIDDEN','חשבון צפייה בלבד.');
   const cid=body.courseId, dom=body.domain;
   const form=FORM_DOMAINS.has(dom);
+  const qual=typeof dom==='string'&&/^qual\/([A-Za-z0-9_-]{1,100})$/.exec(dom);
   const event=typeof dom==='string'&&/^mk\/([A-Za-z0-9_-]{1,100})$/.exec(dom);
-  if(typeof cid!=='string'||!cid||cid.length>100||(!DOMAINS.has(dom)&&!event&&!form))throw invalid();
+  if(typeof cid!=='string'||!cid||cid.length>100||(!DOMAINS.has(dom)&&!event&&!form&&!qual))throw invalid();
   if(ctx.role!=='admin'&&!ctx.courseIds.includes(cid))throw new AuthError('FORBIDDEN','אין הרשאה לקורס.');
   const mode=path.slice('/api/draft/'.length), expected=body.revision;
   if(mode!=='load'&&!(expected===''||typeof expected==='string'&&/^[A-Za-z0-9_-]{22}$/.test(expected)))throw invalid();
@@ -44,13 +55,14 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
   const ident={userId:ctx.userId,role:ctx.role==='admin'?'admin':'commander',name:ctx.name,courseIds:ctx.courseIds};
   const em=await engineEmail(ctx.userId);
   // Ask the SAME engine and scope rules as the actual entry screens.
-  const {out,versions}=await transaction(db,'entryDraft.scope',['Courses','Soldiers','CommanderAssignments','Departments','Teams',...(event?['MarksmanshipEvents']:[])],()=>{
+  const {out,versions}=await transaction(db,'entryDraft.scope',['Courses','Soldiers','CommanderAssignments','Departments','Teams',...(event?['MarksmanshipEvents']:[]),...(qual?['Qualifications','QualificationAssignments']:[])],()=>{
     const courses=callEngine(ident,em,'courses.list',{}), s=callEngine(ident,em,'soldiers.list',{courseId:cid,opts:{}});
     const events=event?callEngine(ident,em,'mk.list',{courseId:cid,opts:{events:true}}):null;
     const scopes=form?entryFormScopes(ident,em,cid):[];
-    return {out:{active:courses.ok&&courses.data.some(c=>c.id===cid&&c.status==='active'),s,scopes,eventAllowed:!event||!!(events.ok&&events.data.some(e=>e.id===event[1]))}};
+    const qs=qual?callEngine(ident,em,'qual.list',{courseId:cid}):null, qa=qual?callEngine(ident,em,'qual.assignments',{courseId:cid,opts:{qualificationId:qual[1]}}):null;
+    return {out:{active:courses.ok&&courses.data.some(c=>c.id===cid&&c.status==='active'),s,scopes,qualAllowed:!qual||!!(qs.ok&&qs.data.some(q=>q.id===qual[1]&&q.active)&&qa.ok),assignments:qa&&qa.ok?qa.data:[],eventAllowed:!event||!!(events.ok&&events.data.some(e=>e.id===event[1]))}};
   },{readOnly:true});
-  if(!out.active||!out.s.ok||!out.eventAllowed)throw new AuthError('FORBIDDEN','אין הרשאת הזנה בקורס.');
+  if(!out.active||!out.s.ok||!out.eventAllowed||!out.qualAllowed)throw new AuthError('FORBIDDEN','אין הרשאת הזנה בקורס.');
   const allowed=new Set(out.s.data.filter(s=>s.active&&s.record_status!=='cancelled').map(s=>s.id));
   if(!allowed.size&&ctx.role!=='admin')throw new AuthError('FORBIDDEN','אין חניכים פעילים בהיקף ההרשאה.');
   const args=[ctx.userId,cid,dom], aad='entry-draft-v1|'+JSON.stringify(args);
@@ -64,7 +76,7 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
       const [, ,result]=await db.batch([session,guard,current]);
       const r=result.results[0];if(!r)return {revision:'',draft:null};
       const d=await decode(r);
-      if(d.rows.some(x=>!allowed.has(x.id))||form&&!formValid(d,dom,out.scopes,out.s.data))return {revision:r.revision,draft:null,scopeChanged:true,...(form?{confirmationPending:d.shared.confirmed==='1'}:{})};
+      if(d.rows.some(x=>!allowed.has(x.id))||form&&!formValid(d,dom,out.scopes,out.s.data)||qual&&!qualValid(d,qual[1],out.assignments))return {revision:r.revision,draft:null,scopeChanged:true,...(form||qual?{confirmationPending:d.shared.confirmed==='1'}:{})};
       return {revision:r.revision,draft:d,expiresAt:r.expires_at};
     }
     const cas=db.prepare("SELECT CASE WHEN COALESCE((SELECT revision FROM entry_drafts WHERE user_id=?1 AND course_id=?2 AND domain=?3 AND expires_at>?4),'')=?5 THEN 1 ELSE abs(-9223372036854775808) END").bind(...args,now,expected);
@@ -74,6 +86,7 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
     }
     const d=validate(body.draft);
     if(event&&d.shared.event_id!==event[1])throw invalid();
+    if(qual&&!qualValid(d,qual[1],out.assignments))throw new AuthError('FORBIDDEN','שיוכי ההסמכה אינם זמינים בהיקף ההרשאה.');
     if(form&&!formValid(d,dom,out.scopes,out.s.data))throw new AuthError('FORBIDDEN','תחולת הטיוטה או רשימת המשתתפים השתנו. יש לבדוק מחדש.');
     if(d.rows.some(x=>!allowed.has(x.id)))throw new AuthError('FORBIDDEN','טיוטה כוללת חניך מחוץ להיקף ההרשאה.');
     const revision=randToken(16), box=await seal(auth.pepper,aad,new TextEncoder().encode(JSON.stringify(d)));
