@@ -15,5 +15,7 @@ CREATE INDEX IF NOT EXISTS intake_course_state ON intake (course_id, state, expi
 CREATE TABLE IF NOT EXISTS intake_groups (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, course_id TEXT NOT NULL, department_id TEXT NOT NULL, team_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','revoked')), expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL, reviewed_at INTEGER, reviewed_by TEXT);
 CREATE INDEX IF NOT EXISTS intake_groups_course_state ON intake_groups (course_id, state, expires_at);
 CREATE TABLE IF NOT EXISTS intake_group_claims (group_id TEXT NOT NULL, identity_hash TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE, PRIMARY KEY (group_id, identity_hash));
-INSERT OR IGNORE INTO schema_version (id, v) VALUES (1, 3);
-UPDATE schema_version SET v = 3 WHERE id = 1 AND v < 3;
+CREATE TABLE IF NOT EXISTS entry_drafts (user_id TEXT NOT NULL, course_id TEXT NOT NULL, domain TEXT NOT NULL, revision TEXT NOT NULL, box TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(user_id,course_id,domain));
+CREATE INDEX IF NOT EXISTS entry_drafts_exp ON entry_drafts (expires_at);
+INSERT OR IGNORE INTO schema_version (id, v) VALUES (1, 4);
+UPDATE schema_version SET v = 4 WHERE id = 1 AND v < 4;

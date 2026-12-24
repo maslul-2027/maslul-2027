@@ -78,6 +78,28 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     const r = await P2.evaluate(() => window.appClient.api('soldiers.list', { courseId: window.__app.state.course.id, opts: {} })); assert.equal(r.ok, false); await P2.waitForSelector('#auEmail', { timeout: 15000 });  // the app signs itself out and shows the login screen
     await P2.waitForTimeout(300); await fill(P2, '#auEmail', CMD); await fill(P2, '#auCode', cmdAcc); await P2.click('#auGo'); await P2.waitForSelector('#auMsg:not(:empty)'); assert.equal(await P2.locator('nav.nav').isVisible().catch(() => false), false); await P2.screenshot({ path: path.join(OUT, '08_revoked.png') }); });
   await T('B9 group intake: one link in existing mobile app, two anonymous contexts on 320–768px, replay, manager review, real cards and reload', async()=>{await require('./lib/cf_intake_browser.js')(browser,P1,BASE);});
+  await T('B9b encrypted group-entry draft survives reload, explicit final save, canonical read-back',async()=>{
+    await ready(P1);const cid=await P1.evaluate(()=>window.__app.state.course.id), date='2026-12-29';
+    const type=(await P1.evaluate(c=>window.appClient.api('navtypes.list',{courseId:c}),cid)).data.find(x=>x.active);
+    const person=(await P1.evaluate(c=>window.appClient.api('soldiers.list',{courseId:c}),cid)).data.find(x=>x.active);
+    await P1.goto(BASE+'/#/d/nav');await P1.waitForSelector('button:has-text("הזנה קבוצתית")');await P1.click('button:has-text("הזנה קבוצתית")');
+    await P1.selectOption('#be_navigation_type_id',type.id);await P1.fill('#be_test_date',date);await P1.fill('#be_distance_km','5');await P1.fill('#be_points_total','10');
+    const cell='#be_'+person.id+'_plan_score';await P1.fill(cell,'4');await P1.waitForFunction(()=>document.querySelector('#beDraftStatus').textContent.includes('טיוטה נשמרה בשרת'));
+    const before=await P1.evaluate(([c,t,d])=>window.appClient.api('nav.list',{courseId:c,typeId:t,from:d,to:d}),[cid,type.id,date]);assert.equal(before.data.length,0);
+    await P1.reload();await P1.waitForFunction(()=>document.querySelector('#beDraftStatus')?.textContent.includes('טיוטה שוחזרה'));
+    assert.equal(await P1.locator(cell).inputValue(),'4');assert.equal(await P1.locator('#be_test_date').inputValue(),date);assert.equal(await P1.locator('#be_distance_km').inputValue(),'5');
+    await P1.fill('#be_'+person.id+'_debrief_score','3');await P1.fill('#be_'+person.id+'_points_completed','7');await P1.click('#beSave');
+    await P1.waitForSelector('#beResult.msg.ok');await P1.waitForFunction(()=>/טיוטה נסגרה|אין טיוטה פתוחה/.test(document.querySelector('#beDraftStatus').textContent));
+    const after=await P1.evaluate(([c,t,d])=>window.appClient.api('nav.list',{courseId:c,typeId:t,from:d,to:d}),[cid,type.id,date]);assert.equal(after.data.filter(x=>x.soldier_id===person.id).length,1);
+  });
+  await T('B9c periodic report: real date/area selection, mobile layout, PDF file via audited export',async()=>{
+    await P1.goto(BASE+'/#/insight/period');await P1.waitForSelector('#periodFrom');await P1.fill('#periodFrom','2026-01-01');await P1.fill('#periodTo','2026-12-31');await P1.selectOption('#periodBy','team');
+    for(const d of ['fitness','marksmanship','exams','attendance','marches'])await P1.uncheck('#period_'+d);
+    await P1.click('#periodLoad');await P1.waitForSelector('#periodPdf',{timeout:30000});assert.ok((await P1.locator('#periodResult').innerText()).includes('ניווט'));
+    for(const width of [320,390,768]){await P1.setViewportSize({width,height:844});assert.ok(await P1.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'period report width '+width);}
+    const download=P1.waitForEvent('download',{timeout:30000});await P1.click('#periodPdf');const file=await download;assert.ok(file.suggestedFilename().endsWith('.pdf'));const fname=path.join(OUT,'periodic-synthetic.pdf');await file.saveAs(fname);assert.equal(fs.readFileSync(fname).subarray(0,5).toString(),'%PDF-');
+    await P1.setViewportSize({width:390,height:844});
+  });
   await T('B10 no page errors were thrown in either phone', async () => { assert.deepEqual(errs, [], JSON.stringify(errs).slice(0, 600)); });
   await browser.close(); if (local) await local.close(); console.log('CF BROWSER E2E (Chromium, 390x844, two contexts) TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('HARNESS ERROR', e); process.exit(2); });

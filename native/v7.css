@@ -389,3 +389,12 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .ci-metric-track i{display:block;height:100%;background:var(--v6-wine);border-radius:5px}
 #view .ci-metric-row[data-available=false] .ci-cov-label span{font-size:13px;font-weight:400;color:var(--v6-secondary)}
 @media(max-width:220px){#view .ci-metric-card{padding:6px}}
+/* Authenticated draft status and explicit final-save action. */
+.be-draft-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-block:8px 12px}
+.be-draft-strip #beDraftStatus{flex:1;min-width:140px;overflow-wrap:anywhere}
+.be-draft-strip button{min-height:44px;white-space:normal}
+.period-domains{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px 14px}
+.period-domains label{min-height:44px;display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--v6-line);border-radius:10px;overflow-wrap:anywhere}
+.period-domains input{width:20px;height:20px;min-height:20px;flex:0 0 auto;accent-color:var(--v6-accent,#8d213d)}
+.period-filters .be-two{min-width:0}
+#periodResult .in-table{width:100%;table-layout:fixed;overflow-wrap:anywhere}

@@ -1214,6 +1214,15 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .ci-metric-track i{display:block;height:100%;background:var(--v6-wine);border-radius:5px}
 #view .ci-metric-row[data-available=false] .ci-cov-label span{font-size:13px;font-weight:400;color:var(--v6-secondary)}
 @media(max-width:220px){#view .ci-metric-card{padding:6px}}
+/* Authenticated draft status and explicit final-save action. */
+.be-draft-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-block:8px 12px}
+.be-draft-strip #beDraftStatus{flex:1;min-width:140px;overflow-wrap:anywhere}
+.be-draft-strip button{min-height:44px;white-space:normal}
+.period-domains{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px 14px}
+.period-domains label{min-height:44px;display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--v6-line);border-radius:10px;overflow-wrap:anywhere}
+.period-domains input{width:20px;height:20px;min-height:20px;flex:0 0 auto;accent-color:var(--v6-accent,#8d213d)}
+.period-filters .be-two{min-width:0}
+#periodResult .in-table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
 
 </style></head><body><a class="skip-link" href="#view" onclick="event.preventDefault();document.getElementById('view').focus()">דילוג לתוכן</a><div class="app"><header class="top"><div class="brand" aria-label="מסלול 2027"><span class="v7-brandmark" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24" focusable="false"><path d="M5 19V5l7 9 7-9v14"/></svg></span><span class="v7-wordmark">מסלול<b>2027</b></span></div><span class="pill">DEMO · נתונים לדוגמה</span></header><p class="subtitle" id="ctx">פיילוט מסלול 2027 · סביבת תצוגה בלבד</p><div class="notice">זוהי הדגמה עצמאית ללא חיבור לנתוני הקורס. אין להזין מידע אישי או מבצעי.</div>
 <main id="view" class="screen" tabindex="-1"></main></div>
@@ -1964,7 +1973,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       forms: [{ t: 'עדכון הסמכה — קבוצתי', m: 'qual.update', screen: function () { BulkQual(); } }, { t: 'הגדרת הסמכה', admin: 1, m: 'qual.define', fields: function () { return [{ n: 'name', l: 'שם', req: 1 }, { n: 'completion_terms', l: 'תנאי השלמה', req: 1 }, { n: 'scope_type', l: 'תחולה', t: 'select', req: 1, o: [['course', 'כל הקורס'], ['individual', 'אישית']] }, { n: 'target_date', l: 'תאריך יעד', t: 'date' }]; } }] },
     notes: { title: 'הערות פרטיות', lists: [], forms: [{ t: 'הערה פרטית', m: 'notes.save', fields: function () { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'note_text', l: 'הערה', t: 'textarea', req: 1 }]; } }] },
     admin: { title: 'ניהול', lists: [{ h: 'משתמשים', m: 'users.list', a: function () { return {}; }, row: function (u) { return [u.display_name || u.email, (u.role === 'admin' ? 'מ״פ (מנהל)' : 'מפקד') + ' · ' + u.email]; } }, { h: 'קורסים', m: 'courses.list', a: function () { return {}; }, row: function (c) { return [c.name, c.status === 'archived' ? 'בארכיון' : 'פעיל']; } }],
-      forms: [{ t: 'משתמש חדש', admin: 1, m: 'users.add', fields: function () { return [{ n: 'email', l: 'אימייל', req: 1 }, { n: 'display_name', l: 'שם תצוגה', req: 1 }, { n: 'role', l: 'תפקיד', t: 'select', req: 1, o: [['commander', 'מפקד'], ['admin', 'מ״פ (מנהל)']] }]; }, build: function (x) { return { email: x.email, display_name: x.display_name, role: x.role, course_ids: x.role === 'commander' ? [S.course.id] : undefined }; }, raw: 1 }, { t: 'קורס חדש', admin: 1, m: 'courses.create', fields: function () { return [{ n: 'name', l: 'שם', req: 1 }, { n: 'start_date', l: 'תאריך פתיחה', t: 'date', req: 1 }]; }, build: function (x) { return { name: x.name, start_date: x.start_date }; }, raw: 1 }] }
+      forms: [{ t: 'משתמש חדש', admin: 1, m: 'users.add', fields: function () { return [{ n: 'email', l: 'אימייל', req: 1 }, { n: 'display_name', l: 'שם תצוגה', req: 1 }, { n: 'role', l: 'תפקיד', t: 'select', req: 1, o: [['commander', 'מפקד'], ['admin', 'מ״פ (מנהל)']] }]; }, build: function (x) { return { email: x.email, display_name: x.display_name, role: x.role, course_ids: x.role === 'commander' ? [S.course.id] : undefined }; }, raw: 1 }, { t: 'קורס חדש', admin: 1, m: 'courses.create', fields: function () { return [{ n: 'name', l: 'שם', req: 1 }, { n: 'start_date', l: 'תאריך פתיחה', t: 'date', req: 1 },{n:'structure',l:'מבנה הקורס',t:'select',req:1,default:'one_department_four',o:[['one_department_four','מחלקה אחת · ארבעה צוותי מפקדים'],['legacy','שתי מחלקות · שני צוותים בכל אחת']]}]; }, build: function (x) { return { name: x.name, start_date: x.start_date,structure:x.structure }; }, raw: 1 }] }
   };
 
   function kv(box, rows) { var dl = h('dl', { class: 'kv' }); rows.forEach(function (p) { dl.append(h('dt', { text: p[0] }), h('dd', { text: p[1] === null || p[1] === undefined || p[1] === '' ? '—' : String(p[1]) })); }); box.append(h('div', { class: 'card', style: 'display:block' }, [dl])); }
@@ -2078,7 +2087,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
         else if (fd.t === 'check') inp = h('input', { id: id2, type: 'checkbox', style: 'width:auto;min-height:24px' });
         else if (fd.t === 'multisoldier') { inp = h('div', { id: id2, role: 'group', 'aria-label': fd.l, style: 'max-height:240px;overflow:auto;border:1px solid #dce3e6;border-radius:13px;padding:6px 10px' }, soldiersOpts().map(function (o, k) { var cid = id2 + k; return h('div', { style: 'display:flex;gap:10px;align-items:center;min-height:44px' }, [h('input', { type: 'checkbox', id: cid, value: o[0], style: 'width:22px;min-height:22px' }), h('label', { for: cid, text: o[1], style: 'margin:0;font-weight:400;flex:1;min-height:44px;display:flex;align-items:center;cursor:pointer' })]); })); }
         else inp = h('input', { id: id2, type: fd.t === 'date' ? 'date' : fd.t === 'datetime' ? 'datetime-local' : fd.t === 'number' ? 'number' : 'text', step: fd.step || (fd.t === 'number' ? 'any' : null), placeholder: fd.ph || null, inputmode: fd.t === 'number' ? 'decimal' : null });
-        ins[fd.n] = inp; var w = field((fd.l || fd.n) + (fd.req ? ' *' : ''), inp); wraps[fd.n] = w; f.append(w); });
+        if(fd.default!==undefined)inp.value=fd.default;ins[fd.n] = inp; var w = field((fd.l || fd.n) + (fd.req ? ' *' : ''), inp); wraps[fd.n] = w; f.append(w); });
       var tf = ins.test_type_id, types = P['fitness.types'] || [];
       if (tf && fields.some(function (fd) { return fd.comp; })) { var sync = function () { var t = types.filter(function (x) { return x.id === tf.value; })[0], w = (t && t.weights) || {}; fields.forEach(function (fd) { if (fd.comp) wraps[fd.n].hidden = !(w[fd.n] > 0); }); }; tf.addEventListener('change', sync); sync(); }
       /* Keep the missing-trainee chooser in sync with the event scope. Unchecked = present by default.
@@ -2677,7 +2686,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
      Config-driven: each module supplies its shared fields, per-soldier columns, validation and the EXISTING API calls (create / record.edit / correction.request). No new routes, no schema change.
      Honest limits: the server has no optimistic-lock or uniqueness rule, so before every save the screen re-reads the saved results (reconcile) and refuses to overwrite a result somebody else
      changed meanwhile; the writes are one request per record (NOT atomic) — the screen reports exactly which records were saved and which failed, and retries only the failed ones.
-     Nothing sensitive is kept in browser storage: drafts live in memory only (a reload warns first). */
+     Nothing sensitive is kept in browser storage: Cloudflare TEST saves encrypted, scoped server drafts; other previews keep unsaved changes in memory. */
   var BULK = {};
   var bulkLeave = null;   // { dirty: fn } while a group-entry screen holds unsaved input
   function numParse(v) { var t = String(v === null || v === undefined ? '' : v).trim().replace(',', '.'); if (t === '') return { blank: true }; if (!/^-?\d+(\.\d+)?$/.test(t)) return { bad: true }; return { n: Number(t) }; }
@@ -2689,6 +2698,79 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
     var cid = S.course.id, sh = {}, rows = [], P = {}, existing = null, saving = false, loaded = false, loadSeq = 0, autoFill = {}, filt = { q: '', dep: '', team: '', st: 'all' }, reason = '';
     var progress = h('div', { class: 'be-progress', id: 'beProgress', role: 'status', 'aria-live': 'polite' }), list = h('div', { class: 'be-list', id: 'beList' }), summary = h('div', { id: 'beSummary', 'aria-live': 'polite' });
     var shHost = h('div', { class: 'be-shared', id: 'beShared' }), holder = h('div', {}, skeleton(3));
+    var lastEventKey='',lastShared={};
+    var draftEnabled=!!C.cf, draftReady=!draftEnabled, draftRevision='', draftSaved='', draftTimer=null, draftFlight=false, draftAgain=false, draftBlocked=false;
+    var draftStatus=h('div',{class:'muted',id:'beDraftStatus',role:'status','aria-live':'polite',text:draftEnabled?'טוען טיוטה…':'שינויים שלא אושרו נשמרים בזיכרון המסך בלבד.'});
+    function baseKey(r){return r.rec ? String(r.rec.id)+'|'+String(r.rec.updated_at||r.rec.version||'') : '';}
+    function snapshot(){
+      return {shared:shared(),reason:reason,rows:rows.filter(function(r){return !r.pending&&['new','edited','partial','invalid','failed'].includes(statusOf(r).k);}).map(function(r){
+        var v={};cfg.cols.forEach(function(c){v[c.n]=String(colVal(r,c));});return {id:r.s.id,base:baseKey(r),vals:v};
+      })};
+    }
+    function draftCall(mode,d){return C.gw('POST','/api/draft/'+mode,Object.assign({courseId:cid,domain:cfg.domain},d||{}));}
+    function scheduleDraft(){
+      if(!draftEnabled||!draftReady||draftBlocked||saving||!holder.isConnected)return;
+      clearTimeout(draftTimer);draftStatus.textContent='טיוטה ממתינה לשמירה…';
+      draftTimer=setTimeout(flushDraft,1000);
+    }
+    function flushDraft(){
+      if(!draftEnabled||!draftReady||draftBlocked||saving||!holder.isConnected)return;
+      if(draftFlight){draftAgain=true;return;}
+      var snap=snapshot(), raw=JSON.stringify(snap);
+      if(raw===draftSaved){draftStatus.textContent=draftRevision?'טיוטה נשמרה בשרת · טרם אושרה':'אין טיוטה פתוחה';return;}
+      var mode=snap.rows.length||snap.reason?'save':draftRevision?'clear':null;
+      if(!mode){draftSaved=raw;draftStatus.textContent='אין טיוטה פתוחה';return;}
+      // Never let an older request clear or overwrite a more recent revision.
+      draftFlight=true;paintProgress();
+      draftCall(mode,Object.assign({revision:draftRevision},mode==='save'?{draft:snap}:{})).then(function(r){
+        draftFlight=false;
+        if(!holder.isConnected)return;paintProgress();
+        if(r.ok){draftRevision=r.revision;draftSaved=raw;draftStatus.textContent=mode==='save'?'טיוטה נשמרה בשרת · טרם אושרה':'טיוטה נסגרה';}
+        else{draftStatus.textContent='הטיוטה לא נשמרה: '+msgOf(r);draftStatus.className='msg err';if(r.code==='CONFLICT'||r.code==='UNKNOWN_OUTCOME')draftBlocked=true;}
+        if(r.ok)draftStatus.className='muted';
+        if(draftAgain){draftAgain=false;scheduleDraft();}
+      });
+    }
+    function restoreDraft(){
+      if(!draftEnabled){lastShared=shared();lastEventKey=cfg.existingKey(lastShared);loadExisting().then(function(){refreshAll();applyFilter();});return;}
+      var controls=[].slice.call(shHost.querySelectorAll('input,select'));controls.forEach(function(e){e.disabled=true;});
+      draftCall('load').then(function(r){
+        if(!holder.isConnected)return;
+        var d=r.ok?r.draft:null;
+        if(r.ok){draftRevision=r.revision;draftSaved=d?JSON.stringify(d):'';}
+        else{draftBlocked=true;draftStatus.textContent='לא ניתן לטעון טיוטה: '+msgOf(r);draftStatus.className='msg err';}
+        if(d){cfg.shared.forEach(function(f){var el=$('#be_'+f.n);if(el&&typeof d.shared[f.n]==='string')el.value=d.shared[f.n];});reason=d.reason||'';$('#beReason').value=reason;}
+        loadExisting().then(function(){
+          if(!holder.isConnected)return;
+          lastShared=shared();lastEventKey=cfg.existingKey(lastShared);draftReady=true;controls.forEach(function(e){e.disabled=false;});
+          var conflicts=0;
+          if(d&&loaded){
+            d.rows.forEach(function(x){
+              var row=rows.find(function(rr){return rr.s.id===x.id;});if(!row){conflicts++;return;}
+              if(baseKey(row)!==x.base||(row.rec&&!row.editable)){
+                // An already committed matching value needs no replay; changed values are never overwritten.
+                if(!row.rec||!cfg.cols.every(function(c){return eqv(cv(c,colVal(row,c)),cv(c,x.vals[c.n]));}))conflicts++;
+                return;
+              }
+              cfg.cols.forEach(function(c){if(typeof x.vals[c.n]==='string'){row.vals[c.n]=x.vals[c.n];}});row.cells.forEach(function(x){x.inp.value=colVal(row,x.c);});row.touched=true;
+            });
+          }
+          if(d&&!loaded){draftBlocked=true;draftStatus.textContent='הטיוטה קיימת; לא ניתן לבדוק את התוצאות בשרת. פתחו את המסך מחדש.';draftStatus.className='msg err';}
+          else if(conflicts||r.scopeChanged){draftBlocked=true;draftStatus.textContent='לא שוחזרו נתונים ששונו בשרת או יצאו מההרשאה. הטיוטה המקורית לא נדרסה. יש לפתוח מחדש או לבטל אותה.';draftStatus.className='msg err';}
+          else if(r.ok){draftStatus.textContent=d?'טיוטה שוחזרה · טרם אושרה':'טיוטות נשמרות אוטומטית';draftSaved=JSON.stringify(snapshot());}
+          refreshAll();applyFilter();
+        });
+      });
+    }
+    function discardDraft(){
+      if(draftFlight){toast('ממתינים לסיום שמירת הטיוטה. נסו שוב.','err');return;}
+      dialog('ביטול טיוטה',[h('p',{text:'נתונים שטרם אושרו יימחקו. רשומות שכבר נשמרו לא ישתנו.'})],function(m){
+        clearTimeout(draftTimer);draftBlocked=true;
+        if(!draftEnabled){bulkLeave=null;go(location.hash.replace(/^#\//,''));return true;}
+        return draftCall('clear',{revision:draftRevision}).then(function(r){if(!r.ok){m.textContent=msgOf(r);m.className='msg err';return false;}bulkLeave=null;go(location.hash.replace(/^#\//,''));return true;});
+      },'ביטול טיוטה',true);
+    }
+
     mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(cfg.back); }, text: '→ חזרה' }), h('h1', { class: 'page', text: cfg.title }), cfg.description ? h('p', { class: 'muted be-event-description', text: cfg.description }) : null, holder].filter(Boolean), cfg.title);
     Promise.all([ensureSoldiers()].concat((cfg.pre || []).map(function (m) { return api(m, CID()).then(function (r) { P[m] = r.ok ? r.data : []; }); }))).then(build);
     function sols() { return (cache.soldiers || []).filter(function (x) { return x.active && x.record_status !== 'cancelled'; }); }
@@ -2721,8 +2803,8 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       return { cnt: cnt, entered: entered, prob: prob, text: 'הוזנו ' + entered + ' מתוך ' + rows.length + ' · חסרים ' + cnt.empty + (cnt.skip ? ' · נעדרים/פטורים ' + cnt.skip : '') + ' · לשמירה ' + (cnt.new + cnt.edited) + (prob ? ' · דורשים תיקון ' + prob : '') };
     }
     function refreshAll() { if (!holder.isConnected) return; rows.forEach(paintRow); paintProgress(); }
-    function paintProgress() { var p = pctLine(); progress.replaceChildren(h('strong', { text: p.text }), h('div', { class: 'be-bar', 'aria-hidden': 'true' }, [h('span', { style: 'width:' + Math.round(100 * p.entered / Math.max(1, rows.length)) + '%' })])); var sv = $('#beSave'); if (sv) { var n = p.cnt.new + p.cnt.edited, rf = p.cnt.failed; sv.disabled = saving || !loaded || (n === 0 && rf === 0); sv.textContent = saving ? 'שומר…' : !loaded ? 'טוען תוצאות שמורות…' : rf > 0 ? 'ניסיון חוזר ל-' + rf + ' שנכשלו' + (n ? ' + שמירת ' + n : '') : n ? 'שמירה (' + n + ' רשומות)' : 'אין שינויים לשמירה'; } }
-    function paintRow(r) { var st = statusOf(r); r.node.className = 'be-row be-' + st.k; r.msg.textContent = st.t; r.msg.className = 'be-msg' + (st.k === 'invalid' || st.k === 'partial' || st.k === 'failed' ? ' err' : st.k === 'saved' ? ' ok' : ''); r.cells.forEach(function (x) { var e = cellErr(r, x.c, shared()); x.inp.setAttribute('aria-invalid', e ? 'true' : 'false'); var ap = !cfg.colApplies || cfg.colApplies(x.c, shared(), P); if (!ap && x.inp.value) { x.inp.value = ''; r.vals[x.c.n] = ''; } x.inp.disabled = !!r.state || (r.rec && !r.editable) || saving || !ap; x.inp.title = ap ? '' : 'הרכיב אינו חלק מסוג המבחן שנבחר'; }); r.sel.disabled = !!r.rec || saving; }
+    function paintProgress() { var p = pctLine(); progress.replaceChildren(h('strong', { text: p.text }), h('div', { class: 'be-bar', 'aria-hidden': 'true' }, [h('span', { style: 'width:' + Math.round(100 * p.entered / Math.max(1, rows.length)) + '%' })])); var sv = $('#beSave'); if (sv) { var n = p.cnt.new + p.cnt.edited, rf = p.cnt.failed; sv.disabled = saving || draftFlight || !loaded || !draftReady || (n === 0 && rf === 0); sv.textContent = saving ? 'שומר…' : !loaded ? 'טוען תוצאות שמורות…' : rf > 0 ? 'ניסיון חוזר ל-' + rf + ' שנכשלו' + (n ? ' + שמירת ' + n : '') : n ? 'אישור ושמירה סופית (' + n + ' רשומות)' : 'אין שינויים לשמירה'; } }
+    function paintRow(r) { var st = statusOf(r); r.node.className = 'be-row be-' + st.k; r.msg.textContent = st.t; r.msg.className = 'be-msg' + (st.k === 'invalid' || st.k === 'partial' || st.k === 'failed' ? ' err' : st.k === 'saved' ? ' ok' : ''); r.cells.forEach(function (x) { var e = cellErr(r, x.c, shared()); x.inp.setAttribute('aria-invalid', e ? 'true' : 'false'); var ap = !cfg.colApplies || cfg.colApplies(x.c, shared(), P); if (!ap && x.inp.value) { x.inp.value = ''; r.vals[x.c.n] = ''; } x.inp.disabled = !!r.state || (r.rec && !r.editable) || saving || !ap || !loaded || !draftReady || !cfg.existingKey(shared()); x.inp.title = ap ? '' : 'הרכיב אינו חלק מסוג המבחן שנבחר'; }); r.sel.disabled = !!r.rec || saving; }
     function visible(r) { var s = r.s, t = filt.q.trim().toLowerCase(); if (filt.dep && s.department_id !== filt.dep) return false; if (filt.team && s.team_id !== filt.team) return false; if (t && !((s.full_name || '').toLowerCase().includes(t) || String(s.personal_number).includes(t))) return false; var k = statusOf(r).k; if (filt.st === 'missing') return k === 'empty'; if (filt.st === 'entered') return k === 'saved' || k === 'edited' || k === 'new' || k === 'locked' || k === 'pending'; if (filt.st === 'fix') return k === 'partial' || k === 'invalid' || k === 'failed'; return true; }
     function applyFilter() { var shown = 0; rows.forEach(function (r) { var v = visible(r); r.node.hidden = !v; if (v) shown++; }); var em = $('#beEmpty'); if (em) em.hidden = shown > 0; }
     function focusCell(r, ci) { if (!r) return; var x = r.cells[ci]; if (x && !x.inp.disabled) { x.inp.focus(); try { x.inp.select(); } catch (e) {} } }
@@ -2731,7 +2813,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       var r = { s: s, vals: {}, state: '', rec: null, orig: null, cells: [], touched: false, fail: '', pending: false, editable: true };
       var nm = h('button', { class: 'be-name linkbtn', type: 'button', text: s.full_name, title: 'פתיחת כרטיס החניך', onclick: function () { go('soldier/' + s.id); } });
       var cells = cfg.cols.map(function (c, ci) { var inp = c.t === 'sel' ? h('select', { class: 'be-in', id: 'be_' + s.id + '_' + c.n, 'aria-label': s.full_name + ' — ' + c.l }, [['', '—']].concat(c.o).map(function (o) { return h('option', { value: o[0], text: o[1] }); })) : c.t === 'txt' ? h('input', { class: 'be-in', id: 'be_' + s.id + '_' + c.n, autocomplete: 'off', enterkeyhint: 'next', maxlength: String(c.max_len || 300), 'aria-label': s.full_name + ' — ' + c.l, placeholder: c.l }) : h('input', { class: 'be-in', id: 'be_' + s.id + '_' + c.n, inputmode: c.t === 'time' ? 'numeric' : c.int ? 'numeric' : 'decimal', autocomplete: 'off', enterkeyhint: 'next', maxlength: '8', placeholder: c.t === 'time' ? 'ד:שש' : null, 'aria-label': s.full_name + ' — ' + c.l, dir: 'ltr' });
-        inp.addEventListener(c.t === 'sel' ? 'change' : 'input', function () { r.vals[c.n] = inp.value; r.touched = true; r.fail = ''; paintRow(r); paintProgress(); if (filt.st !== 'all') applyFilter(); });
+        inp.addEventListener(c.t === 'sel' ? 'change' : 'input', function () { r.vals[c.n] = inp.value; r.touched = true; r.fail = ''; paintRow(r); paintProgress(); if (filt.st !== 'all') applyFilter(); scheduleDraft(); });
         inp.addEventListener('keydown', function (e) { var i = rows.indexOf(r); if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); var n = nextVisible(i, 1); if (n) focusCell(n, ci); else if (e.key === 'Enter' && ci + 1 < cfg.cols.length) { var f = rows.filter(function (x) { return !x.node.hidden; })[0]; focusCell(f, ci + 1); } else { var sv = $('#beSave'); if (sv && !sv.disabled) sv.focus(); } } else if (e.key === 'ArrowUp') { e.preventDefault(); focusCell(nextVisible(i, -1), ci); } });
         var lab = h('label', { class: 'be-cell', for: inp.id }, [h('span', { class: 'be-lab', text: c.l }), inp]); r.cells.push({ c: c, inp: inp }); return lab; });
       var sel = h('select', { class: 'be-state', 'aria-label': s.full_name + ' — מצב' }, [['', 'מצב: להזנה'], ['absent', 'נעדר'], ['exempt', 'פטור']].map(function (o) { return h('option', { value: o[0], text: o[1] }); }));
@@ -2777,7 +2859,13 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       if (!sols().length) { holder.append(emptyBox('אין חניכים פעילים בהרשאה שלכם.')); return; }
       var cfgShared = cfg.shared.map(function (f) { var inp; if (f.t === 'select') inp = h('select', { id: 'be_' + f.n }, [h('option', { value: '', text: 'בחרו…' })].concat(f.o(P).map(function (x) { return h('option', { value: x[0], text: x[1] }); }))); else { inp = h('input', { id: 'be_' + f.n, type: f.t === 'date' ? 'date' : 'text', maxlength: f.max_len || null, inputmode: f.t === 'number' ? (f.int ? 'numeric' : 'decimal') : null, autocomplete: 'off', value: f.def === 'today' ? today() : (f.def || '') }); }
         if (f.t === 'select' && P[cfg.pre && cfg.pre[0]] && f.first) { var opts = f.o(P); if (opts.length === 1) inp.value = opts[0][0]; }
-        inp.addEventListener('change', function () { loadExisting().then(function () { refreshAll(); }); }); inp.addEventListener('input', function () { refreshAll(); });
+        inp.addEventListener('change', function () {
+          var oldKey=lastEventKey, newKey=cfg.existingKey(shared());
+          if(oldKey!==newKey && rows.some(function(r){return r.touched&&!r.pending;})){inp.value=lastShared[f.n]||'';toast('סיימו או בטלו את הטיוטה לפני מעבר לאירוע אחר.','err');refreshAll();return;}
+          if(oldKey!==newKey)loadExisting().then(function(){refreshAll();scheduleDraft();});else{refreshAll();scheduleDraft();}
+          lastShared=shared();lastEventKey=cfg.existingKey(lastShared);
+        }); inp.addEventListener('input', function () { refreshAll(); });
+
         if (f.t === 'select' && f.single) {   /* exactly ONE valid choice: no redundant dropdown — the id is kept (still sent to the server), shown as a compact read-only label; 0 choices: explained, 2+: the selector */
           var oo = f.o(P);
           if (oo.length === 1) { inp.value = oo[0][0]; inp.hidden = true; if (f.omitLabel) return h('div', { id: 'be_fixed_' + f.n, hidden: true }, [inp]); return h('div', { class: 'fixed-choice', id: 'be_fixed_' + f.n }, [h('small', { text: f.l }), h('b', { text: oo[0][1] }), inp]); }
@@ -2791,18 +2879,18 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       q.addEventListener('input', function () { filt.q = q.value; applyFilter(); }); dep.addEventListener('change', function () { filt.dep = dep.value; [].forEach.call(team.options, function (o) { o.hidden = !!(dep.value && o.dataset.dep && o.dataset.dep !== dep.value); }); if (team.selectedOptions[0] && team.selectedOptions[0].hidden) { team.value = ''; filt.team = ''; } applyFilter(); }); team.addEventListener('change', function () { filt.team = team.value; applyFilter(); });
       var head = h('div', { class: 'be-head', 'aria-hidden': 'true' }, [h('span', { text: 'חניך' }), h('div', { class: 'be-cells' }, cfg.cols.map(function (c) { return h('span', { text: c.l }); })), h('span', { text: 'מצב' }), h('span', { text: 'סטטוס' })]); list.style.setProperty('--be-n', cfg.cols.length); list.append(head);
       rows = sols().map(makeRow); rows.forEach(function (r) { list.append(r.node); });
-      var why = h('input', { id: 'beReason', maxlength: '300', placeholder: 'סיבת התיקון (נדרשת רק כשמתקנים תוצאות שנשמרו)', autocomplete: 'off', 'aria-label': 'סיבת התיקון' }); why.addEventListener('input', function () { reason = why.value; });
+      var why = h('input', { id: 'beReason', maxlength: '300', placeholder: 'סיבת התיקון (נדרשת רק כשמתקנים תוצאות שנשמרו)', autocomplete: 'off', 'aria-label': 'סיבת התיקון' }); why.addEventListener('input', function () { reason = why.value; scheduleDraft(); });
       var save = h('button', { class: 'primary', type: 'button', id: 'beSave', disabled: true, text: 'אין שינויים לשמירה', onclick: doSave });
-      holder.append(h('p', { class: 'muted', text: cfg.instructions || 'מגדירים פעם אחת את פרטי האירוע, ואז מזינים תוצאות ברשימה. Enter — לחניך הבא. כל השמירות נשלחות בפעולה אחת; כל חניך נשמר בנפרד ואין שמירה אוטומטית. חניך שלא נבחן — משאירים ריק (לא נוצרת רשומה); סימון "נעדר/פטור" אינו נתמך במודל הנתונים ולכן לא מוצג.' }), h('div', { class: 'card be-card' }, [shHost]), h('div', { class: 'be-tools' }, [q, h('div', { class: 'be-two' }, [dep, team]), chips]), progress, list, h('div', { class: 'empty', id: 'beEmpty', hidden: true, text: 'לא נמצאו חניכים לפי הסינון.' }), h('div', { class: 'be-reasonrow' }, [field('סיבת תיקון', why)]), summary, h('div', { class: 'stickybar' }, [save]));
-      bulkLeave = { dirty: dirty };
-      loadExisting().then(function () { refreshAll(); applyFilter(); });
+      holder.append(h('p', { class: 'muted', text: cfg.instructions || 'מגדירים פעם אחת את פרטי האירוע, ואז מזינים תוצאות ברשימה. Enter — לחניך הבא. טיוטה נשמרת אוטומטית בסביבת TEST; הרשומות הסופיות נשלחות רק באישור, וכל חניך נשמר בנפרד. חניך שלא נבחן — משאירים ריק (לא נוצרת רשומה); סימון "נעדר/פטור" אינו נתמך במודל הנתונים ולכן לא מוצג.' }), h('div', { class: 'card be-card' }, [shHost]),h('div',{class:'be-draft-strip'},[draftStatus,h('button',{class:'secondary',type:'button',id:'beDiscardDraft',text:'ביטול טיוטה',onclick:discardDraft})]), h('div', { class: 'be-tools' }, [q, h('div', { class: 'be-two' }, [dep, team]), chips]), progress, list, h('div', { class: 'empty', id: 'beEmpty', hidden: true, text: 'לא נמצאו חניכים לפי הסינון.' }), h('div', { class: 'be-reasonrow' }, [field('סיבת תיקון', why)]), summary, h('div', { class: 'stickybar' }, [save]));
+      bulkLeave = { dirty: function(){return (dirty()||!!reason.trim())&&(!draftEnabled||draftBlocked||draftFlight||JSON.stringify(snapshot())!==draftSaved);} };
+      restoreDraft();
       refreshAll(); applyFilter();
       var firstIn = $('#be_' + cfg.shared[0].n); if (firstIn && !firstIn.value) firstIn.focus({ preventScroll: true });
     }
     /* re-read the saved results for the SNAPSHOT of the shared fields that was used for this save (never the live inputs) — a rejected promise counts as a failed read */
     function reconcile(o) { return Promise.resolve().then(function () { return cfg.existing(o, true); }).then(function (r) { if (r && r.ok) { existing = r.data || []; return true; } return false; }, function () { return false; }); }
     function doSave() {
-      if (saving) return; if (!loaded) { toast('התוצאות השמורות עדיין לא נטענו — אי אפשר לשמור', 'err'); return; } var o = shared(), e = sharedErr(o); if (e) { toast(e, 'err'); return; }
+      if (saving || !draftReady) return; if(draftFlight){toast('ממתינים לשמירת הטיוטה. נסו שוב.','err');return;}clearTimeout(draftTimer); if (!loaded) { toast('התוצאות השמורות עדיין לא נטענו — אי אפשר לשמור', 'err'); return; } var o = shared(), e = sharedErr(o); if (e) { toast(e, 'err'); return; }
       var todo = rows.filter(function (r) { var k = statusOf(r).k; return k === 'new' || k === 'edited' || k === 'failed'; }), bad = rows.filter(function (r) { var k = statusOf(r).k; return k === 'partial' || k === 'invalid'; });
       if (bad.length) { summary.replaceChildren(h('div', { class: 'msg err', role: 'alert', text: 'לא נשמר דבר: ' + bad.length + ' שורות דורשות תיקון (מסומנות באדום). ' + bad.slice(0, 3).map(function (r) { return r.s.full_name + ' — ' + statusOf(r).t; }).join(' · ') })); var f = bad[0]; f.node.scrollIntoView({ block: 'center' }); return; }
       if (!todo.length) return;
@@ -2830,7 +2918,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       saving = true; refreshAll(); var locks = [].slice.call(shHost.querySelectorAll('input,select')); locks.forEach(function (el) { el.disabled = true; });
       summary.replaceChildren(h('p', { class: 'muted', text: 'שומר ' + todo.length + ' רשומות…' }));
       function end() { saving = false; locks.forEach(function (el) { el.disabled = false; }); }
-      function crash() { end(); refreshAll(); summary.replaceChildren(h('div', { class: 'msg err', role: 'alert', text: 'השמירה הופסקה בשגיאה בלתי צפויה. לא כל הרשומות אומתו — רעננו את המסך ובדקו מה נשמר לפני ניסיון חוזר (ניסיון חוזר לא ייצור כפילויות).' })); }
+      function crash() { end(); refreshAll();scheduleDraft(); summary.replaceChildren(h('div', { class: 'msg err', role: 'alert', text: 'השמירה הופסקה בשגיאה בלתי צפויה. לא כל הרשומות אומתו — רעננו את המסך ובדקו מה נשמר לפני ניסיון חוזר (ניסיון חוזר לא ייצור כפילויות).' })); }
       reconcile(o).then(function (rok) {
         if (!rok) { end(); refreshAll(); summary.replaceChildren(h('div', { class: 'msg err', role: 'alert', text: 'לא ניתן היה לוודא את המצב השמור בשרת — דבר לא נשלח. נסו שוב.' })); return; }
         var by = {}, preIds = {}; existing.forEach(function (x) { if (x.record_status !== 'cancelled') { (by[x.soldier_id] = by[x.soldier_id] || []).push(x); preIds[x.id] = 1; } });
@@ -2859,6 +2947,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
           });
           end(); refreshAll(); applyFilter();
           var bad = fail.length + unv.length, allGood = !bad && !pend.length && verified.length > 0;
+          if(!bad){reason='';$('#beReason').value='';}scheduleDraft();
           var parts = ['אומתו בשרת: ' + verified.length]; if (bad) parts.push('נכשלו או לא אומתו: ' + bad); if (pend.length) parts.push('בקשות תיקון שנשלחו וממתינות לאישור מנהל: ' + pend.length + ' (הערכים השמורים טרם שונו)');
           var box = [h('div', { class: 'msg' + (allGood ? ' ok' : bad ? ' err' : ''), role: bad ? 'alert' : 'status', id: 'beResult', text: (allGood ? 'נשמרו ' + verified.length + ' רשומות ואומתו בשרת (מזהה, חניך וכל הערכים תואמים לנשלח). ' : '') + (allGood ? '' : parts.join(' · ') + '.') })];
           var list = fail.concat(unv); if (list.length) box.push(h('ul', { class: 'be-fails' }, list.map(function (r) { return h('li', { text: r.s.full_name + ' — ' + r.fail }); })), h('p', { class: 'muted', text: 'לחיצה על "ניסיון חוזר" תבדוק מחדש מול השרת ותשלח רק את מה שעדיין חסר; שאר החניכים לא ישתנו ולא ייווצרו כפילויות.' }));
@@ -3674,6 +3763,7 @@ var RK = (function () {
         rows.forEach(function (x) { if (x.record_status === 'cancelled' || x.soldier_cancelled) return; var k = x.navigation_type_id + '|' + String(x.test_date).slice(0, 10); (ev[k] = ev[k] || { typeId: x.navigation_type_id, date: String(x.test_date).slice(0, 10), name: x.type_name || x.navigation_type_name || 'ניווט', n: 0 }).n++; });
         var list = Object.keys(ev).map(function (k) { return ev[k]; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
         body.append(sectionHead('דוחות לפי תבנית', null));
+        body.append(card('דוח תקופתי לפי תאריכים','בחרו תחומים, מגמות והשוואה בין קבוצות',uiIcon('reports'),function(){go('insight/period');}));
         body.append(card('תמונת מצב קורס', 'מה השתנה, מה דורש טיפול, איכות נתונים וכל התחומים · סיכומים קבוצתיים מוגנים', h('span', { class: 'arrow', text: '←' }), function () { go('insight/course'); }));
         body.append(card('דוח ניווט', list.length ? 'ניתוח אירוע, מגמה, PDF ו-Excel · ' + list.length + ' אירועים' : 'אין עדיין אירועי ניווט', h('span', { class: 'arrow', text: '←' }), list.length ? function () { go('insight/nav/' + list[0].typeId + '/' + list[0].date); } : null));
         [['נוכחות / מסעות', 'attendance']].forEach(function (t) { body.append(card(t[0], 'סיכום קבוצתי של התחום בדשבורד הקורס, כולל PDF ו-Excel', h('span', { class: 'arrow', text: '←' }), function () { go('insight/course/' + t[1]); })); });
@@ -3812,6 +3902,50 @@ var RK = (function () {
     var pdf = kind === 'pdf';
     return inGated('course', pdf ? 'pdf' : 'xlsx', cat, function () { return pdf ? inCoursePdf(m, cat) : inCourseXlsx(m, cat); }, 'maslul-course-' + cat + '_' + String(m.generatedAt).slice(0, 10) + '_v2.' + (pdf ? 'pdf' : 'xlsx'));
   }
+  // Periodic group report, built from the existing server's filtered, suppressed projection.
+  // The same exact selected model feeds the screen and the audited PDF.
+  var PERIOD_DOMAINS=[['navigation','ניווט'],['fitness','כש״ג'],['marksmanship','קליעה'],['exams','מבחנים'],['attendance','נוכחות'],['marches','מסעות']];
+  function periodModel(data,spec,selected,course){
+    var includes=function(x){return selected.indexOf(x.key)>=0;};
+    return {course:course,from:spec.from,to:spec.to,by:spec.by,generated:data.generated_at,domains:PERIOD_DOMAINS.filter(function(x){return selected.includes(x[0]);}).map(function(x){return x[1];}),small:!!data.small_group,
+      kpis:(data.kpis||[]).filter(function(x){return x.key==='soldiers'||includes(x);}),bars:(data.bars||[]).filter(includes),trends:(data.trends||[]).filter(includes),definitions:data.definitions||[]};
+  }
+  function periodPdf(m){
+    var d=RK.Pdf({title:'דוח תקופתי',stamp:inStamp(m.generated),theme:'signature'});
+    d.header('דוח תקופתי',m.course+' · '+m.from+' — '+m.to,['תחומים: '+m.domains.join(' · '),'נתונים סינתטיים בלבד · קבוצות מוגנות N≥5 · ממוצעים לפי נתונים קיימים']);
+    for(var n=0;n<m.kpis.length;n+=4)d.kpis(m.kpis.slice(n,n+4).map(function(k){return {label:k.label,value:ciCell(k.value),note:k.note||'בהיקף ההרשאה'};}));
+    m.trends.forEach(function(t){d.h2('מגמה — '+t.label);var p=t.points||[];if(!t.available){d.p(t.reason||'אין מספיק נתונים למגמה');return;}
+      for(var i=0;i<p.length;i+=12){var q=p.slice(i,i+12);d.lines({title:t.label,note:'ממוצע מדידות בחודשים עם די נתונים; לא חיזוי ולא התאמה אישית.',labels:q.map(function(x){return x.period;}),yMin:0,yMax:Math.max(100,Math.ceil(Math.max.apply(null,q.map(function(x){return x.mean;})))),series:[{values:q.map(function(x){return x.mean;})}]});}
+      d.table(['חודש','ממוצע','מספר רישומים'],p.map(function(x){return [x.period,ciCell(x.mean),ciCell(x.n)];}));
+    });
+    m.bars.forEach(function(b){d.h2(b.title);if(!b.available){d.p(b.reason||'אין נתונים זמינים');return;}d.hbars({title:b.title,note:'ממוצע ממוצעי החניכים; קבוצות קטנות או משלימות מוסתרות.',max:Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;}))),rows:b.items.map(function(x){return {label:x.label,value:x.value,text:ciCell(x.value)};})});d.table(['קבוצה','ממוצע','חניכים עם תוצאה'],b.items.map(function(x){return [x.label,ciCell(x.value),ciCell(x.n)];}));if(b.hidden_note)d.p(b.hidden_note);});
+    d.h2('שיטת חישוב');d.bullets(m.definitions.concat(['דוח תקופתי על בסיס חניכים הפעילים כיום; אינו שחזור הרכב היסטורי.','נתוני הסמכות וכשירות נכללים בתמונת המצב הנוכחית בלבד.']));
+    return d.build();
+  }
+  function PeriodicInsight(){
+    var cid=S.course.id, course=S.course.name, from=h('input',{id:'periodFrom',type:'date'}), to=h('input',{id:'periodTo',type:'date'}), by=h('select',{id:'periodBy'},[h('option',{value:'team',text:'צוותים'}),h('option',{value:'department',text:'מחלקות'})]), chosen=PERIOD_DOMAINS.map(function(x){return x[0];}), box=h('div',{id:'periodResult','aria-live':'polite'}), msg=h('div',{role:'alert'}), serial=0;
+    var checks=h('div',{class:'period-domains'},PERIOD_DOMAINS.map(function(x){var cb=h('input',{type:'checkbox',id:'period_'+x[0]});cb.checked=true;cb.addEventListener('change',function(){chosen=PERIOD_DOMAINS.filter(function(a){return $('#period_'+a[0]).checked;}).map(function(a){return a[0];});invalidate();});return h('label',{for:cb.id},[cb,h('span',{text:x[1]})]);}));
+    var run=h('button',{type:'button',id:'periodLoad',class:'primary',text:'הצגת הדוח',onclick:load});
+    function invalidate(){serial++;run.disabled=false;box.replaceChildren(emptyBox('המסננים השתנו. לחצו על הצגת הדוח לקבלת נתונים מעודכנים.'));msg.textContent='';}
+    [from,to,by].forEach(function(x){x.addEventListener('change',invalidate);});
+    function table(head,rows){return h('table',{class:'in-table'},[h('thead',{},[h('tr',{},head.map(function(x){return h('th',{scope:'col',text:x});}))]),h('tbody',{},rows.map(function(r){return h('tr',{},r.map(function(v){return h('td',{text:ciCell(v)});}));}))]);}
+    function bars(rows,max){return h('div',{class:'ci-coverage'},rows.map(function(x){return h('div',{class:'ci-cov-row'},[h('div',{class:'ci-cov-label'},[h('b',{text:x.label}),h('span',{text:ciCell(x.value)})]),h('div',{class:'ci-cov-track','aria-hidden':'true'},[h('i',{style:'width:'+Math.max(0,Math.min(100,100*x.value/max))+'%'})])]);}));}
+    function paint(m){
+      box.replaceChildren();if(m.small){box.append(emptyBox('אין קבוצה בגודל המותר לתצוגה.'));return;}
+      box.append(h('h2',{text:'תוצאות לתקופה שנבחרה'}),h('p',{class:'muted',text:m.from+' — '+m.to+' · '+m.domains.join(' · ')}),h('div',{class:'in-kpis'},m.kpis.map(function(k){return kpi(k.label,ciCell(k.value),k.note||'בהיקף ההרשאה');})));
+      m.trends.forEach(function(t){var p=t.points||[];box.append(sectionHead('מגמה — '+t.label,null));if(!t.available){box.append(emptyBox(t.reason||'אין מספיק נתונים'));return;}box.append(bars(p.map(function(x){return {label:x.period,value:x.mean};}),Math.max(100,Math.max.apply(null,p.map(function(x){return x.mean;})))),h('p',{class:'muted',text:'ממוצע המדידות בחודשים שיש בהם מספיק נתונים; אין התאמה אישית בין חודשים.'}),table(['חודש','ממוצע','רישומים'],p.map(function(x){return [x.period,x.mean,x.n];})));});
+      m.bars.forEach(function(b){box.append(sectionHead(b.title,null));if(!b.available){box.append(emptyBox(b.reason||'אין מספיק נתונים'));return;}box.append(bars(b.items,Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;})))),h('p',{class:'muted',text:'ממוצע ממוצעי החניכים; קבוצות קטנות ומשלימות אינן נחשפות.'}),table(['קבוצה','ממוצע','עם תוצאה'],b.items.map(function(x){return [x.label,x.value,x.n];})));});
+      if(isAdmin())box.append(h('button',{type:'button',id:'periodPdf',class:'primary',text:'הפקת PDF לתקופה',onclick:function(){inGated('course','pdf','period '+m.from+' '+m.to+' '+m.by+' '+m.domains.join(','),function(){return periodPdf(m);},'maslul-period-'+m.from+'-'+m.to+'.pdf');}}));
+      else box.append(h('p',{class:'muted',text:'תצוגה קבוצתית בהיקף ההרשאה. יצוא PDF למנהל בלבד.'}));
+      box.append(h('p',{class:'muted',text:'מבוסס על החניכים הפעילים כיום. אין שימוש במידע אישי, דירוג או הערכה אוטומטית. כשירות והסמכות: בתמונת המצב הנוכחית.'}));
+    }
+    function load(){
+      if(!from.value||!to.value||from.value>to.value||!chosen.length){msg.textContent='בחרו תאריך התחלה, תאריך סיום תקין ותחום אחד לפחות.';msg.className='msg err';return;}
+      var seq=++serial, spec={from:from.value,to:to.value,by:by.value,periodic:true}, selected=chosen.slice();msg.textContent='';run.disabled=true;box.replaceChildren(skeleton(3));
+      api('reports.preview',{courseId:cid,spec:spec},'fresh').then(function(r){if(seq!==serial||!box.isConnected||S.course.id!==cid)return;run.disabled=false;if(!r.ok){box.replaceChildren(errBox(r,load));return;}var m=periodModel(r.data.data,spec,selected,course);paint(m);});
+    }
+    mount('more',[h('button',{class:'back',type:'button',text:'→ חזרה לתובנות',onclick:function(){go('insight');}}),h('h1',{class:'page',text:'דוח תקופתי'}),h('div',{class:'card period-filters',style:'display:block'},[h('div',{class:'be-two'},[field('מתאריך',from),field('עד תאריך',to)]),field('השוואה לפי',by),h('p',{text:'בחרו תחומים'}),checks,msg,run]),box],'דוח תקופתי');
+  }
   function CourseInsight(cat0, fromReports) {
     var body = courseReportPanel(cat0, fromReports, false);
     mount('more', [h('button', { class: 'back', type: 'button', onclick: function () { go(fromReports ? 'more' : 'insight'); }, text: fromReports ? '→ חזרה לעוד' : '→ חזרה לתובנות ודוחות' }), h('h1', { class: 'page ci-title', text: fromReports ? 'דוחות וייצוא' : 'תמונת מצב קורס' }), body], fromReports ? 'דוחות וייצוא' : 'תמונת מצב קורס');
@@ -3822,7 +3956,7 @@ var RK = (function () {
       if (!body.isConnected || !S.course || S.course.id !== courseId) return;
       body.replaceChildren(); var m = model; window.__insight.course = m;
       body.append(h('p', { class: 'muted', id: 'ciStamp', text: 'נקרא מהשרת ' + new Date(m.generatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · סיכומים קבוצתיים מוגנים (N≥' + IN_MIN_N + ') · ' + (m.course || '') }));
-      var chips = h('div', { class: 'in-chips', role: 'group', 'aria-label': 'סינון לפי תחום' }, CI_CATS.map(function (c) { return h('button', { class: 'in-chip', type: 'button', id: 'ciChip_' + c[0], 'aria-pressed': c[0] === cat ? 'true' : 'false', text: c[1], onclick: function () { cat = c[0]; if (!embedded) { try { history.replaceState(history.state, '', '#/insight/course' + (cat === 'all' ? '' : '/' + cat)); } catch (e) {} } paint(); } }); })); body.append(chips);
+      var chips = h('div', { class: 'in-chips', role: 'group', 'aria-label': 'סינון לפי תחום' }, CI_CATS.map(function (c) { return h('button', { class: 'in-chip', type: 'button', id: 'ciChip_' + c[0], 'aria-pressed': c[0] === cat ? 'true' : 'false', text: c[1], onclick: function () { cat = c[0]; if (!embedded) { try { history.replaceState(history.state, '', '#/insight/course' + (cat === 'all' ? '' : '/' + cat)); } catch (e) {} } paint(); } }); })); body.append(chips,h('button',{type:'button',class:'secondary',id:'ciPeriod',text:'דוח לפי טווח תאריכים',onclick:function(){go('insight/period');}}));
       body.append(h('div', { class: 'in-kpis' }, [kpi('חניכים פעילים', m.soldiers === null ? '—' : String(m.soldiers), 'בהיקף ההרשאה', 'ciK1'), kpi('תחומים שנקראו', String(m.sectionCount), 'מתוך 7', 'ciK2'), kpi('דורש טיפול', String(m.attention.length), m.attention.length ? 'ראו למטה' : 'אין פריטים', 'ciK3', m.attention.length ? 'neg' : ''), kpi('תובנות מגמה', String(m.insights.length), 'תיאוריות', 'ciK4')]));
       var act = h('div', { class: 'btns in-act' }); if (isAdmin()) act.append(h('button', { class: 'primary', type: 'button', id: 'ciPdf', text: 'יצירת דוח PDF', onclick: function () { inCourseFile(m, cat, 'pdf'); } }), h('button', { class: 'secondary', type: 'button', id: 'ciXlsx', text: 'ייצוא נתונים (Excel)', onclick: function () { inCourseFile(m, cat, 'xlsx'); } })); else act.append(h('p', { class: 'muted', id: 'ciNoExport', text: 'כפתורי ההורדה מוצגים למנהל בלבד (הסתרה בממשק; הקריאות מוגבלות בשרת להיקף ההרשאה).' }));
       act.append(h('button', { class: 'secondary', type: 'button', id: 'ciRefresh', text: 'רענון', onclick: load }));
@@ -3891,7 +4025,7 @@ var RK = (function () {
       box.append(h('p', { class: 'muted', id: 'progStamp', text: 'נקרא מהשרת ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · מקור: nav.list של החניך (בהיקף ההרשאה)' }), h('p', { class: 'muted', text: 'תיאור עובדתי בלבד — אין ציון אישי מחושב, דירוג או חיזוי.' }));
     });
   }
-  window.__insight = { courseModel: inCourseModel, coursePdf: inCoursePdf, courseXlsx: inCourseXlsx, build: inBuildModel, pdf: inNavPdf, xlsx: inNavXlsx, load: inLoad, min: IN_MIN_N, model: null };
+  window.__insight = { periodModel:periodModel, periodPdf:periodPdf, courseModel: inCourseModel, coursePdf: inCoursePdf, courseXlsx: inCourseXlsx, build: inBuildModel, pdf: inNavPdf, xlsx: inNavXlsx, load: inLoad, min: IN_MIN_N, model: null };
 
 
 /* ===== EXAMS insight ("דוח מבחן"): attempts A/B/C per soldier → first-attempt pass, final pass, outcome stages, A-score distribution, units; real PDF + XLSX.
@@ -4196,17 +4330,17 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
     var cid=S.course.id, org=S.org||{}, offset=0, page=h('div',{'aria-live':'polite',id:'intakeRequests'}), linkBox=h('div',{'aria-live':'polite'});
     var dep=h('select',{id:'intakeDep'},[h('option',{value:'',text:'בחרו מחלקה'})].concat((org.departments||[]).map(function(d){return h('option',{value:d.id,text:depName(d.id)});}))),
       team=h('select',{id:'intakeTeam'}), days=h('select',{id:'intakeDays'},[1,3,7].map(function(n){return h('option',{value:n,text:n===1?'יום אחד':n+' ימים'});}));days.value='3';
-    function changeTeams(){team.replaceChildren(h('option',{value:'',text:'בחרו צוות'}));(org.teams||[]).filter(function(t){return t.department_id===dep.value;}).forEach(function(t){team.append(h('option',{value:t.id,text:t.name}));});}
-    dep.addEventListener('change',changeTeams);changeTeams();
-    var issue=h('button',{type:'submit',class:'primary',id:'intakeIssue',text:'יצירת קישור קבוצתי'}), msg=h('div',{role:'alert'}), form=h('form',{class:'card',style:'display:block'},[field('מחלקה',dep),field('צוות',team),field('תוקף הקישור',days),msg,issue]);
+    function changeTeams(){team.replaceChildren(h('option',{value:'',text:'כל המחלקה — שיוך בעת אישור'}));(org.teams||[]).filter(function(t){return t.department_id===dep.value;}).forEach(function(t){team.append(h('option',{value:t.id,text:t.name}));});}
+    if((org.departments||[]).length===1)dep.value=org.departments[0].id;dep.addEventListener('change',changeTeams);changeTeams();
+    var issue=h('button',{type:'submit',class:'primary',id:'intakeIssue',text:'יצירת קישור קבוצתי'}), msg=h('div',{role:'alert'}), form=h('form',{class:'card',style:'display:block'},[field('מחלקה',dep),field('מסגרת הקליטה',team),field('תוקף הקישור',days),msg,issue]);
     var get=function(path,args){return C.gw('GET','/admin/intake/'+path+'?'+Object.keys(args).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(args[k]);}).join('&'));};
     var post=function(path,body){return C.gw('POST','/admin/intake/'+path,body);};
-    function scope(r){var t=(org.teams||[]).find(function(t){return t.id===r.teamId;});return [depName(r.departmentId),t&&t.name].filter(Boolean).join(' · ');}
+    function scope(r){var t=(org.teams||[]).find(function(t){return t.id===r.teamId;});return [depName(r.departmentId),t?t.name:'כל המחלקה'].filter(Boolean).join(' · ');}
     function when(n){return new Date(n).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});}
     function error(el,r){el.textContent=msgOf(r);el.className='msg err';}
     form.addEventListener('submit',function(e){
       e.preventDefault();if(issue.disabled)return;msg.textContent='';msg.className='';
-      if(!dep.value||!team.value){error(msg,{message:'בחרו מחלקה וצוות.'});return;}
+      if(!dep.value){error(msg,{message:'בחרו מחלקה.'});return;}
       busy(issue,true,'יצירת קישור קבוצתי');linkBox.replaceChildren();
       post('create',{courseId:cid,departmentId:dep.value,teamId:team.value,days:Number(days.value),mode:'group'}).then(function(r){
         busy(issue,false,'יצירת קישור קבוצתי');if(!r.ok){error(msg,r);load();return;}
@@ -4223,8 +4357,9 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
         if(!r.ok){toast(msgOf(r),'err');load();return;}var d=r.item.data;
         var content=[h('p',{class:'muted',text:scope(item)}),field('שם מלא',h('input',{readonly:true,value:d.full_name})),field('מספר אישי',h('input',{readonly:true,value:d.personal_number,dir:'ltr'})),h('p',{text:'מגדר: '+(d.gender==='M'?'זכר':'נקבה')}),h('p',{text:'תאריך גיוס: '+(d.enlistment_date||'לא הוזן')}),h('p',{text:'פק״ל: '+(d.pakal||'לא הוזן')})];
         if(d.contact)content.push(h('h3',{text:'איש קשר לחירום — פרטי'}),h('p',{text:d.contact.name+' · '+d.contact.relation}),h('p',{text:d.contact.phone,dir:'ltr'}));
+        var assign=null;if(!item.teamId){assign=h('select',{id:'intakeReviewTeam'},[h('option',{value:'',text:'בחרו שיוך אישי'})].concat((org.teams||[]).filter(function(t){return t.department_id===item.departmentId;}).map(function(t){return h('option',{value:t.id,text:t.name});})));content.push(field('שיוך אישי לצוות המפקד',assign));}
         content.push(h('p',{class:'hint',text:'אישור ייצור כרטיס חניך חדש במסגרת שנבחרה. אם המספר האישי קיים כבר, הפעולה תיחסם.'}));
-        dialog('אישור בקשת קליטה',content,function(m){return post('approve',{id:item.id,courseId:cid}).then(function(x){
+        dialog('אישור בקשת קליטה',content,function(m){if(assign&&!assign.value){error(m,{message:'יש לבחור שיוך אישי לפני האישור.'});return false;}var args={id:item.id,courseId:cid};if(assign)args.teamId=assign.value;return post('approve',args).then(function(x){
           if(!x.ok){error(m,x);return false;}cache.soldiers=null;toast('החניך נקלט');go('soldier/'+x.soldierId);
         });},'אישור ויצירת כרטיס');
       });
@@ -4243,7 +4378,7 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
         if(offset||r.hasMore)page.append(h('div',{class:'btns'},[offset?h('button',{class:'secondary',type:'button',text:'לעמוד הקודם',onclick:function(){offset=Math.max(0,offset-10);load();}}):null,r.hasMore?h('button',{class:'secondary',type:'button',text:'לעמוד הבא',onclick:function(){offset+=10;load();}}):null]));
       });
     }
-    mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לכרטיסי חניכים',onclick:function(){go('soldiers');}}),h('h1',{class:'page',text:'קליטה קבוצתית בקישור'}),h('p',{class:'muted',text:'בחרו צוות, צרו קישור אחד ושלחו לכל חבריו. כל חניך ממלא פעם אחת; רק אישור שלכם ייצור כרטיס. נתונים סינתטיים בלבד.'}),form,linkBox,sectionHead('בקשות קליטה וקישורים פתוחים',null),h('button',{type:'button',class:'secondary',text:'רענון בקשות',onclick:function(){offset=0;load();}}),page,h('button',{class:'linkbtn',type:'button',text:'הזנה ידנית של חניך',onclick:function(){go('soldier-new');}}),h('button',{class:'linkbtn',type:'button',text:'טפסי עדכון חניך קיים (מסלול קודם)',onclick:function(){go('d/forms');}})],'קליטה קבוצתית');load();
+    mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לכרטיסי חניכים',onclick:function(){go('soldiers');}}),h('h1',{class:'page',text:'קליטה קבוצתית בקישור'}),h('p',{class:'muted',text:'בחרו מחלקה, צרו קישור אחד ושלחו לחניכים. את השיוך האישי אפשר להשלים באישור. כל חניך ממלא פעם אחת; רק אישור שלכם ייצור כרטיס. נתונים סינתטיים בלבד.'}),form,linkBox,sectionHead('בקשות קליטה וקישורים פתוחים',null),h('button',{type:'button',class:'secondary',text:'רענון בקשות',onclick:function(){offset=0;load();}}),page,h('button',{class:'linkbtn',type:'button',text:'הזנה ידנית של חניך',onclick:function(){go('soldier-new');}}),h('button',{class:'linkbtn',type:'button',text:'טפסי עדכון חניך קיים (מסלול קודם)',onclick:function(){go('d/forms');}})],'קליטה קבוצתית');load();
   }
 
   /* ---------- router ---------- */
@@ -4258,7 +4393,7 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
         emp.push(sectionHead('מה יקרה אחרי הטעינה', null), card('חניכים וצוותים', 'רשימה, חיפוש וסינון לפי מחלקה', null), card('תוצאות מקצועיות', 'הזנת ניווט, כש״ג, מבחנים וקליעה; כרטיסי לוחמים ותובנות', null), card('הזמנת מפקדים', 'בלשונית "עוד" → אישור בקשות; כל מפקד רואה רק את הצוות שלו', null)); }
       mount('home', emp); return; }
     var mevt = /^mk-event\/(.+)$/.exec(r); if (mevt) return MarksmanshipOpen(decodeURIComponent(mevt[1]));
-    var m = /^soldier\/(.+)$/.exec(r); if (m) return SoldierCard(m[1]); var mt = /^meeting\/(.+)$/.exec(r); if (mt) return MeetingView(mt[1]); if (r === 'intake-admin') return IntakeAdmin(); if (r === 'mgmt') return Mgmt(); if (r === 'entry') return EntryHub(); if (r === 'insight') return InsightHub(); if (r === 'insight/shoot') return ShootInsight(); if (r === 'insight/fit') return FitInsight(); var ie = /^insight\/exam\/([A-Za-z0-9-]+)$/.exec(r); if (ie) return ExamInsight(ie[1]); var ci = /^insight\/course(?:\/([a-z]+))?$/.exec(r); if (ci) return CourseInsight(ci[1] || 'all'); var ni = /^insight\/nav\/([^\/]+)\/(\d{4}-\d{2}-\d{2})(?:\/([^\/]+))?$/.exec(r); if (ni) return NavInsight(ni[1], ni[2], ni[3]); if (r === 'followups' || r === 'tasks') return Tasks(); var fn = /^followup-new\/(.+)$/.exec(r); if (fn) return FollowForm(fn[1]); var dm = /^d\/([a-z]+)(?:\/(\d+))?$/.exec(r); if (dm) return dm[2] === undefined ? Domain(dm[1]) : DomainForm(dm[1], +dm[2]); (ROUTES[r] || Home)();
+    var m = /^soldier\/(.+)$/.exec(r); if (m) return SoldierCard(m[1]); var mt = /^meeting\/(.+)$/.exec(r); if (mt) return MeetingView(mt[1]); if (r === 'intake-admin') return IntakeAdmin(); if (r === 'mgmt') return Mgmt(); if (r === 'entry') return EntryHub(); if (r === 'insight') return InsightHub(); if(r==='insight/period') return PeriodicInsight(); if (r === 'insight/shoot') return ShootInsight(); if (r === 'insight/fit') return FitInsight(); var ie = /^insight\/exam\/([A-Za-z0-9-]+)$/.exec(r); if (ie) return ExamInsight(ie[1]); var ci = /^insight\/course(?:\/([a-z]+))?$/.exec(r); if (ci) return CourseInsight(ci[1] || 'all'); var ni = /^insight\/nav\/([^\/]+)\/(\d{4}-\d{2}-\d{2})(?:\/([^\/]+))?$/.exec(r); if (ni) return NavInsight(ni[1], ni[2], ni[3]); if (r === 'followups' || r === 'tasks') return Tasks(); var fn = /^followup-new\/(.+)$/.exec(r); if (fn) return FollowForm(fn[1]); var dm = /^d\/([a-z]+)(?:\/(\d+))?$/.exec(r); if (dm) return dm[2] === undefined ? Domain(dm[1]) : DomainForm(dm[1], +dm[2]); (ROUTES[r] || Home)();
   }
   /* Read warm-up (server mode only): the data a tab needs is requested on touch-down (before the click completes) and once when the app is ready; the client's short read memo hands it over, so the screen paints real content instead of a skeleton. Reads only, same arguments as the screens use. */
   var WARM = { soldiers: [['soldiers.list', { opts: {} }]] };

@@ -6,7 +6,7 @@ module.exports=async function checkIntake(browser,admin,base){
   await admin.goto(base+'/#/soldiers');await admin.waitForSelector('button:has-text("קליטה בקישור")');
   await admin.getByRole('button',{name:'קליטה בקישור',exact:true}).click();
   await admin.waitForSelector('#intakeDep');
-  await admin.selectOption('#intakeDep',{index:1});await admin.selectOption('#intakeTeam',{index:1});
+  await admin.selectOption('#intakeDep',{index:1});await admin.selectOption('#intakeTeam','');
   await admin.click('#intakeIssue');await admin.waitForSelector('#intakeLink');
   const url=await admin.locator('#intakeLink').inputValue();
   assert.ok(url.startsWith(base+'/intake-form.html#'));assert.equal(url.split('#')[1].length,43);
@@ -39,6 +39,7 @@ module.exports=async function checkIntake(browser,admin,base){
     const row=admin.locator('#intakeRequests .card',{hasText:full});await row.waitFor();await row.getByRole('button',{name:'בדיקה ואישור'}).click();
     await admin.waitForSelector('dialog');assert.equal(await admin.locator('dialog input[readonly]').first().inputValue(),full);
     assert.ok((await admin.locator('dialog').innerText()).includes('פרטי קשר מומצאים'));
+    await admin.selectOption('#intakeReviewTeam',{index:1});
     await admin.getByRole('button',{name:'אישור ויצירת כרטיס',exact:true}).click();
     await admin.waitForURL(/#\/soldier\//);await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);
     await admin.reload();await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);
@@ -46,6 +47,7 @@ module.exports=async function checkIntake(browser,admin,base){
     await admin.goto(base+'/#/intake-admin');await admin.waitForSelector('#intakeIssue');
     const second=admin.locator('#intakeRequests .card',{hasText:full2});await second.waitFor();
     await second.getByRole('button',{name:'בדיקה ואישור'}).click();await admin.waitForSelector('dialog');
+    await admin.selectOption('#intakeReviewTeam',{index:2});
     await admin.getByRole('button',{name:'אישור ויצירת כרטיס',exact:true}).click();
     await admin.waitForURL(/#\/soldier\//);await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full2);
     await admin.reload();await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full2);

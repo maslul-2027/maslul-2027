@@ -88,7 +88,7 @@ export async function transaction(db, key, base, fn, opt) {
     if (res && res.abort) return { out: res.out, wrote: false, tables: Array.from(tables) }; // composed mutation failed: discard all draft writes
     const out = res && Object.prototype.hasOwnProperty.call(res, 'out') ? res.out : res, extra = res && res.extra ? res.extra(db) : [];
     const changes = opt.readOnly ? [] : diff(loaded, loaded.mem, loaded.dirty).concat(Object.keys(loaded.appends || {}).map(t => ({ t, up: loaded.appends[t].map(r => JSON.stringify(r)), del: [] })));
-    if (!changes.length && !extra.length) return { out, wrote: false, tables: Array.from(tables) };
+    if (!changes.length && !extra.length) return { out, wrote: false, tables: Array.from(tables), versions: loaded.vers };
     if (await commit(db, loaded, changes, extra)) return { out, wrote: changes.length > 0 || extra.length > 0, tables: Array.from(tables), changes: changes.map(c => c.t) };
   }
   const e = new Error('CONFLICT'); e.code = 'BUSY'; throw e;

@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS intake (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL
 UPDATE intake SET state='revoked',reviewed_at=CAST(strftime('%s','now') AS INTEGER)*1000 WHERE state='open';
 CREATE TABLE IF NOT EXISTS intake_groups (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, course_id TEXT NOT NULL, department_id TEXT NOT NULL, team_id TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('open','revoked')), expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL, reviewed_at INTEGER, reviewed_by TEXT);
 UPDATE intake_groups SET state='revoked',reviewed_at=CAST(strftime('%s','now') AS INTEGER)*1000 WHERE state='open';
+-- Unconfirmed work must not be resurrected by rollback.
+CREATE TABLE IF NOT EXISTS entry_drafts (user_id TEXT NOT NULL, course_id TEXT NOT NULL, domain TEXT NOT NULL, revision TEXT NOT NULL, box TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(user_id,course_id,domain));
+DELETE FROM entry_drafts;
 UPDATE sessions SET revoked = 1;
 DELETE FROM cache;
 DELETE FROM rate;

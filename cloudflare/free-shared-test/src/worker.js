@@ -9,6 +9,7 @@ import { upsertSql } from './store.js';
 import { ROUTE_TABLES } from './route_tables.generated.js';
 import { warmup } from './warm.js';
 import { publicIntake, adminIntake } from './intake.js';
+import { entryDraft } from './drafts.js';
 import { eq, sha256Hex } from './util.js';
 seedHints(ROUTE_TABLES);
 warmup();   // compile the hot engine paths during start-up, not inside the first user request (see warm.js)
@@ -83,6 +84,10 @@ async function route(request, env, now) {
   if (!ctx) throw new AuthError('UNAUTHENTICATED', 'נדרשת התחברות.');
   if (m !== 'GET' && !eq(request.headers.get('x-csrf-token'), ctx.csrf)) throw new AuthError('CSRF', 'אסימון CSRF חסר או שגוי.');
   if (m === 'GET' && p === '/auth/me') return ok({ userId: ctx.userId, role: ctx.role, name: ctx.name, courseIds: ctx.courseIds, unitIds: ctx.unitIds, csrf: ctx.csrf });
+  if (m === 'POST' && /^\/api\/draft\/(load|save|clear)$/.test(p)) {
+    if(env.INTAKE_SYNTHETIC_TEST !== '1') throw new AuthError('POLICY_BLOCKED','טיוטות זמינות רק בסביבת TEST סינתטית.');
+    return ok(await entryDraft(db,auth,ctx,body,p,now ? now() : Date.now()));
+  }
   // ----- application API: the REAL engine behind the session identity -----
   if (m === 'POST' && p === '/api') {
     const method = typeof body.method === 'string' ? body.method : '', args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};

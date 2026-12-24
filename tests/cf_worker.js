@@ -372,13 +372,82 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     const contact=await fresh.api('emergency.get',{courseId:cid,soldierId:approved.soldierId});assert.ok(contact.ok);assert.equal(contact.data.phone,p1.contact.phone);
     assert.equal((await A.c.api('emergency.get',{courseId:cid,soldierId:approved.soldierId})).ok,false);
   });
+  await T('DEPARTMENT GROUP INTAKE: one department, assignment at review, both commander scopes isolated',async()=>{
+    const post=(p,b)=>admin('POST','/admin/intake/'+p,b);
+    const g=await post('create',{courseId:cid,departmentId:t1.department_id,days:1,mode:'group'});
+    assert.ok(g.ok,JSON.stringify(g));assert.equal(t1.department_id,t2.department_id);
+    const f=client(), p1={full_name:'שיוך מחלקתי א סינתטי',personal_number:'991234567897',gender:'M'},p2={...p1,full_name:'שיוך מחלקתי ב סינתטי',personal_number:'991234567898'};
+    for(const data of [p1,p2])assert.ok((await f('POST','/intake/submit',{token:g.token,synthetic:true,data})).ok);
+    const list=await admin('GET','/admin/intake/list?courseId='+cid);
+    const x=list.items.find(v=>v.name===p1.full_name), y=list.items.find(v=>v.name===p2.full_name);
+    assert.ok(x&&y);assert.equal(x.teamId,'');assert.equal(y.teamId,'');
+    const args={id:x.id,courseId:cid};assert.equal((await post('approve',args))._status,400);
+    const foreign=org.teams.find(t=>t.department_id!==t1.department_id);
+    assert.ok(foreign);assert.ok(!(await post('approve',{...args,teamId:foreign.id})).ok);
+    const x1=await post('approve',{...args,teamId:t1.id}), y1=await post('approve',{id:y.id,courseId:cid,teamId:t2.id});
+    assert.ok(x1.ok&&y1.ok,JSON.stringify([x1.code,y1.code]));
+    assert.ok((await A.c.api('soldiers.card',{id:x1.soldierId})).ok);assert.ok(!(await C.c.api('soldiers.card',{id:x1.soldierId})).ok);
+    assert.ok((await C.c.api('soldiers.card',{id:y1.soldierId})).ok);assert.ok(!(await A.c.api('soldiers.card',{id:y1.soldierId})).ok);
+    assert.equal((await admin.api('soldiers.card',{id:y1.soldierId})).data.soldier.team_id,t2.id);
+    assert.ok((await post('revoke',{id:g.id,courseId:cid})).ok);
+  });
+  await T('ENTRY DRAFT: encrypted per-user draft, scope, CAS, no canonical writes and explicit clear',async()=>{
+    const post=(f,mode,b)=>f('POST','/api/draft/'+mode,b);
+    const base={courseId:cid,domain:'nav'}, list=(await admin.api('soldiers.list',{courseId:cid})).data;
+    const own=list.find(s=>s.team_id===t1.id), other=list.find(s=>s.team_id===t2.id);
+    const draft={shared:{test_date:'2026-12-01',navigation_type_id:'synthetic'},reason:'',rows:[{id:own.id,base:'',vals:{plan_score:'4'}}]};
+    assert.equal((await post(client(),'load',base))._status,401);
+    assert.equal((await post(V.c,'load',base))._status,403);
+    assert.equal((await post(A.c,'save',{...base,revision:'',draft:{...draft,rows:[{...draft.rows[0],id:other.id}]}}))._status,403);
+    assert.equal((await post(A.c,'load',{...base,courseId:'foreign'}))._status,403);
+    assert.equal((await A.c('POST','/api/draft/save',{...base,revision:'',draft},{origin:'https://evil.example'}))._status,403);
+    assert.ok((await post(A.c,'save',{...base,revision:'',draft})).ok);
+    const saved=await post(A.c,'load',base);assert.ok(saved.ok&&saved.revision);assert.deepEqual(saved.draft,draft);
+    assert.equal((await post(B.c,'load',base)).draft,null,'different user, same scope');
+    assert.equal((await post(admin,'load',base)).draft,null,'admin has separate personal draft');
+    const reload=client();assert.ok((await login(reload,A)).ok);assert.deepEqual((await post(reload,'load',base)).draft,draft);
+    if(!HTTP){const row=await db.prepare('SELECT box FROM entry_drafts WHERE user_id=?1').bind(A.id).first();assert.ok(row&&row.box&&!row.box.includes('plan_score')&&!row.box.includes(own.id));}
+    const revised={...draft,rows:[{...draft.rows[0],vals:{plan_score:'5'}}]};
+    const race=await Promise.all([post(A.c,'save',{...base,revision:saved.revision,draft:revised}),post(reload,'save',{...base,revision:saved.revision,draft})]);
+    assert.equal(race.filter(x=>x.ok).length,1);assert.equal(race.filter(x=>x.code==='CONFLICT').length,1);
+    assert.equal((await post(A.c,'clear',{...base,revision:saved.revision})).code,'CONFLICT');
+    const current=await post(A.c,'load',base);assert.ok((await post(A.c,'clear',{...base,revision:current.revision})).ok);
+    assert.equal((await post(A.c,'load',base)).draft,null);
+    const result=await A.c.api('nav.list',{courseId:cid,from:'2026-12-01',to:'2026-12-01',typeId:'synthetic'});assert.ok(result.ok&&result.data.length===0);
+  });
+  await T('PERIOD REPORT: exact date window, domain data, team comparison and no private record rows',async()=>{
+    const args={courseId:cid,spec:{periodic:true,by:'team',from:'2090-01-01',to:'2090-01-31'}};
+    const r=await admin.api('reports.preview',args);assert.ok(r.ok,JSON.stringify(r).slice(0,200));const d=r.data.data;
+    assert.equal(d.filters.from,args.spec.from);assert.equal(d.filters.to,args.spec.to);
+    assert.ok(d.kpis.filter(x=>x.key!=='soldiers').every(x=>x.value===null));
+    assert.ok(d.trends.every(t=>t.points.length===0&&!t.available));
+    assert.ok(d.bars.every(b=>b.items.length===0&&!b.available));assert.ok(d.bars.every(b=>b.title.includes('צוות')));
+    assert.ok(!d.insights.some(x=>x.kind==='trend'||x.kind==='group_gap'));assert.equal(d.achievements.length,0);assert.equal(d.scatter.points.length,0);assert.equal(d.radar.length,0);
+    const rev=await admin.api('reports.preview',{courseId:cid,spec:{periodic:true,from:'2090-02-01',to:'2090-01-01'}});assert.equal(rev.ok,false);
+    const scoped=await A.c.api('reports.preview',{courseId:cid,spec:{periodic:true,by:'team',from:'2026-01-01',to:'2026-12-31'}});
+    assert.ok(scoped.ok);assert.ok(scoped.data.data.bars.every(b=>b.items.every(v=>v.label===t1.name)));
+    const fromAll=await admin.api('reports.preview',{courseId:cid,spec:{periodic:true,from:'2026-01-01',to:'2026-12-31'}});
+    assert.ok(fromAll.ok);assert.ok(fromAll.data.data.trends.some(t=>t.points.length>0),'real synthetic dates yield data');
+    const vm=require('vm'), root=path.join(__dirname,'..'), assets=path.join(root,'backend_next','assets'), ctx=vm.createContext({window:{},TextEncoder,atob,Uint8Array,DataView,console});
+    ctx.RK_FONTS={metrics:JSON.parse(fs.readFileSync(path.join(assets,'font_metrics.json'),'utf8')),regular:fs.readFileSync(path.join(assets,'report_font_regular.ttf')).toString('base64'),bold:fs.readFileSync(path.join(assets,'report_font_bold.ttf')).toString('base64')};
+    vm.runInContext(fs.readFileSync(path.join(root,'native','reportkit.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'native','insight.js'),'utf8'),ctx);
+    const model=ctx.window.__insight.periodModel(fromAll.data.data,{from:'2026-01-01',to:'2026-12-31',by:'department'},['navigation','fitness','attendance','exams','marksmanship','marches'],'קורס סינתטי');
+    assert.equal(model.kpis.length,7);assert.ok(model.trends.length);const pdf=Buffer.from(ctx.window.__insight.periodPdf(model));
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.match(pdf.subarray(-16).toString(),/%%EOF/);assert.ok(pdf.length>10000);
+    if(process.env.MASLUL_PERIOD_PDF)fs.writeFileSync(process.env.MASLUL_PERIOD_PDF,pdf);
+
+  });
+  await T('OWNER structure: new course one department, four assignment cohorts, existing course untouched',async()=>{
+    const before=await admin.api('courses.org',{courseId:cid}), c=await admin.api('courses.create',{name:'מחלקה אחת סינתטית '+stamp,start_date:'2027-03-01',structure:'one_department_four'});assert.ok(c.ok);
+    const o=await admin.api('courses.org',{courseId:c.data.id});assert.ok(o.ok);assert.equal(o.data.departments.length,1);assert.equal(o.data.teams.length,4);assert.ok(o.data.teams.every(t=>t.department_id===o.data.departments[0].id));assert.deepEqual((await admin.api('courses.org',{courseId:cid})).data,before.data);
+  });
   if(!HTTP) await T('INTAKE: version-one D1 upgrade retains rows; feature disabled fails closed; expired token denied',async()=>{
     const sch=await imp('schema.js'),{D1}=require('./lib/d1_shim.js'), old=new D1();
-    for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake')&&!s.startsWith('UPDATE schema_version'))) await old.prepare(sql.replace('VALUES (1, 3)','VALUES (1, 1)')).run();
-    await old.prepare("INSERT INTO meta(tbl,ver) VALUES ('preserved',17)").run();await sch.ensureSchema(old);assert.equal((await old.prepare('SELECT v FROM schema_version').first()).v,3);assert.equal((await old.prepare("SELECT ver FROM meta WHERE tbl='preserved'").first()).ver,17);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_groups').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_group_claims').first()).n,0);
-    const old2=new D1();for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake_groups')&&!s.includes('intake_group_claims')&&!s.startsWith('UPDATE schema_version')))await old2.prepare(sql.replace('VALUES (1, 3)','VALUES (1, 2)')).run();
+    for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake')&&!s.includes('entry_drafts')&&!s.startsWith('UPDATE schema_version'))) await old.prepare(sql.replace('VALUES (1, 4)','VALUES (1, 1)')).run();
+    await old.prepare("INSERT INTO meta(tbl,ver) VALUES ('preserved',17)").run();await sch.ensureSchema(old);assert.equal((await old.prepare('SELECT v FROM schema_version').first()).v,4);assert.equal((await old.prepare("SELECT ver FROM meta WHERE tbl='preserved'").first()).ver,17);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_groups').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_group_claims').first()).n,0);
+    const old2=new D1();for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake_groups')&&!s.includes('intake_group_claims')&&!s.includes('entry_drafts')&&!s.startsWith('UPDATE schema_version')))await old2.prepare(sql.replace('VALUES (1, 4)','VALUES (1, 2)')).run();
     await old2.prepare("INSERT INTO intake(id,token_hash,course_id,department_id,team_id,state,expires_at,created_at,created_by) VALUES ('preserved','fakehash','test','d','t','open',1000,0,'synthetic')").run();
-    await sch.ensureSchema(old2);assert.equal((await old2.prepare("SELECT state FROM intake WHERE id='preserved'").first()).state,'open');assert.equal((await old2.prepare('SELECT v FROM schema_version').first()).v,3);
+    await sch.ensureSchema(old2);assert.equal((await old2.prepare("SELECT state FROM intake WHERE id='preserved'").first()).state,'open');assert.equal((await old2.prepare('SELECT v FROM schema_version').first()).v,4);
     env.INTAKE_SYNTHETIC_TEST='0';try{assert.equal((await client()('POST','/intake/check',{token:'a'.repeat(43)}))._status,403);}finally{env.INTAKE_SYNTHETIC_TEST='1';}
     const a=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(a.ok);const hash=await U.sha256Hex('intake-v1|'+a.token);
     await db.prepare('UPDATE intake SET expires_at=?1 WHERE token_hash=?2').bind(clock-1,hash).run();assert.equal((await client()('POST','/intake/check',{token:a.token})).code,'BAD_TOKEN');

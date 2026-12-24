@@ -156,8 +156,9 @@ const Analytics = {
   // ---------------- insights (dashboard panel) ----------------
   /** @return {generated_at, scope, items:[insight], suppressed:[{id,reason}], notice} — course/group level only. f: {departmentId, teamId}. */
   insights(ctx, courseId, f) {
-    f = f || {}; Records.guardCourse_(ctx, 'dashboard.view', courseId); ['departmentId', 'teamId'].forEach(function (k) { Soldiers.scalar_(f[k], k); });
-    const flt = { departmentId: Util.str(f.departmentId) || undefined, teamId: Util.str(f.teamId) || undefined, onlyActive: true }, now = Util.nowIso(), items = [], suppressed = [];
+    f = f || {}; Records.guardCourse_(ctx, 'dashboard.view', courseId); ['departmentId', 'teamId', 'from', 'to'].forEach(function (k) { Soldiers.scalar_(f[k], k); });
+    const flt = { departmentId: Util.str(f.departmentId) || undefined, teamId: Util.str(f.teamId) || undefined, from: Util.str(f.from) ? Util.isoDate(f.from, 'מתאריך') : undefined, to: Util.str(f.to) ? Util.isoDate(f.to, 'עד תאריך') : undefined, onlyActive: true }, now = Util.nowIso(), items = [], suppressed = [];
+    if (flt.from && flt.to && flt.from > flt.to) throw new AppError('VALIDATION','טווח תאריכים אינו תקין.');
     const soldiers = Snapshot.soldiers(ctx, courseId, flt), N = soldiers.length;
     if (N < Analytics.MIN_GROUP) return { generated_at: now, small_group: true, scope: { soldiers: null, department_id: '', team_id: '' }, items: [], suppressed: [{ id: 'all', reason: Analytics.smallReason_() }], notice: Analytics.smallReason_() };
     const rowsOf = {}; Analytics.DOMAINS.forEach(function (d) { rowsOf[d.key] = Snapshot.rows(ctx, d.table, courseId, flt); });
@@ -178,7 +179,7 @@ const Analytics = {
 
     // 2. gap between configured groups (department) — only groups with >= MIN_GROUP soldiers AND >= MIN_GROUP soldiers having a fitness value; complementary suppression
     try {
-      const all = Dashboard.groupsRaw_(ctx, courseId, 'department', {}), eligible = all.filter(function (g) { return g.n_values.fitness >= Analytics.MIN_GROUP && Analytics.splitOk_(g.n_values.fitness, g.soldiers - g.n_values.fitness) && g.fitness.by_results !== null; }).map(function (g) { return { n: g.soldiers, g: g }; });
+      const all = Dashboard.groupsRaw_(ctx, courseId, 'department', {from:flt.from,to:flt.to}), eligible = all.filter(function (g) { return g.n_values.fitness >= Analytics.MIN_GROUP && Analytics.splitOk_(g.n_values.fitness, g.soldiers - g.n_values.fitness) && g.fitness.by_results !== null; }).map(function (g) { return { n: g.soldiers, g: g }; });
       const hidden = all.length - eligible.length, shown = Analytics.shownGroups_(eligible, hidden).map(function (x) { return x.g; });
       if (!flt.departmentId && !flt.teamId && shown.length >= 2) {
         const sorted = shown.slice().sort(function (x, y) { return y.fitness.by_results - x.fitness.by_results; }), hi = sorted[0], lo = sorted[sorted.length - 1], gap = Analytics.r1_(hi.fitness.by_results - lo.fitness.by_results);
@@ -235,10 +236,11 @@ const Analytics = {
   reportData(ctx, courseId, f) {
     f = f || {}; Records.guardCourse_(ctx, 'dashboard.view', courseId); ['departmentId', 'teamId', 'from', 'to'].forEach(function (k) { Soldiers.scalar_(f[k], k); });
     const flt = { departmentId: f.departmentId || undefined, teamId: f.teamId || undefined, from: f.from || undefined, to: f.to || undefined, onlyActive: true }, now = Util.nowIso(), MIN = Analytics.MIN_GROUP;
+    if(flt.from&&flt.to&&flt.from>flt.to)throw new AppError('VALIDATION','טווח תאריכים אינו תקין.');
     const soldiers = Snapshot.soldiers(ctx, courseId, flt).slice().sort(function (a, b) { return String(a.full_name).localeCompare(String(b.full_name), 'he'); }), N = soldiers.length;
     const filters = { departmentId: flt.departmentId || '', teamId: flt.teamId || '', from: flt.from || '', to: flt.to || '' };
     if (N < MIN) return { generated_at: now, small_group: true, reason: Analytics.smallReason_(), soldiers: null, filters: filters, kpis: [], summary: [], insights: [], suppressed: [{ id: 'all', reason: Analytics.smallReason_() }], achievements: [], bars: [], scatter: { available: false, reason: Analytics.smallReason_(), points: [] }, radar: [], trends: [], completeness: [], definitions: [] };
-    const org = Courses.org(ctx, courseId), dn = {}; org.departments.forEach(function (d) { dn[d.id] = d.name; });
+    const org = Courses.org(ctx, courseId), dn = {}, by = f.periodic && f.by==='team' ? 'team' : 'department', unitKey=by==='team'?'team_id':'department_id'; (by==='team'?org.teams:org.departments).forEach(function (d) { dn[d.id] = d.name; });
     const rowsOf = {}; Analytics.DOMAINS.forEach(function (d) { rowsOf[d.key] = Snapshot.rows(ctx, d.table, courseId, flt); });
     const attRows = Snapshot.rows(ctx, 'AttendanceRecords', courseId, flt), marchRows = Snapshot.rows(ctx, 'MarchAttendance', courseId, flt);
     const per = {}; Analytics.DOMAINS.forEach(function (d) { per[d.key] = Analytics.perSoldier_(rowsOf[d.key], d.field); });
@@ -247,7 +249,7 @@ const Analytics = {
 
     // internal per-soldier means (NEVER returned; used only for aggregates)
     const rows = soldiers.map(function (s, i) {
-      return { id: s.id, department: dn[s.department_id] || '', fitness: Analytics.r1_(per.fitness[s.id]), navigation: Analytics.r1_(per.navigation[s.id]), marksmanship: Analytics.r1_(per.marksmanship[s.id]),
+      return { id: s.id, department: dn[s[unitKey]] || '', fitness: Analytics.r1_(per.fitness[s.id]), navigation: Analytics.r1_(per.navigation[s.id]), marksmanship: Analytics.r1_(per.marksmanship[s.id]),
         exams: Analytics.r1_(per.exams[s.id]), attendance: pct(attBy[s.id]), marches: pct(marchBy[s.id]), absences: (attBy[s.id] || []).filter(function (r) { return !Util.isTrue(r.present); }).length, early_exits: (attBy[s.id] || []).filter(function (r) { return Util.isTrue(r.early_exit); }).length };
     });
     const dm = function (k) { const v = rows.map(function (r) { return r[k]; }).filter(function (x) { return x !== null; }); return v.length >= MIN ? { n: Analytics.splitOk_(v.length, N - v.length) ? v.length : null, mean: Analytics.r1_(Analytics.mean_(v)) } : { n: null, mean: null }; };
@@ -262,11 +264,12 @@ const Analytics = {
     ];
 
     // bars: per department mean by domain (by soldier) — a department is shown only with >= MIN soldiers in scope AND >= MIN soldiers having a value; one hidden => the smallest shown is hidden too
-    const depOf = Object.create(null), depSize = Object.create(null); soldiers.forEach(function (s) { depOf[s.id] = s.department_id || ''; if (s.department_id) depSize[s.department_id] = (depSize[s.department_id] || 0) + 1; });
-    const bars = []; [['fitness', 'כש״ג'], ['navigation', 'ניווט'], ['marksmanship', 'קליעה']].forEach(function (p) {
+    const depOf = Object.create(null), depSize = Object.create(null); soldiers.forEach(function (s) { const k=s[unitKey];depOf[s.id] = k || ''; if (k) depSize[k] = (depSize[k] || 0) + 1; });
+    if(f.periodic){ const mp=Analytics.presenceGroup_(marchRows,false,N);kpis.push({key:'exams',label:'ממוצע ציוני מועדים',value:dm('exams').mean,n:dm('exams').n,note:'ממוצע ציונים שנרשמו — לא ציון סופי'},{key:'marches',label:'שיעור השתתפות במסעות',value:mp.ok&&mp.total?mp.percent_display+'%':null,n:mp.ok&&mp.total?mp.total:null,note:mp.ok?'נוכחים מתוך רישומי השתתפות':'מוסתר מטעמי פרטיות'}); }
+    const bars = []; (f.periodic? [['fitness','כש״ג'],['navigation','ניווט'],['marksmanship','קליעה'],['exams','ציוני מועדים']] : [['fitness', 'כש״ג'], ['navigation', 'ניווט'], ['marksmanship', 'קליעה']]).forEach(function (p) {
       const all = Object.keys(depSize).map(function (did) { const v = rows.filter(function (r) { return depOf[r.id] === did && r[p[0]] !== null; }).map(function (r) { return r[p[0]]; }); return { n: Math.min(depSize[did], v.length), label: dn[did] || '', value: Analytics.r1_(Analytics.mean_(v)), nv: v.length, dsize: depSize[did] }; });
       const elig = all.filter(function (x) { return x.nv >= MIN && Analytics.splitOk_(x.nv, x.dsize - x.nv); }), hidden = all.length - elig.length, items = Analytics.shownGroups_(elig, hidden).map(function (x) { return { label: x.label, value: x.value, n: x.nv }; }).slice(0, 12);
-      bars.push({ key: p[0], title: 'ממוצע ' + p[1] + ' לפי מחלקה', available: items.length >= 1, reason: items.length ? '' : 'אין מחלקה עם לפחות ' + MIN + ' חיילים בעלי תוצאת ' + p[1] + ' — אין מספיק נתונים.', hidden_note: all.length > items.length ? 'מחלקות קטנות מ-' + MIN + ' חיילים אינן מוצגות.' : '', items: items });
+      bars.push({ key: p[0], title: 'ממוצע ' + p[1] + (by==='team'?' לפי צוות':' לפי מחלקה'), available: items.length >= 1, reason: items.length ? '' : 'אין קבוצה עם לפחות ' + MIN + ' חיילים בעלי תוצאת ' + p[1] + ' — אין מספיק נתונים.', hidden_note: all.length > items.length ? 'קבוצות קטנות מ-' + MIN + ' חיילים אינן מוצגות.' : '', items: items });
     });
 
     // GROUP ONLY (owner requirement, D5 final privacy fix): the analytic report carries NO per-soldier element. Scatter points, radar profiles and the achievements table are intentionally empty;
@@ -276,13 +279,13 @@ const Analytics = {
     const radar = [];
 
     // trends: monthly means (by results) per domain, plus attendance % per month — a month point needs >= MIN soldiers
-    const trends = Analytics.DOMAINS.slice(0, 3).map(function (d) { const ser = Analytics.monthly_(rowsOf[d.key], d.field, d.date, N); return { key: d.key, label: d.label, available: ser.length >= 2, reason: ser.length >= 2 ? '' : 'נתונים בחודש אחד בלבד, או פחות מ-' + MIN + ' חיילים בחודש — אין מגמה.', points: ser }; });
+    const trends = Analytics.DOMAINS.slice(0, f.periodic?4:3).map(function (d) { const ser = Analytics.monthly_(rowsOf[d.key], d.field, d.date, N); return { key: d.key, label: d.key==='exams'?'ציוני מועדים (לא ציון סופי)':d.label, available: ser.length >= 2, reason: ser.length >= 2 ? '' : 'נתונים בחודש אחד בלבד, או פחות מ-' + MIN + ' חיילים בחודש — אין מגמה.', points: ser }; });
     const am = Object.create(null), amw = Object.create(null); attRows.forEach(function (r) { const d = r._parent && Util.cellToIsoDate(r._parent.event_date); if (!d) return; const p = d.slice(0, 7); (am[p] = am[p] || []).push(r); (amw[p] = amw[p] || Object.create(null))[r.soldier_id] = true; });
     const aser = Object.keys(am).sort().filter(function (p) { return Object.keys(amw[p]).length >= MIN && Analytics.presenceGroup_(am[p], false, N).ok; }).map(function (p) { const w = Object.keys(amw[p]).length; return { period: p, n: am[p].length, soldiers: Analytics.splitOk_(w, N - w) ? w : null, mean: pct(am[p]) }; });
     trends.push({ key: 'attendance', label: 'נוכחות %', available: aser.length >= 2, reason: aser.length >= 2 ? '' : 'אירועי נוכחות בחודש אחד בלבד, או פחות מ-' + MIN + ' חיילים בחודש — אין מגמה.', points: aser });
 
     const completeness = [['כש״ג', 'fitness'], ['ניווט', 'navigation'], ['קליעה', 'marksmanship'], ['מבחנים', 'exams']].map(function (p) { const have = rows.filter(function (r) { return r[p[1]] !== null; }).length, c = Analytics.coverage_(have, N); return c.suppressed ? { label: p[0], have: null, total: null, missing: null, suppressed: true, reason: c.reason } : { label: p[0], have: c.with_data, total: N, missing: c.missing }; });
-    const ins = Analytics.insights(ctx, courseId, { departmentId: flt.departmentId, teamId: flt.teamId });
+    const ins = Analytics.insights(ctx, courseId, { departmentId: flt.departmentId, teamId: flt.teamId, from:flt.from, to:flt.to });
     return { generated_at: now, soldiers: N, filters: filters, kpis: kpis, summary: ins.items.map(function (i) { return i.text; }), insights: ins.items, suppressed: ins.suppressed, achievements: [], bars: bars, scatter: scatter, radar: radar, trends: trends, completeness: completeness,
       definitions: ['ממוצע חייל = ממוצע התוצאות שנרשמו לו בתחום; ממוצע קורס/מחלקה = ממוצע ממוצעי החיילים.', 'חסר אינו נחשב 0: חייל ללא תוצאה בתחום אינו נכלל בממוצע התחום.', 'חיילים שאינם פעילים אינם נכללים בדוח. קבוצות וממוצעים של פחות מ-' + MIN + ' חיילים אינם מוצגים.', 'אין ציון מרוכב, אין דירוג ואין ספי עובר/נכשל — לא הוגדרו מדיניות מקצועית.', 'הנתונים מוצגים בהתאם להרשאות המשתמש ולהיקף האחריות שלו.'] };
   }

@@ -30,14 +30,14 @@ export function cleanIntake(data) {
   const pakal = text(data.pakal || '', 'פק״ל', 0, 50);
   return { full_name, personal_number, gender: data.gender, enlistment_date, pakal, contact: data.contact == null ? null : contactData(data.contact) };
 }
-const SCOPE = `EXISTS (SELECT 1 FROM rows c JOIN rows d ON d.tbl='Departments' JOIN rows t ON t.tbl='Teams'
-  WHERE c.tbl='Courses' AND c.id=?1 AND json_extract(c.json,'$.status')='active'
-  AND d.id=?2 AND json_extract(d.json,'$.course_id')=c.id AND json_extract(d.json,'$.active')=1
-  AND t.id=?3 AND json_extract(t.json,'$.course_id')=c.id AND json_extract(t.json,'$.department_id')=d.id AND json_extract(t.json,'$.active')=1)`;
-const openScope = `EXISTS (SELECT 1 FROM rows c JOIN rows d ON d.tbl='Departments' JOIN rows t ON t.tbl='Teams'
-  WHERE c.tbl='Courses' AND c.id=i.course_id AND json_extract(c.json,'$.status')='active'
-  AND d.id=i.department_id AND json_extract(d.json,'$.course_id')=c.id AND json_extract(d.json,'$.active')=1
-  AND t.id=i.team_id AND json_extract(t.json,'$.course_id')=c.id AND json_extract(t.json,'$.department_id')=d.id AND json_extract(t.json,'$.active')=1)`;
+// Empty team is permitted ONLY for a department-wide group invitation. Review must
+// assign each person to one existing active team in that same department.
+const scopeSql = (cid, dep, team) => `EXISTS (SELECT 1 FROM rows c JOIN rows d ON d.tbl='Departments'
+  WHERE c.tbl='Courses' AND c.id=${cid} AND json_extract(c.json,'$.status')='active'
+  AND d.id=${dep} AND json_extract(d.json,'$.course_id')=c.id AND json_extract(d.json,'$.active')=1
+  AND EXISTS (SELECT 1 FROM rows t WHERE t.tbl='Teams' AND (${team}='' OR t.id=${team})
+    AND json_extract(t.json,'$.course_id')=c.id AND json_extract(t.json,'$.department_id')=d.id AND json_extract(t.json,'$.active')=1))`;
+const SCOPE=scopeSql('?1','?2','?3'), openScope=scopeSql('i.course_id','i.department_id','i.team_id');
 const intGuard = cond => 'SELECT CASE WHEN ' + cond + ' THEN 1 ELSE abs(-9223372036854775808) END';
 const noToken = r => ({id:r.id, courseId:r.course_id, departmentId:r.department_id, teamId:r.team_id, state:r.state, expiresAt:r.expires_at, createdAt:r.created_at, submittedAt:r.submitted_at, reviewedAt:r.reviewed_at, soldierId:r.soldier_id,kind:r.kind || 'personal'});
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -134,9 +134,9 @@ export async function adminIntake(db, auth, ctx, path, body, url, now) {
     return {item:{...noToken(r),data:await decode(auth,r)}};
   }
   if (path === '/admin/intake/create') {
-    keys(body,['courseId','departmentId','teamId','days','mode']); const cid=id(body.courseId), dep=id(body.departmentId), team=id(body.teamId);
+    keys(body,['courseId','departmentId','teamId','days','mode']); const cid=id(body.courseId), dep=id(body.departmentId);
     if(body.mode!==undefined && body.mode!=='group' && body.mode!=='personal') throw invalid('סוג הקישור אינו תקין.');
-    const group=body.mode==='group';
+    const group=body.mode==='group', team=group && (body.teamId===undefined || body.teamId==='') ? '' : id(body.teamId);
     if (![1,3,7].includes(body.days)) throw invalid('תוקף מותר: יום, 3 או 7 ימים.');
     const t = randToken(32), h = await tokenHash(t), req = crypto.randomUUID(), exp=now+body.days*86400000;
     try {
@@ -149,7 +149,7 @@ export async function adminIntake(db, auth, ctx, path, body, url, now) {
     } catch(e) { if(isConflict(e)) throw new AuthError('CONFLICT','המסגרת אינה פעילה או שהגעתם למכסת הקישורים הפתוחים.'); throw e; }
     return {id:req,token:t,expiresAt:exp,kind:group?'group':'personal'};
   }
-  keys(body,['id','courseId']); const req=id(body.id), cid=id(body.courseId);
+  keys(body,path==='/admin/intake/approve'?['id','courseId','teamId']:['id','courseId']); const req=id(body.id), cid=id(body.courseId);
   const r=await db.prepare('SELECT * FROM intake WHERE id=?1 AND course_id=?2').bind(req,cid).first();
   if (!r) {
     if(path !== '/admin/intake/revoke') throw new AuthError('NOT_FOUND','בקשת הקליטה לא נמצאה.');
@@ -176,17 +176,19 @@ export async function adminIntake(db, auth, ctx, path, body, url, now) {
   if(path!=='/admin/intake/approve') throw new AuthError('NOT_FOUND','לא נמצא.');
   if(r.state==='approved') return {state:'approved',soldierId:r.soldier_id};
   if(r.state!=='pending') throw new AuthError('CONFLICT','הבקשה אינה ממתינה לאישור.');
+  const team=r.team_id || id(body.teamId);
+  if(r.team_id && body.teamId!==undefined && body.teamId!==r.team_id) throw invalid('אין לשנות את צוות הקישור באישור.');
   const data=await decode(auth,r), contact=data.contact; delete data.contact;
   const ident={userId:ctx.userId,role:'admin',name:ctx.name,courseIds:ctx.courseIds}, em=await engineEmail(ctx.userId);
   const base=['Courses','Departments','Teams','Soldiers','Qualifications','QualificationAssignments','SoldierPersonalDetails'];
   const result=await transaction(db,'intake.approve',base,()=>{
-    const created=callEngine(ident,em,'soldiers.create',{courseId:cid,data:{...data,department_id:r.department_id,team_id:r.team_id}});
+    const created=callEngine(ident,em,'soldiers.create',{courseId:cid,data:{...data,department_id:r.department_id,team_id:team}});
     if(!created.ok) return {out:created,abort:true};
     const sid=created.data.id;
     if(contact){const er=callEngine(ident,em,'emergency.set',{courseId:cid,soldierId:sid,contact});if(!er.ok)return {out:er,abort:true};}
     return {out:{ok:true,state:'approved',soldierId:sid},extra:d=>[
       d.prepare(intGuard("EXISTS (SELECT 1 FROM intake WHERE id=?1 AND course_id=?2 AND state='pending')")).bind(req,cid),
-      d.prepare("UPDATE intake SET state='approved',reviewed_at=?2,reviewed_by=?3,soldier_id=?4,payload_box=NULL,receipt_hash=NULL WHERE id=?1").bind(req,now,ctx.userId,sid),
+      d.prepare("UPDATE intake SET state='approved',reviewed_at=?2,reviewed_by=?3,soldier_id=?4,team_id=?5,payload_box=NULL,receipt_hash=NULL WHERE id=?1").bind(req,now,ctx.userId,sid,team),
       auth.audit('intake_approved',{request:req,by:ctx.userId,soldier:sid})
     ]};
   });
