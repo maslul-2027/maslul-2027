@@ -139,6 +139,27 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     await approve();await P1.waitForFunction(()=>document.querySelector('#bqMsg .msg.ok')?.textContent.includes('אומתו 1'));await P1.unroute('**/api');assert.equal(retryWrites,0);assert.deepEqual(await assignment(q1),committed);
     await P1.selectOption('#bqQ',q2);await status('טיוטה שוחזרה');assert.equal(await box(a2).isChecked(),true);await P1.click('#bqDiscard');await P1.locator('dialog[open]').getByRole('button',{name:'ביטול טיוטה',exact:true}).click();await status('טיוטות נשמרות אוטומטית');assert.equal(await box(a2).isChecked(),false);assert.deepEqual(await assignment(q2),a2);
   });
+  await T('B9 personal result drafts: four independent form routes, soldier lock, reload, stable exam retry and canonical readiness option',async()=>{
+    await ready(P1);const cid=await P1.evaluate(()=>window.__app.state.course.id), roster=(await P1.evaluate(c=>window.appClient.api('soldiers.list',{courseId:c}),cid)).data,sid=roster.find(x=>x.active).id;
+    const d=await P1.evaluate(([c,n])=>window.appClient.api('exams.defCreate',{courseId:c,data:{name:n}}),[cid,'Synthetic personal draft '+stamp]);assert.ok(d.ok,JSON.stringify(d));const exam=d.data.id;
+    const status=t=>P1.waitForFunction(t=>document.getElementById('eventDraftStatus')?.textContent.includes(t),t);
+    async function open(dom,idx,t='בחרו חניך'){await P1.goto(BASE+'/#/d/'+dom+'/'+idx);await status(t);}
+    async function choose(){await P1.selectOption('#x_soldier_id',sid);assert.ok(await P1.locator('#x_soldier_id').isDisabled());}
+    async function discard(){await P1.click('#eventDraftDiscard');await P1.locator('dialog[open]').getByRole('button',{name:'ביטול טיוטה',exact:true}).click();await status('בחרו חניך');assert.equal(await P1.inputValue('#x_soldier_id'),'');}
+    const attempts=async()=>{const r=await P1.evaluate(c=>window.appClient.api('exams.attempts',{courseId:c,opts:{}}),cid);assert.ok(r.ok,JSON.stringify(r));return r.data.filter(x=>x.exam_id===exam&&x.soldier_id===sid);};
+    await open('exams',2);assert.ok(await P1.locator('#x_score').isDisabled());await choose();await P1.selectOption('#x_exam_id',exam);await P1.selectOption('#x_attempt','A');await P1.fill('#x_attempt_date','2090-03-01');await P1.fill('#x_score','73');await status('טיוטה נשמרה בשרת');assert.equal((await attempts()).length,0);
+    await open('nav',1);await choose();await P1.fill('#x_test_date','2090-03-02');await status('טיוטה נשמרה בשרת');
+    await open('fitness',1);await choose();await P1.fill('#x_test_date','2090-03-03');await status('טיוטה נשמרה בשרת');
+    await open('readiness',1);await choose();await P1.selectOption('#x_status','fit_with_restrictions');await P1.fill('#x_restrictions','Synthetic test only');await P1.fill('#x_start_date','2090-03-04');await status('טיוטה נשמרה בשרת');
+    await open('exams',2,'טיוטה שוחזרה');assert.equal(await P1.inputValue('#x_score'),'73');await P1.reload();await status('טיוטה שוחזרה');assert.equal(await P1.inputValue('#x_exam_id'),exam);assert.equal(await P1.inputValue('#x_soldier_id'),sid);
+    let requestId='';await P1.route('**/api',async route=>{const q=route.request(),v=q.postData()||'';if(v.includes('"exams.attempt"')){const r=await route.fetch();assert.equal(r.status(),200);const j=await r.json();assert.ok(j.ok,JSON.stringify(j));requestId=JSON.parse(v).args.data.request_id;return route.fulfill({status:502,contentType:'text/html',body:'lost reply'});}return route.continue();});
+    await P1.locator('form button[type=submit]').click();await status('האישור לא הושלם');await P1.unroute('**/api');assert.ok(requestId);assert.equal((await attempts()).length,1);
+    await P1.reload();await status('תוצאת האישור הקודם');assert.ok(await P1.locator('#x_score').isDisabled());let retryId='';await P1.route('**/api',async route=>{const v=route.request().postData()||'';if(v.includes('"exams.attempt"'))retryId=JSON.parse(v).args.data.request_id;return route.continue();});
+    await P1.locator('form button[type=submit]').click();await P1.waitForURL(/#\/d\/exams$/);await P1.unroute('**/api');assert.equal(retryId,requestId);const rows=await attempts();assert.equal(rows.length,1);assert.equal(Number(rows[0].score),73);
+    await open('readiness',1,'טיוטה שוחזרה');assert.equal(await P1.inputValue('#x_status'),'fit_with_restrictions');await P1.locator('form button[type=submit]').click();await P1.waitForURL(/#\/d\/readiness$/);const r=await P1.evaluate(c=>window.appClient.api('readiness.list',{courseId:c,opts:{}}),cid);assert.ok(r.ok);assert.ok(r.data.some(x=>x.soldier_id===sid&&x.start_date==='2090-03-04'&&x.status==='fit_with_restrictions'&&x.restrictions==='Synthetic test only'));
+    await open('nav',1,'טיוטה שוחזרה');assert.equal(await P1.inputValue('#x_test_date'),'2090-03-02');await discard();
+    await open('fitness',1,'טיוטה שוחזרה');assert.equal(await P1.inputValue('#x_test_date'),'2090-03-03');await discard();
+  });
   await T('B9c periodic report: real date/area selection, mobile layout, PDF file via audited export',async()=>{
     await P1.goto(BASE+'/#/insight/period');await P1.waitForSelector('#periodFrom');await P1.fill('#periodFrom','2026-01-01');await P1.fill('#periodTo','2026-12-31');await P1.selectOption('#periodBy','team');
     for(const d of ['fitness','marksmanship','exams','attendance','marches'])await P1.uncheck('#period_'+d);

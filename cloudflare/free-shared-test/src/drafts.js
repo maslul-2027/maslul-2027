@@ -7,15 +7,21 @@ import { seal, open, randToken } from './util.js';
 const TTL=24*60*60*1000;
 const DOMAINS=new Set(['nav','fitness','exams','readiness']);
 const FORM_DOMAINS=new Set(['attendance/new','marches/new']);
+const PERSONAL_FIELDS={
+  'fitness/personal':['test_type_id','test_date','pullups','parallel_bars','trap_bar','run150x2','run3km','notes'],
+  'nav/personal':['navigation_type_id','test_date','distance_km','plan_score','debrief_score','points_completed','points_total','notes'],
+  'exams/personal':['exam_id','attempt','attempt_date','score'],
+  'readiness/personal':['status','restrictions','start_date','next_review_date']
+};
 const object=x=>x && typeof x==='object' && !Array.isArray(x);
 const invalid=()=>new AuthError('INVALID','טיוטה לא תקינה.');
 const conflict=()=>new AuthError('CONFLICT','הטיוטה השתנתה בינתיים. פתחו מחדש את המסך, ללא דריסה.');
 const fieldMap=(v,max)=>object(v)&&Object.keys(v).length<=20&&Object.entries(v).every(([k,x])=>/^[a-z][a-z0-9_]{0,49}$/.test(k)&&typeof x==='string'&&x.length<=max);
-function validate(data){
+function validate(data,maxVal=300){
   if(!object(data)||Object.keys(data).some(k=>!['shared','rows','reason'].includes(k))||!fieldMap(data.shared,100)||typeof data.reason!=='string'||data.reason.length>300||!Array.isArray(data.rows)||data.rows.length>1000)throw invalid();
   const seen=new Set();
   for(const r of data.rows){
-    if(!object(r)||Object.keys(r).some(k=>!['id','base','vals'].includes(k))||typeof r.id!=='string'||!r.id||r.id.length>100||seen.has(r.id)||typeof r.base!=='string'||r.base.length>200||!fieldMap(r.vals,300))throw invalid();
+    if(!object(r)||Object.keys(r).some(k=>!['id','base','vals'].includes(k))||typeof r.id!=='string'||!r.id||r.id.length>100||seen.has(r.id)||typeof r.base!=='string'||r.base.length>200||!fieldMap(r.vals,maxVal))throw invalid();
     seen.add(r.id);
   }
   if(JSON.stringify(data).length>100000)throw invalid();
@@ -41,13 +47,19 @@ function qualValid(d,qid,assignments){
   const bySoldier=new Map(assignments.filter(a=>!a.excluded&&a.record_status==='active').map(a=>[a.soldier_id,a]));
   return d.rows.every(r=>{const a=bySoldier.get(r.id);return a&&r.base.length>0&&Object.keys(r.vals).length===3&&r.vals.assignment_id===a.id&&['pending','in_progress','completed'].includes(r.vals.prior_status)&&typeof r.vals.prior_date==='string';});
 }
+// One personal result draft is bound to exactly one active, scoped soldier. No draft
+// field can broaden the canonical result schema or bypass final validation/scoring.
+function personalValid(d,dom){
+  const fields=PERSONAL_FIELDS[dom];
+  return Object.keys(d.shared).length===2&&typeof d.shared.request_id==='string'&&/^r[A-Za-z0-9_-]{8,63}$/.test(d.shared.request_id)&&['0','1'].includes(d.shared.confirmed)&&d.reason===''&&d.rows.length===1&&d.rows[0].base===''&&Object.entries(d.rows[0].vals).every(([k,v])=>fields.includes(k)&&v.length<=(k==='notes'?1000:300));
+}
 export async function entryDraft(db,auth,ctx,body,path,now) {
   if(!['admin','commander','user'].includes(ctx.role))throw new AuthError('FORBIDDEN','חשבון צפייה בלבד.');
   const cid=body.courseId, dom=body.domain;
-  const form=FORM_DOMAINS.has(dom);
+  const form=FORM_DOMAINS.has(dom),personal=typeof dom==='string'&&Object.prototype.hasOwnProperty.call(PERSONAL_FIELDS,dom);
   const qual=typeof dom==='string'&&/^qual\/([A-Za-z0-9_-]{1,100})$/.exec(dom);
   const event=typeof dom==='string'&&/^mk\/([A-Za-z0-9_-]{1,100})$/.exec(dom);
-  if(typeof cid!=='string'||!cid||cid.length>100||(!DOMAINS.has(dom)&&!event&&!form&&!qual))throw invalid();
+  if(typeof cid!=='string'||!cid||cid.length>100||(!DOMAINS.has(dom)&&!event&&!form&&!qual&&!personal))throw invalid();
   if(ctx.role!=='admin'&&!ctx.courseIds.includes(cid))throw new AuthError('FORBIDDEN','אין הרשאה לקורס.');
   const mode=path.slice('/api/draft/'.length), expected=body.revision;
   if(mode!=='load'&&!(expected===''||typeof expected==='string'&&/^[A-Za-z0-9_-]{22}$/.test(expected)))throw invalid();
@@ -76,7 +88,7 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
       const [, ,result]=await db.batch([session,guard,current]);
       const r=result.results[0];if(!r)return {revision:'',draft:null};
       const d=await decode(r);
-      if(d.rows.some(x=>!allowed.has(x.id))||form&&!formValid(d,dom,out.scopes,out.s.data)||qual&&!qualValid(d,qual[1],out.assignments))return {revision:r.revision,draft:null,scopeChanged:true,...(form||qual?{confirmationPending:d.shared.confirmed==='1'}:{})};
+      if(d.rows.some(x=>!allowed.has(x.id))||form&&!formValid(d,dom,out.scopes,out.s.data)||qual&&!qualValid(d,qual[1],out.assignments)||personal&&!personalValid(d,dom))return {revision:r.revision,draft:null,scopeChanged:true,...(form||qual||personal?{confirmationPending:d.shared.confirmed==='1'}:{})};
       return {revision:r.revision,draft:d,expiresAt:r.expires_at};
     }
     const cas=db.prepare("SELECT CASE WHEN COALESCE((SELECT revision FROM entry_drafts WHERE user_id=?1 AND course_id=?2 AND domain=?3 AND expires_at>?4),'')=?5 THEN 1 ELSE abs(-9223372036854775808) END").bind(...args,now,expected);
@@ -84,8 +96,9 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
       await db.batch([session,guard,cas,db.prepare('DELETE FROM entry_drafts WHERE user_id=?1 AND course_id=?2 AND domain=?3').bind(...args)]);
       return {revision:''};
     }
-    const d=validate(body.draft);
+    const d=validate(body.draft,personal?1000:300);
     if(event&&d.shared.event_id!==event[1])throw invalid();
+    if(personal&&!personalValid(d,dom))throw invalid();
     if(qual&&!qualValid(d,qual[1],out.assignments))throw new AuthError('FORBIDDEN','שיוכי ההסמכה אינם זמינים בהיקף ההרשאה.');
     if(form&&!formValid(d,dom,out.scopes,out.s.data))throw new AuthError('FORBIDDEN','תחולת הטיוטה או רשימת המשתתפים השתנו. יש לבדוק מחדש.');
     if(d.rows.some(x=>!allowed.has(x.id)))throw new AuthError('FORBIDDEN','טיוטה כוללת חניך מחוץ להיקף ההרשאה.');

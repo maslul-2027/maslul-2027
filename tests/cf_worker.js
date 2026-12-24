@@ -511,6 +511,28 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.equal((await post(A.c,'load',base(q2)))._status,403);
     assert.equal((await A.c.api('qual.update',{...arg,id:b.id,expected_updated_at:b.updated_at,expectedQualification:{qualificationId:q2,soldierId:own.id}})).code,'CONFLICT');
   });
+  await T('PERSONAL DRAFT: four isolated domains, exact scoped soldier, frozen request and canonical idempotent result',async()=>{
+    const post=(f,m,b)=>f('POST','/api/draft/'+m,b), all=(await admin.api('soldiers.list',{courseId:cid})).data,own=all.find(s=>s.active&&s.team_id===t1.id),other=all.find(s=>s.active&&s.team_id===t2.id);
+    const exam=await admin.api('exams.defCreate',{courseId:cid,data:{name:'Synthetic personal draft '+stamp}});assert.ok(exam.ok,JSON.stringify(exam));
+    const base=k=>({courseId:cid,domain:k+'/personal'}), mk=(k,vals,id=own.id)=>({shared:{request_id:'rsynthetic-personal-'+k+'-'+stamp,confirmed:'0'},reason:'',rows:[{id,base:'',vals}]}), draft={
+      exams:mk('exams',{exam_id:exam.data.id,attempt:'A',attempt_date:'2090-03-01',score:'73'}),
+      fitness:mk('fitness',{test_date:'2090-03-02',notes:'x'.repeat(1000)}),
+      nav:mk('nav',{test_date:'2090-03-03'}),
+      readiness:mk('readiness',{status:'fit_with_restrictions',restrictions:'Synthetic test only',start_date:'2090-03-04',next_review_date:''})
+    };
+    assert.equal((await post(V.c,'load',base('exams')))._status,403);
+    assert.equal((await post(A.c,'save',{...base('exams'),revision:'',draft:{...draft.exams,rows:[{...draft.exams.rows[0],id:other.id}]}}))._status,403);
+    assert.equal((await post(A.c,'save',{...base('exams'),revision:'',draft:{...draft.exams,rows:[]}}))._status,400);
+    assert.equal((await post(A.c,'save',{...base('exams'),revision:'',draft:{...draft.exams,rows:[{...draft.exams.rows[0],vals:{score:'73',private_note:'invalid'}}]}}))._status,400);
+    assert.equal((await post(A.c,'save',{...base('fitness'),revision:'',draft:mk('fitness',{notes:'x'.repeat(1001)})}))._status,400);
+    const revs={};for(const k of Object.keys(draft)){const r=await post(A.c,'save',{...base(k),revision:'',draft:draft[k]});assert.ok(r.ok,JSON.stringify(r));revs[k]=r.revision;assert.deepEqual((await post(A.c,'load',base(k))).draft,draft[k]);assert.equal((await post(B.c,'load',base(k))).draft,null);}
+    const records=async()=>{const r=await A.c.api('exams.attempts',{courseId:cid,opts:{}});assert.ok(r.ok);return r.data.filter(x=>x.exam_id===exam.data.id&&x.soldier_id===own.id);};assert.equal((await records()).length,0);
+    const confirmed={...draft.exams,shared:{...draft.exams.shared,confirmed:'1'}},conf=await post(A.c,'save',{...base('exams'),revision:revs.exams,draft:confirmed});assert.ok(conf.ok);assert.deepEqual((await post(A.c,'load',base('exams'))).draft,confirmed);
+    const args={courseId:cid,data:{...confirmed.rows[0].vals,soldier_id:own.id,request_id:confirmed.shared.request_id,score:73}},a=await A.c.api('exams.attempt',args),b=await A.c.api('exams.attempt',args);assert.ok(a.ok&&b.ok&&b.data.duplicate,JSON.stringify([a,b]));assert.equal(a.data.record.id,b.data.record.id);
+    const final=await records();assert.equal(final.length,1);assert.equal(final[0].score,73);assert.equal(final[0].attempt,'A');
+    assert.ok((await post(A.c,'clear',{...base('exams'),revision:conf.revision})).ok);assert.equal((await post(A.c,'load',base('exams'))).draft,null);
+    for(const k of ['fitness','nav','readiness']){assert.deepEqual((await post(A.c,'load',base(k))).draft,draft[k]);assert.ok((await post(A.c,'clear',{...base(k),revision:revs[k]})).ok);}
+  });
   await T('PERIOD REPORT: exact date window, domain data, team comparison and no private record rows',async()=>{
     const args={courseId:cid,spec:{periodic:true,by:'team',from:'2090-01-01',to:'2090-01-31'}};
     const r=await admin.api('reports.preview',args);assert.ok(r.ok,JSON.stringify(r).slice(0,200));const d=r.data.data;

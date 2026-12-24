@@ -454,8 +454,8 @@
     bulkLeave={dirty:function(){return here()&&qid&&!saving&&!loading&&(useDraft?raw()!==saved:Object.keys(sel).length>0);}};
     go1.addEventListener('click',function(){
       if(go1.disabled)return;var d=snapshot();if(!d.rows.length)return;
-      if(d.shared.status==='completed'&&!d.shared.completion_date){dt.focus();notice('הושלם מחייב תאריך השלמה.',true);return;}
-      if(d.shared.status!=='completed'&&d.rows.some(function(a){return a.vals.prior_status==='completed';})&&!d.reason){why.focus();notice('ביטול השלמה מחייב סיבה.',true);return;}
+      if(d.shared.status==='completed'&&!d.shared.completion_date){dt.focus();msgBox.replaceChildren(h('div',{class:'msg err',role:'alert',text:'הושלם מחייב תאריך השלמה.'}));return;}
+      if(d.shared.status!=='completed'&&d.rows.some(function(a){return a.vals.prior_status==='completed';})&&!d.reason){why.focus();msgBox.replaceChildren(h('div',{class:'msg err',role:'alert',text:'ביטול השלמה מחייב סיבה.'}));return;}
       dialog('אישור עדכון קבוצתי',[h('p',{text:'סטטוס "'+st.selectedOptions[0].text+'" יוחל על '+d.rows.length+' חניכים. רק לאחר האישור הרשומות יעודכנו.'})],function(){run();return true;},'אישור');
     });
     function run(){
