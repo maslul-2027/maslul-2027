@@ -14,7 +14,7 @@ const API_ = {
   'users.add': function (ctx, a) { return Courses.addUser(ctx, a); },
   'users.set': function (ctx, a) { return Courses.setUser(ctx, a.userId, a.patch || {}); },
   'soldiers.list': function (ctx, a) { return Soldiers.list(ctx, a.courseId, a.opts || {}); },
-  'soldiers.card': function (ctx, a) { return Card.build(ctx, a.id); },
+  'soldiers.card': function (ctx, a) { return a.directory === true && ctx.role === ROLES.COMMANDER ? Soldiers.directoryCard(ctx, a.id) : Card.build(ctx, a.id); },
   'soldiers.private': function (ctx, a) { return Private.soldierPrivate(ctx, a.courseId, a.soldierId); },
   'emergency.get': function (ctx, a) { return EmergencyContact.get(ctx, a.courseId, a.soldierId); },        // product-dev6.2 — admin only (private.read), audited without values
   'emergency.set': function (ctx, a) { return EmergencyContact.set(ctx, a.courseId, a.soldierId, a.contact); },   // admin only (private.write)

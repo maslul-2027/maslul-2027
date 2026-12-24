@@ -82,6 +82,34 @@ function unb32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, 
     assert.deepEqual(a.data.map(x => x.id).sort(), mine); assert.deepEqual(b.data.map(x => x.id).sort(), mine); assert.deepEqual(c.data.map(x => x.id).sort(), other); assert.ok(!c.data.some(x => mine.includes(x.id)));
     const card = await C.c.api('soldiers.card', { id: mine[0] }); assert.equal(card.ok, false); const fc = await C.c.api('soldiers.list', { courseId: 'other-course', opts: {} }); assert.equal(fc._status, 403); });
 
+  await T('OWNER DIRECTORY: same-course read-only access prioritises assigned soldiers; no scope or private-data widening', async () => {
+    const original=(await A.c.api('soldiers.list',{courseId:cid,opts:{}})).data, everyone=(await admin.api('soldiers.list',{courseId:cid,opts:{}})).data.filter(x=>x.active&&x.record_status!=='cancelled');
+    const r=await A.c.api('soldiers.list',{courseId:cid,opts:{directory:true}});assert.ok(r.ok,JSON.stringify(r));assert.deepEqual(r.data.map(x=>x.id).sort(),everyone.map(x=>x.id).sort());
+    assert.deepEqual(r.data.filter(x=>x.assigned_to_me).map(x=>x.id).sort(),original.map(x=>x.id).sort());assert.ok(r.data.slice(0,original.length).every(x=>x.assigned_to_me));
+    const other=r.data.find(x=>!x.assigned_to_me);assert.ok(other);for(const k of ['personal_number','pakal','commander_note','sociometric_third','gender','enlistment_date'])assert.ok(!(k in other),k);
+    const c=await A.c.api('soldiers.card',{id:other.id,directory:true});assert.ok(c.ok&&c.data.directory_read_only,JSON.stringify(c));assert.deepEqual(Object.keys(c.data).sort(),['directory_read_only','soldier','course','department_name','team_name','professional'].sort());
+    assert.deepEqual(Object.keys(c.data.soldier).sort(),['id','course_id','full_name','department_id','team_id','active'].sort());assert.ok(Object.values(c.data.professional).every(x=>x===null||(Object.keys(x).sort().join(',')==='date,score')));
+    assert.ok(!(await A.c.api('soldiers.card',{id:other.id})).ok);assert.ok(!(await A.c.api('soldiers.private',{courseId:cid,soldierId:other.id})).ok);assert.ok(!(await A.c.api('emergency.get',{courseId:cid,soldierId:other.id})).ok);
+    assert.ok(!(await A.c.api('soldiers.update',{id:other.id,patch:{full_name:'אסור'},reason:'test'})).ok);assert.ok(!(await A.c.api('soldiers.list',{courseId:'foreign-course',opts:{directory:true}})).ok);
+    assert.equal((await V.c.api('soldiers.list',{courseId:cid,opts:{directory:true}}))._status,403);
+    assert.equal((await V.c.api('soldiers.card',{id:other.id,directory:true}))._status,403);
+    assert.ok((await A.c.api('soldiers.card',{id:original[0].id,directory:true})).ok);
+  });
+
+  await T('PUBLIC WEATHER: limited public-city request, no user headers, validated source, caching, stale and unavailable handling',async()=>{
+    const {publicWeather}=await imp('weather.js');let calls=0,when=1760000000000;
+    const fake=async (url,options)=>{calls++;const u=new URL(url);assert.equal(u.hostname,'api.open-meteo.com');assert.deepEqual(Array.from(u.searchParams.keys()).sort(),['latitude','longitude','current','timezone','forecast_days'].sort());assert.equal(options.method,'GET');assert.equal(options.headers,undefined);assert.equal(options.redirect,'error');return {ok:true,json:async()=>({current_units:{temperature_2m:'°C'},current:{temperature_2m:21.6,weather_code:2,is_day:1,time:'2026-12-24T12:15'}})};};
+    let a=await publicWeather('telaviv',fake,when);assert.equal(a.temperature,22);assert.equal(a.source,'Open-Meteo');assert.equal(a.stale,false);
+    assert.equal((await publicWeather('telaviv',fake,when+1000)).temperature,22);assert.equal(calls,1);
+    assert.ok((await publicWeather('private-location',fake,when)).invalid);assert.equal(calls,1);
+    const broken=async()=>{throw Error('no network');};
+    assert.equal((await publicWeather('telaviv',broken,when+16*60000)).stale,true);
+    assert.equal((await publicWeather('telaviv',broken,when+61*60000)).available,false);
+    assert.equal((await publicWeather('haifa',async()=>({ok:true,json:async()=>({current:{temperature_2m:'not a number'}})}),when)).available,false);
+    assert.equal((await anon('GET','/api/weather?city=telaviv'))._status,401);
+    const off=await admin('GET','/api/weather?city=telaviv');assert.ok(off.ok&&off.disabled&&!off.available);
+  });
+
   await T('FIT-TEST owner-authorized synthetic transcription: calculation, scoped batch-equivalent writes, duplicate, persistence; default disabled and no approved mutation', async () => {
     const students = (await A.c.api('soldiers.list', { courseId: cid, opts: {} })).data;
     const outsiders = (await C.c.api('soldiers.list', { courseId: cid, opts: {} })).data;

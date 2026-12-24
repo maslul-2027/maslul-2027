@@ -398,3 +398,25 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 .period-domains input{width:20px;height:20px;min-height:20px;flex:0 0 auto;accent-color:var(--v6-accent,#8d213d)}
 .period-filters .be-two{min-width:0}
 #periodResult .in-table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
+
+/* Same-course read directory: incoming assignment always appears first and never changes entry scope. */
+#view .directory-switch{display:flex;gap:8px;flex-wrap:wrap;margin-block:0 12px}
+#view .directory-switch button{min-height:44px;flex:1;min-width:100px}
+#view .directory-group{font-size:14px;font-weight:700;color:var(--v6-ink);margin:18px 0 8px}
+#view .directory-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px}
+#view .directory-result{display:flex;flex-direction:column;align-items:start;gap:8px;min-width:0;padding:14px;overflow-wrap:anywhere}
+#view .directory-result strong{font-size:22px;color:var(--v6-ink)}
+
+/* Daily touchpoint: compact, optional, no distraction from the real course overview. */
+#view .daily-hub{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;margin-block:12px;align-items:stretch}
+#view .daily-panel{border:1px solid var(--v6-line);border-radius:16px;background:#fff;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
+#view .daily-top{display:flex;align-items:baseline;justify-content:space-between;gap:7px;flex-wrap:wrap}
+#view .daily-top small,#view .daily-panel small{font-size:12px;color:#68727a}
+#view .daily-weather select{min-height:44px;width:100%;margin:0}
+#view .daily-weather-value{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-height:36px}
+#view .daily-temp{font-size:30px;font-variant-numeric:tabular-nums}
+#view .daily-question-text{font-size:16px;font-weight:600;margin:0}
+#view .daily-options{display:flex;gap:5px;flex-wrap:wrap}
+#view .daily-options button{min-height:44px;font-size:13px;white-space:normal}
+#view .daily-answer{font-size:12px;color:#68727a;margin:0}
+@media(max-width:600px){#view .daily-hub{grid-template-columns:minmax(0,1fr)}}

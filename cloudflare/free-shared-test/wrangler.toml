@@ -30,3 +30,6 @@ FITNESS_SYNTHETIC_DRAFT = "1"
 
 # Owner-authorized one-time intake in synthetic TEST only.
 INTAKE_SYNTHETIC_TEST = "1"
+
+# Optional public weather integration (no real locations/identities). Off until provider review and live TEST verification.
+WEATHER_PUBLIC_TEST = "0"
