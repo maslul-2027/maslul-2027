@@ -10,7 +10,7 @@ Scope: original repository, synthetic TEST only; this is a draft candidate, not 
 ## Verified evidence
 - Worker + SQLite D1 shim: 39 passed, 0 failed. Includes shared intake, scope, draft conflicts, course preset, periodic filtering/privacy and PDF generation.
 - Static suite: 12 passed, 0 failed.
-- Actual synthetic periodic PDF generated: 3 A4 pages, opens with PDF tooling and text can be extracted. No real personnel data used.
+- Actual synthetic periodic PDF generated: 3 A4 pages, opens with PDF tooling and text can be extracted. All three rendered pages visually inspected; a separated chart heading was corrected and the regenerated pages visually rechecked. No real personnel data used.
 - Browser tests extended (intake approval and assignment, draft reload/final save, PDF download and viewport); local Chromium executable unavailable. The new commit must pass GitHub Actions browser tests.
 
 ## Remaining release criteria

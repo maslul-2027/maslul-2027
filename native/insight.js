@@ -425,11 +425,11 @@
     var d=RK.Pdf({title:'דוח תקופתי',stamp:inStamp(m.generated),theme:'signature'});
     d.header('דוח תקופתי',m.course+' · '+m.from+' — '+m.to,['תחומים: '+m.domains.join(' · '),'נתונים סינתטיים בלבד · קבוצות מוגנות N≥5 · ממוצעים לפי נתונים קיימים']);
     for(var n=0;n<m.kpis.length;n+=4)d.kpis(m.kpis.slice(n,n+4).map(function(k){return {label:k.label,value:ciCell(k.value),note:k.note||'בהיקף ההרשאה'};}));
-    m.trends.forEach(function(t){d.h2('מגמה — '+t.label);var p=t.points||[];if(!t.available){d.p(t.reason||'אין מספיק נתונים למגמה');return;}
+    m.trends.forEach(function(t){d.h2('מגמה — '+t.label,t.available?200:20);var p=t.points||[];if(!t.available){d.p(t.reason||'אין מספיק נתונים למגמה');return;}
       for(var i=0;i<p.length;i+=12){var q=p.slice(i,i+12);d.lines({title:t.label,note:'ממוצע מדידות בחודשים עם די נתונים; לא חיזוי ולא התאמה אישית.',labels:q.map(function(x){return x.period;}),yMin:0,yMax:Math.max(100,Math.ceil(Math.max.apply(null,q.map(function(x){return x.mean;})))),series:[{values:q.map(function(x){return x.mean;})}]});}
       d.table(['חודש','ממוצע','מספר רישומים'],p.map(function(x){return [x.period,ciCell(x.mean),ciCell(x.n)];}));
     });
-    m.bars.forEach(function(b){d.h2(b.title);if(!b.available){d.p(b.reason||'אין נתונים זמינים');return;}d.hbars({title:b.title,note:'ממוצע ממוצעי החניכים; קבוצות קטנות או משלימות מוסתרות.',max:Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;}))),rows:b.items.map(function(x){return {label:x.label,value:x.value,text:ciCell(x.value)};})});d.table(['קבוצה','ממוצע','חניכים עם תוצאה'],b.items.map(function(x){return [x.label,ciCell(x.value),ciCell(x.n)];}));if(b.hidden_note)d.p(b.hidden_note);});
+    m.bars.forEach(function(b){d.h2(b.title,b.available?Math.min(400,65+(b.items||[]).length*17):20);if(!b.available){d.p(b.reason||'אין נתונים זמינים');return;}d.hbars({title:b.title,note:'ממוצע ממוצעי החניכים; קבוצות קטנות או משלימות מוסתרות.',max:Math.max(100,Math.max.apply(null,b.items.map(function(x){return x.value;}))),rows:b.items.map(function(x){return {label:x.label,value:x.value,text:ciCell(x.value)};})});d.table(['קבוצה','ממוצע','חניכים עם תוצאה'],b.items.map(function(x){return [x.label,ciCell(x.value),ciCell(x.n)];}));if(b.hidden_note)d.p(b.hidden_note);});
     d.h2('שיטת חישוב');d.bullets(m.definitions.concat(['דוח תקופתי על בסיס חניכים הפעילים כיום; אינו שחזור הרכב היסטורי.','נתוני הסמכות וכשירות נכללים בתמונת המצב הנוכחית בלבד.']));
     return d.build();
   }
