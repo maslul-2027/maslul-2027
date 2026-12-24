@@ -2,7 +2,7 @@
 // role / courseIds / userId in a request body are ignored. The REAL engine (176 routes) re-enforces role/course/team scope and MIN_GROUP on every call.
 import { authFor, AuthError, ROLES, needAdmin, CFG } from './auth.js';
 import { ensureSchema } from './schema.js';
-import { transaction, callEngine, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
+import { transaction, callEngine, entryFormRoster, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
 import { classify } from './route_table.generated.js';
 import { SEED_CHUNKS, SEED_TABLES } from './seed.generated.js';
 import { upsertSql } from './store.js';
@@ -126,7 +126,13 @@ async function route(request, env, now) {
         if (hit) return new Response(hit.body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'x-maslul-idem': 'replay' }, SEC) });
       }
     }
-    const r = await transaction(db, method, [], () => ({ out: callEngine(identOf(ctx), em, method, eargs, env.FITNESS_SYNTHETIC_DRAFT === '1') }), { readOnly: ctx.role === 'viewer' });
+    const rosterGuard=Object.prototype.hasOwnProperty.call(eargs,'expectedRoster');
+    if(rosterGuard&&(!['attendance.create','marches.create'].includes(method)||!Array.isArray(eargs.expectedRoster)||eargs.expectedRoster.length>1000||new Set(eargs.expectedRoster).size!==eargs.expectedRoster.length||eargs.expectedRoster.some(x=>typeof x!=='string'||!x||x.length>100)))throw new AuthError('INVALID','רשימת אישור משתתפים לא תקינה.');
+    const r = await transaction(db, method, [], () => {
+      if(rosterGuard){const d=eargs.data||{}, actual=entryFormRoster(identOf(ctx),em,eargs.courseId,d.scope_type,d.scope_id), expected=new Set(eargs.expectedRoster);
+        if(!actual||actual.length!==expected.size||actual.some(x=>!expected.has(x)))return {out:{ok:false,code:'CONFLICT',message:'רשימת המשתתפים או התחולה השתנו לפני השמירה. יש לבדוק מחדש, לא נשמר אירוע.'},abort:true};}
+      return {out:callEngine(identOf(ctx), em, method, eargs, env.FITNESS_SYNTHETIC_DRAFT === '1')};
+    }, { readOnly: ctx.role === 'viewer' });
     if (ikey && r.out && r.out.ok) { const ib = JSON.stringify(r.out); if (ib.length < 90000) await db.prepare('INSERT INTO cache (k, vers, body, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (k) DO UPDATE SET vers = excluded.vers, body = excluded.body, exp = excluded.exp').bind(ikey, 'idem', ib, tn + 300000).run(); }
     if (ckey && !r.wrote && r.out && r.out.ok && r.tables.every(t => ctabs.includes(t))) { const body = JSON.stringify(r.out); if (body.length < CACHE_MAX) await db.batch([db.prepare('DELETE FROM cache WHERE exp < ?1').bind(tn), db.prepare('INSERT INTO cache (k, vers, body, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (k) DO UPDATE SET vers = excluded.vers, body = excluded.body, exp = excluded.exp').bind(ckey, cvers, body, tn + CACHE_TTL)]); }
     return json(200, r.out);

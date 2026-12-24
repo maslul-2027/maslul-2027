@@ -2170,12 +2170,13 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
           });
           if (selScope.options.length) selScope.value = selScope.options[0].value;
         }
+        var selectedScope = function () { var sp=selScope&&selScope.value?selScope.value.split(':'):[myScope().t,myScope().id]; return {t:sp[0],id:sp[1]}; };
+        var inEventScope = function (ch) { var sp=selectedScope(),s=(cache.soldiers||[]).find(function(r){return r.id===ch.value;}); return !!s&&s.active&&s.record_status!=='cancelled'&&(sp.t==='course'||sp.t==='department'&&s.department_id===sp.id||sp.t==='team'&&s.team_id===sp.id); };
+        var eligibleChecks = function(){return [].slice.call(miss.querySelectorAll('input[type=checkbox]')).filter(inEventScope);};
         var syncMissing = function () {
-          var sp = selScope && selScope.value ? selScope.value.split(':') : [myScope().t, myScope().id],
-            term = searchMiss.value.trim().toLowerCase(), eligible = 0, absent = 0;
+          var term = searchMiss.value.trim().toLowerCase(), eligible = 0, absent = 0;
           [].slice.call(miss.querySelectorAll('input[type=checkbox]')).forEach(function (ch) {
-            var s = (cache.soldiers || []).find(function (r) { return r.id === ch.value; }), inScope = !!s && (
-              sp[0] === 'course' || sp[0] === 'department' && s.department_id === sp[1] || sp[0] === 'team' && s.team_id === sp[1]);
+            var s = (cache.soldiers || []).find(function (r) { return r.id === ch.value; }), inScope = inEventScope(ch);
             if (!inScope) ch.checked = false;
             if (inScope) eligible++;
             if (inScope && ch.checked) absent++;
@@ -2190,25 +2191,54 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
           rv = h('div', { id: 'review', role: 'status', 'aria-live': 'polite', style: 'background:#f1f8f8;border:1px solid #cfe3e1;border-radius:14px;padding:10px 12px;line-height:1.7' });
         f.insertBefore(stepHd(1, 'פרטים'), f.firstChild); f.insertBefore(stepHd(2, 'מי חסר? (כל מי שלא סומן נרשם כנוכח)'), wraps.absent); wraps.absent.after(stepHd(3, 'סקירה ושמירה (נשמר פעם אחת, אחרי אישור השרת)'), rv);
         var syncReview = function () {
-          var names = [].slice.call(miss.querySelectorAll('input:checked')).map(function (c) { return (c.nextSibling && c.nextSibling.textContent || '').split(' · ')[0]; }), elig = [].slice.call(miss.querySelectorAll('input[type=checkbox]')).filter(function (c) { return !c.parentNode.hidden || c.checked; }).length,
+          var eligible=eligibleChecks(), names=eligible.filter(function(c){return c.checked;}).map(function(c){return (c.nextSibling&&c.nextSibling.textContent||'').split(' · ')[0];}), sp=selectedScope(),
             what = (ins.location && ins.location.value.trim()) || (ins.activity_type_id && ins.activity_type_id.selectedOptions[0] && ins.activity_type_id.value ? ins.activity_type_id.selectedOptions[0].text : ''), dt = (ins.march_date || ins.event_date || {}).value || '',
-            sc = selScope && selScope.selectedOptions[0] ? selScope.selectedOptions[0].text : 'כל הקורס';
-          rv.replaceChildren(h('div', { text: (what || 'ללא כותרת עדיין') + (dt ? ' · ' + fmtD(dt) : '') + ' · תחולה: ' + sc }), h('div', { text: 'חסרים ' + names.length + ' · נוכחים (כל השאר) ' + Math.max(0, miss.querySelectorAll('input[type=checkbox]').length - names.length) }), names.length ? h('div', { class: 'muted', text: 'חסרים: ' + names.slice(0, 12).join(', ') + (names.length > 12 ? ' ועוד ' + (names.length - 12) : '') }) : h('div', { class: 'muted', text: 'לא סומן אף חסר — כולם יירשמו כנוכחים.' }));
+            unit=(sp.t==='team'?(S.org.teams||[]):(S.org.departments||[])).find(function(x){return x.id===sp.id;}),sc=sp.t==='course'?'כל הקורס':unit?unit.name:'תחולה לא זמינה';
+          rv.replaceChildren(h('div', { text: (what || 'ללא כותרת עדיין') + (dt ? ' · ' + fmtD(dt) : '') + ' · תחולה: ' + sc }), h('div', { text: 'חסרים ' + names.length + ' · נוכחים (כל השאר) ' + Math.max(0, eligible.length - names.length) }), names.length ? h('div', { class: 'muted', text: 'חסרים: ' + names.slice(0, 12).join(', ') + (names.length > 12 ? ' ועוד ' + (names.length - 12) : '') }) : h('div', { class: 'muted', text: 'לא סומן אף חסר — כולם יירשמו כנוכחים.' }));
         };
         f.addEventListener('input', syncReview); f.addEventListener('change', syncReview); var _sm = syncMissing; syncMissing = function () { _sm(); syncReview(); };
         syncMissing();
       }
       if (spec.live) spec.live({ ins: ins, wraps: wraps, f: f, P: P });
-      var save = h('button', { class: 'primary', type: 'submit', text: 'שמירה' }); f.append(msg, h('div', { class: 'btns' }, [save, h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { go('d/' + id); } })]));
+      var useDraft=!!C.cf&&idx===0&&(id==='attendance'||id==='marches'), saveLabel=useDraft?'אישור ושמירה סופית':'שמירה';
+      var save = h('button', { class: 'primary', type: 'submit', text: saveLabel }); f.append(msg, h('div', { class: 'btns' }, [save, h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { go('d/' + id); } })]));
+      var dfCid=S.course.id,dfReady=!useDraft,dfBlocked=false,dfFlight=false,dfFinal=false,dfConfirmed=false,dfRevision='',dfSaved='',dfTimer=null,dfStatus,dfDiscard;
+      var dfCall=function(mode,data){return C.gw('POST','/api/draft/'+mode,Object.assign({courseId:dfCid,domain:id+'/new'},data||{}));};
+      function dfSnapshot(){var sp=selectedScope(), sh={request_id:req,scope_type:sp.t,scope_id:sp.id,confirmed:dfConfirmed?'1':'0'};fields.forEach(function(fd){if(fd.n!=='absent'&&fd.n!=='scope')sh[fd.n]=String(ins[fd.n].value||'');});return {shared:sh,reason:'',rows:eligibleChecks().map(function(ch){return {id:ch.value,base:'',vals:{absent:ch.checked?'1':'0'}};})};}
+      function dfNotice(t,err){dfStatus.textContent=t;dfStatus.className=err?'msg err':'muted';}
+      function dfPaint(){if(!useDraft)return;var lock=!dfReady||dfBlocked||dfFinal||dfConfirmed;Object.keys(ins).forEach(function(k){var el=ins[k];if(k==='absent'){el.querySelectorAll('input').forEach(function(ch){ch.disabled=lock;});}else el.disabled=lock;});save.disabled=!dfReady||dfBlocked||dfFlight||dfFinal;dfDiscard.disabled=!dfReady||dfFlight||dfFinal||dfConfirmed;}
+      function dfPersist(){
+        if(!dfReady||dfBlocked||dfFlight)return Promise.resolve(false);
+        var snap=dfSnapshot(),raw=JSON.stringify(snap);if(raw===dfSaved)return Promise.resolve(true);
+        dfFlight=true;dfPaint();return dfCall('save',{revision:dfRevision,draft:snap}).then(function(r){dfFlight=false;if(!f.isConnected)return false;if(r.ok){dfRevision=r.revision;dfSaved=raw;dfNotice(dfConfirmed?'אישור שמירה ממתין לביצוע':'טיוטה נשמרה בשרת · טרם אושרה');}else{if(r.code==='CONFLICT'||r.code==='UNKNOWN_OUTCOME'||r.code==='FORBIDDEN')dfBlocked=true;dfNotice('הטיוטה לא נשמרה: '+msgOf(r)+(dfBlocked?' · פתחו מחדש את המסך.':''),true);}dfPaint();if(r.ok&&!dfFinal&&JSON.stringify(dfSnapshot())!==dfSaved)dfSchedule();return r.ok;}).catch(function(){dfFlight=false;if(f.isConnected){dfBlocked=true;dfNotice('לא ניתן לאמת את מצב הטיוטה. פתחו מחדש את המסך.',true);dfPaint();}return false;});
+      }
+      function dfSchedule(){if(!useDraft||!dfReady||dfBlocked||dfFinal||dfConfirmed)return;clearTimeout(dfTimer);dfNotice('טיוטה ממתינה לשמירה…');dfTimer=setTimeout(function(){if(f.isConnected){if(dfFlight)dfSchedule();else dfPersist();}},1000);}
+      function dfReset(){clearTimeout(dfTimer);dfBlocked=true;dfPaint();return dfCall('clear',{revision:dfRevision}).then(function(r){if(!r.ok){dfNotice('הטיוטה לא נמחקה: '+msgOf(r),true);return false;}bulkLeave=null;go(location.hash.replace(/^#\//,''));return true;});}
+      function dfInit(){
+        dfStatus=h('p',{id:'eventDraftStatus',role:'status','aria-live':'polite',class:'muted',text:'טוען טיוטה…'});dfDiscard=h('button',{id:'eventDraftDiscard',class:'secondary',type:'button',text:'ביטול טיוטה',onclick:function(){dialog('ביטול טיוטה',[h('p',{text:'הפרטים שטרם אושרו יימחקו. אירועים שמורים לא ישתנו.'})],dfReset,'ביטול טיוטה',true);}});f.insertBefore(h('div',{class:'be-draft-strip'},[dfStatus,dfDiscard]),f.firstChild);dfPaint();
+        dfSaved=JSON.stringify(dfSnapshot());f.addEventListener('input',dfSchedule);f.addEventListener('change',dfSchedule);
+        dfCall('load').then(function(r){if(!f.isConnected)return;dfReady=true;if(!r.ok||r.scopeChanged){dfBlocked=true;dfRevision=r.revision||'';dfConfirmed=!!r.confirmationPending;dfNotice(r.scopeChanged?(dfConfirmed?'תחולת בקשה שאושרה השתנתה. יש לבדוק את האירועים השמורים לפני כל ניסיון חדש.':'תחולת הטיוטה או רשימת המשתתפים השתנו. יש לבטל את הטיוטה ולבדוק מחדש.'):'לא ניתן לטעון טיוטה: '+msgOf(r),true);dfPaint();return;}
+          dfRevision=r.revision||'';var d=r.draft;
+          if(d){var sh=d.shared;dfConfirmed=sh.confirmed==='1';if(ins.scope&&[].slice.call(ins.scope.options).some(function(o){return o.value===sh.scope_type+':'+sh.scope_id;}))ins.scope.value=sh.scope_type+':'+sh.scope_id;
+            var sp=selectedScope();if(sp.t!==sh.scope_type||sp.id!==sh.scope_id){dfBlocked=true;dfNotice('תחולת הטיוטה השתנתה. בטלו אותה ובדקו מחדש.',true);dfPaint();return;}
+            fields.forEach(function(fd){if(fd.n!=='absent'&&fd.n!=='scope'&&typeof sh[fd.n]==='string')ins[fd.n].value=sh[fd.n];});syncMissing();var checks=eligibleChecks();if(checks.length!==d.rows.length||checks.some(function(ch){return !d.rows.some(function(row){return row.id===ch.value;});})){dfBlocked=true;dfNotice('רשימת המשתתפים השתנתה. לא שוחזרו ערכים.',true);dfPaint();return;}
+            checks.forEach(function(ch){ch.checked=d.rows.find(function(row){return row.id===ch.value;}).vals.absent==='1';});req=sh.request_id;dfConfirmed=sh.confirmed==='1';syncMissing();syncReview();dfSaved=JSON.stringify(dfSnapshot());dfNotice(dfConfirmed?'תוצאת האישור הקודם לא ודאית. לחצו על אישור ושמירה לבדיקת ניסיון קודם ללא כפילות.':'טיוטה שוחזרה · טרם אושרה');
+          }else{dfSaved=JSON.stringify(dfSnapshot());dfNotice('טיוטות נשמרות אוטומטית');}dfPaint();
+        }).catch(function(){if(f.isConnected){dfReady=true;dfBlocked=true;dfNotice('לא ניתן לטעון טיוטה. פתחו מחדש את המסך.',true);dfPaint();}});
+        bulkLeave={dirty:function(){return f.isConnected&&dfReady&&!dfFinal&&JSON.stringify(dfSnapshot())!==dfSaved;}};
+      }
       function val(fd) { var i = ins[fd.n]; if (fd.t === 'check') return i.checked; if (fd.t === 'multisoldier') return [].slice.call(i.querySelectorAll('input:checked')).map(function (c) { return c.value; }); return i.value; }
-      f.addEventListener('submit', function (e) { e.preventDefault(); clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false, x = {};
+      f.addEventListener('submit', function (e) { e.preventDefault(); if(save.disabled)return; clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false, x = {};
         fields.forEach(function (fd) { if (wraps[fd.n].hidden) return; var v = val(fd); if (fd.req && (v === '' || v === null || v === undefined || (fd.t === 'check' && v === false))) { fieldErr(wraps[fd.n], 'שדה חובה.'); bad = true; return; } if (fd.t === 'number' && v !== '' && !isFinite(Number(v))) { fieldErr(wraps[fd.n], 'ערך מספרי בלבד.'); bad = true; return; } if (v !== '' && !(Array.isArray(v) && !v.length)) x[fd.n] = fd.t === 'number' ? Number(v) : v; else if (fd.t === 'multisoldier') x[fd.n] = []; });
-        if (bad) return; busy(save, true, 'שמירה');
-        var data; try { data = spec.build ? spec.build(x, req) : Object.assign({ request_id: req }, x); } catch (er) { busy(save, false, 'שמירה'); msg.textContent = er.message; msg.className = 'msg err'; return; } var args = spec.rawKey ? Object.fromEntries([[spec.rawKey, data]]) : (spec.raw ? data : { courseId: S.course.id, data: data });
-        api(spec.m, args).then(function (r) { busy(save, false, 'שמירה'); if (!r.ok) { msg.textContent = msgOf(r); msg.className = 'msg err'; return; } toast((r.data && r.data.duplicate) ? 'הרשומה כבר נשמרה' : id === 'marches' || id === 'attendance' && idx === 0 ? 'נשמר. לחצו על האירוע כדי לערוך משתתפים.' : 'נשמר');
-          var newId = r.data && ((r.data.record && r.data.record.id) || r.data.id); if (spec.m === 'nav.create' && newId && args && args.data) { go('insight/nav/' + args.data.navigation_type_id + '/' + String(args.data.test_date).slice(0, 10) + '/' + newId); return; }
-          go('d/' + id); }); });
-      holder.replaceWith(f);
+        if (bad) return; busy(save, true, saveLabel);
+        var data; try { data = spec.build ? spec.build(x, req) : Object.assign({ request_id: req }, x); } catch (er) { busy(save, false, saveLabel); msg.textContent = er.message; msg.className = 'msg err'; return; } var args = spec.rawKey ? Object.fromEntries([[spec.rawKey, data]]) : (spec.raw ? data : { courseId: S.course.id, data: data });
+        function done(r){if(!f.isConnected)return;busy(save,false,saveLabel);toast((r.data&&r.data.duplicate)?'הרשומה כבר נשמרה':id==='marches'||id==='attendance'&&idx===0?'נשמר. לחצו על האירוע כדי לערוך משתתפים.':'נשמר');var newId=r.data&&((r.data.record&&r.data.record.id)||r.data.id);if(spec.m==='nav.create'&&newId&&args&&args.data){go('insight/nav/'+args.data.navigation_type_id+'/'+String(args.data.test_date).slice(0,10)+'/'+newId);return;}bulkLeave=null;go('d/'+id);}
+        function failed(r){if(!f.isConnected)return;busy(save,false,saveLabel);msg.textContent=msgOf(r);msg.className='msg err';if(useDraft){dfFinal=false;dfPaint();if(dfConfirmed)dfNotice('האישור לא הושלם. נסו שוב באותו מזהה בקשה, ללא יצירה כפולה.',true);}}
+        function send(){return api(spec.m,args).then(function(r){if(!r.ok){if(useDraft&&r.code==='CONFLICT'){dfFinal=false;dfConfirmed=false;dfBlocked=true;dfPaint();dfNotice(msgOf(r)+' בטלו את הטיוטה ובדקו את הרשימה מחדש.',true);return;}if(useDraft&&['VALIDATION','INVALID','FORBIDDEN','NOT_FOUND'].includes(r.code)){dfConfirmed=false;dfFinal=false;dfPersist().then(function(){failed(r);});}else failed(r);return;}if(!useDraft){done(r);return;}dfCall('clear',{revision:dfRevision}).then(function(c){if(c.ok)done(r);else{dfBlocked=true;dfFinal=false;dfPaint();dfNotice('האירוע נשמר בשרת, אך סגירת הטיוטה לא אומתה. פתחו מחדש כדי לבדוק את אותה בקשה.',true);}});}).catch(function(){failed({message:'לא התקבל אישור שרת. נסו שוב.'});});}
+        if(!useDraft){send();return;}
+        clearTimeout(dfTimer);args.expectedRoster=dfSnapshot().rows.map(function(row){return row.id;});dfFinal=true;dfConfirmed=true;dfPaint();dfPersist().then(function(ok){if(ok)send();else{dfFinal=false;dfConfirmed=false;busy(save,false,saveLabel);dfPaint();}});
+      });
+      holder.replaceWith(f);if(useDraft)dfInit();
     });
   }
   /* ---------- batch 5: group summaries, scoring admin, qualification workflow, record sheet, shared notes ---------- */
@@ -4457,7 +4487,7 @@ window.__insight.fitBuild = inFitBuild; window.__insight.fitPdf = inFitPdf; wind
         if(offset||r.hasMore)page.append(h('div',{class:'btns'},[offset?h('button',{class:'secondary',type:'button',text:'לעמוד הקודם',onclick:function(){offset=Math.max(0,offset-10);load();}}):null,r.hasMore?h('button',{class:'secondary',type:'button',text:'לעמוד הבא',onclick:function(){offset+=10;load();}}):null]));
       });
     }
-    mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לכרטיסי חניכים',onclick:function(){go('soldiers');}}),h('h1',{class:'page',text:'קליטה קבוצתית בקישור'}),h('p',{class:'muted',text:'בחרו מחלקה, צרו קישור אחד ושלחו לחניכים. את השיוך האישי אפשר להשלים באישור. כל חניך ממלא פעם אחת; רק אישור שלכם ייצור כרטיס. נתונים סינתטיים בלבד.'}),form,linkBox,sectionHead('בקשות קליטה וקישורים פתוחים',null),h('button',{type:'button',class:'secondary',text:'רענון בקשות',onclick:function(){offset=0;load();}}),page,h('button',{class:'linkbtn',type:'button',text:'הזנה ידנית של חניך',onclick:function(){go('soldier-new');}}),h('button',{class:'linkbtn',type:'button',text:'טפסי עדכון חניך קיים (מסלול קודם)',onclick:function(){go('d/forms');}})],'קליטה קבוצתית');load();
+    mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לכרטיסי חניכים',onclick:function(){go('soldiers');}}),h('h1',{class:'page',text:'קליטה קבוצתית בקישור'}),h('p',{class:'muted',text:'בחרו מחלקה, צרו קישור אחד ושלחו לחניכים. את השיוך האישי אפשר להשלים באישור. כל חניך ממלא פעם אחת; רק אישור שלכם ייצור כרטיס. נתונים סינתטיים בלבד.'}),h('p',{id:'intakeTemplateStatus',role:'status',class:'notice',text:'חסר מקור מאומת: נוסח ושדות הטופס הריק המקורי טרם אומתו. הטופס הנוכחי מיועד לבדיקה סינתטית בלבד, ואינו תחליף מאושר.'}),form,linkBox,sectionHead('בקשות קליטה וקישורים פתוחים',null),h('button',{type:'button',class:'secondary',text:'רענון בקשות',onclick:function(){offset=0;load();}}),page,h('button',{class:'linkbtn',type:'button',text:'הזנה ידנית של חניך',onclick:function(){go('soldier-new');}}),h('button',{class:'linkbtn',type:'button',text:'טפסי עדכון חניך קיים (מסלול קודם)',onclick:function(){go('d/forms');}})],'קליטה קבוצתית');load();
   }
 
   /* ---------- router ---------- */

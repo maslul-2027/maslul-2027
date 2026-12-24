@@ -464,6 +464,25 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.equal((await draft(A.c,'load',base(e1))).draft,null);assert.deepEqual((await draft(A.c,'load',base(e2))).draft,d2);
     assert.ok((await draft(A.c,'clear',{...base(e2),revision:r2.revision})).ok);
   });
+  await T('NEW EVENT DRAFT: default-present whole scoped roster, stable request identity, independent forms and no canonical event until final confirmation',async()=>{
+    const post=(f,m,b)=>f('POST','/api/draft/'+m,b), all=(await admin.api('soldiers.list',{courseId:cid})).data;
+    const roster=all.filter(s=>s.active&&s.team_id===t1.id), other=all.find(s=>s.active&&s.team_id===t2.id);assert.ok(roster.length&&other);
+    const rows=roster.map((s,i)=>({id:s.id,base:'',vals:{absent:i===0?'1':'0'}})),common={request_id:'rsynthetic-event-123',scope_type:'team',scope_id:t1.id,confirmed:'0'}, base=d=>({courseId:cid,domain:d});
+    const attendance={shared:{...common,event_date:'2090-01-05',activity_type_id:''},reason:'',rows},march={shared:{...common,request_id:'rsynthetic-event-456',march_date:'2090-01-06',location:'Synthetic example',km_no_stretcher:'',km_stretcher:''},reason:'',rows};
+    const a=base('attendance/new'),m=base('marches/new');
+    assert.equal((await post(V.c,'load',a))._status,403);assert.equal((await post(A.c,'save',{...a,revision:'',draft:{...attendance,rows:rows.slice(1)}}))._status,403,'missing roster member rejected');
+    assert.equal((await post(A.c,'save',{...a,revision:'',draft:{...attendance,shared:{...attendance.shared,scope_type:'course',scope_id:cid}}}))._status,403,'commander cannot draft entire course');
+    assert.equal((await post(A.c,'save',{...a,revision:'',draft:{...attendance,rows:[...rows,{id:other.id,base:'',vals:{absent:'1'}}]}}))._status,403);
+    const aa=await post(A.c,'save',{...a,revision:'',draft:attendance}),mm=await post(A.c,'save',{...m,revision:'',draft:march});assert.ok(aa.ok&&mm.ok,JSON.stringify([aa,mm]));
+    assert.deepEqual((await post(A.c,'load',a)).draft,attendance);assert.deepEqual((await post(A.c,'load',m)).draft,march);assert.equal((await post(admin,'load',a)).draft,null);
+    const events=await A.c.api('attendance.events',{courseId:cid});assert.ok(events.ok&&!events.data.some(e=>e.event_date==='2090-01-05'));
+    const marches=await A.c.api('marches.list',{courseId:cid});assert.ok(marches.ok&&!marches.data.some(e=>e.march_date==='2090-01-06'));
+    const data={request_id:march.shared.request_id,march_date:march.shared.march_date,location:march.shared.location,scope_type:'team',scope_id:t1.id,km_no_stretcher:1,km_stretcher:0,absent:[{soldier_id:roster[0].id}]};
+    const rejected=await A.c.api('marches.create',{courseId:cid,data,expectedRoster:roster.slice(1).map(s=>s.id)});assert.equal(rejected.code,'CONFLICT','final confirmation cannot silently change the reviewed roster');
+    const arg={courseId:cid,data,expectedRoster:roster.map(s=>s.id)}, first=await A.c.api('marches.create',arg),retry=await A.c.api('marches.create',arg);assert.ok(first.ok&&retry.ok&&retry.data.duplicate,JSON.stringify([first,retry]));assert.equal(first.data.march.id,retry.data.march.id);
+    const fin=await A.c.api('marches.list',{courseId:cid,opts:{marchId:first.data.march.id,includeRoster:true}});assert.ok(fin.ok&&fin.data.length===1);assert.equal(fin.data[0].roster.length,roster.length);assert.equal(fin.data[0].roster.filter(r=>!r.present).length,1);
+    assert.ok((await post(A.c,'clear',{...a,revision:aa.revision})).ok);assert.deepEqual((await post(A.c,'load',m)).draft,march);assert.ok((await post(A.c,'clear',{...m,revision:mm.revision})).ok);
+  });
   await T('PERIOD REPORT: exact date window, domain data, team comparison and no private record rows',async()=>{
     const args={courseId:cid,spec:{periodic:true,by:'team',from:'2090-01-01',to:'2090-01-31'}};
     const r=await admin.api('reports.preview',args);assert.ok(r.ok,JSON.stringify(r).slice(0,200));const d=r.data.data;

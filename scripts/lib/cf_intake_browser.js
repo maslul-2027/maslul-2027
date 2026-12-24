@@ -5,7 +5,7 @@ module.exports=async function checkIntake(browser,admin,base){
   const full='חניך טופס סינתטי א', pn='991234567893', full2='חניך טופס סינתטי ב', pn2='991234567894';
   await admin.goto(base+'/#/soldiers');await admin.waitForSelector('button:has-text("קליטה בקישור")');
   await admin.getByRole('button',{name:'קליטה בקישור',exact:true}).click();
-  await admin.waitForSelector('#intakeDep');
+  await admin.waitForSelector('#intakeDep');assert.match(await admin.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
   await admin.selectOption('#intakeDep',{index:1});await admin.selectOption('#intakeTeam','');
   await admin.click('#intakeIssue');await admin.waitForSelector('#intakeLink');
   const url=await admin.locator('#intakeLink').inputValue();
@@ -14,7 +14,7 @@ module.exports=async function checkIntake(browser,admin,base){
   const ctx2=await browser.newContext({viewport:{width:390,height:844},locale:'he-IL'}), p2=await ctx2.newPage();
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p2.on('pageerror',e=>errors.push(e.message));
   try{
-    await p.goto(url);await p.waitForSelector('#intakeForm:not([hidden])');
+    await p.goto(url);await p.waitForSelector('#intakeForm:not([hidden])');assert.match(await p.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
     for(const width of [320,390,414,768]){
       await p.setViewportSize({width,height:844});
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow at '+width);
