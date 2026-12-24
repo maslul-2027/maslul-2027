@@ -443,6 +443,27 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.equal((await post(A.c,'load',base)).draft,null);
     const result=await A.c.api('nav.list',{courseId:cid,from:'2026-12-01',to:'2026-12-01',typeId:'synthetic'});assert.ok(result.ok&&result.data.length===0);
   });
+  await T('EVENT DRAFT: independent encrypted drafts for authorized marksmanship events; no canonical results before confirmation',async()=>{
+    const draft=(f,mode,b)=>f('POST','/api/draft/'+mode,b);
+    const create=async(f,n)=>{const r=await f.api('mk.create',{courseId:cid,mode:'event',data:{request_id:'draft-event-'+n,name:'Synthetic draft event '+n,event_date:'2026-12-31',notes:''}});assert.ok(r.ok,JSON.stringify(r));return r.data.record.id;};
+    const e1=await create(A.c,'one'), e2=await create(A.c,'two'), foreign=await create(admin,'foreign');
+    const roster=(await admin.api('soldiers.list',{courseId:cid})).data,own=roster.find(s=>s.team_id===t1.id),other=roster.find(s=>s.team_id===t2.id);
+    const base=e=>({courseId:cid,domain:'mk/'+e}), body=(e,id,v)=>({shared:{event_id:e},reason:'',rows:[{id,base:'',vals:{examiner_score:v}}]});
+    assert.equal((await draft(V.c,'load',base(e1)))._status,403);
+    assert.equal((await draft(B.c,'load',base(e1)))._status,403,'non-owner cannot load event draft');
+    assert.equal((await draft(A.c,'load',base(foreign)))._status,403,'foreign event cannot be used as a draft key');
+    assert.equal((await draft(A.c,'save',{...base(e1),revision:'',draft:body(e2,own.id,'70')}))._status,400,'payload must bind to the selected event');
+    assert.equal((await draft(A.c,'save',{...base(e1),revision:'',draft:body(e1,other.id,'70')}))._status,403);
+    const d1=body(e1,own.id,'70'),d2=body(e2,own.id,'80');
+    const r1=await draft(A.c,'save',{...base(e1),revision:'',draft:d1}),r2=await draft(A.c,'save',{...base(e2),revision:'',draft:d2});
+    assert.ok(r1.ok&&r2.ok,JSON.stringify([r1,r2]));
+    assert.deepEqual((await draft(A.c,'load',base(e1))).draft,d1);assert.deepEqual((await draft(A.c,'load',base(e2))).draft,d2);
+    assert.equal((await draft(admin,'load',base(e1))).draft,null,'admin cannot read another account draft');
+    const results=await A.c.api('mk.list',{courseId:cid,opts:{eventId:e1}});assert.ok(results.ok&&results.data.length===0,'draft creates no final record');
+    assert.ok((await draft(A.c,'clear',{...base(e1),revision:r1.revision})).ok);
+    assert.equal((await draft(A.c,'load',base(e1))).draft,null);assert.deepEqual((await draft(A.c,'load',base(e2))).draft,d2);
+    assert.ok((await draft(A.c,'clear',{...base(e2),revision:r2.revision})).ok);
+  });
   await T('PERIOD REPORT: exact date window, domain data, team comparison and no private record rows',async()=>{
     const args={courseId:cid,spec:{periodic:true,by:'team',from:'2090-01-01',to:'2090-01-31'}};
     const r=await admin.api('reports.preview',args);assert.ok(r.ok,JSON.stringify(r).slice(0,200));const d=r.data.data;

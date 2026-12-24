@@ -1,5 +1,5 @@
 // Authenticated, encrypted personal work-in-progress; never participates in canonical
-// results, cards or group analytics. Synthetic TEST only, one active draft per domain.
+// results, cards or group analytics. Synthetic TEST only, one active draft per generic domain or authorized marksmanship event.
 import { AuthError } from './auth.js';
 import { transaction, callEngine, engineEmail } from './host.js';
 import { guardStatement, isConflict } from './store.js';
@@ -23,7 +23,8 @@ function validate(data){
 export async function entryDraft(db,auth,ctx,body,path,now) {
   if(!['admin','commander','user'].includes(ctx.role))throw new AuthError('FORBIDDEN','חשבון צפייה בלבד.');
   const cid=body.courseId, dom=body.domain;
-  if(typeof cid!=='string'||!cid||cid.length>100||!DOMAINS.has(dom))throw invalid();
+  const event=typeof dom==='string'&&/^mk\/([A-Za-z0-9_-]{1,100})$/.exec(dom);
+  if(typeof cid!=='string'||!cid||cid.length>100||(!DOMAINS.has(dom)&&!event))throw invalid();
   if(ctx.role!=='admin'&&!ctx.courseIds.includes(cid))throw new AuthError('FORBIDDEN','אין הרשאה לקורס.');
   const mode=path.slice('/api/draft/'.length), expected=body.revision;
   if(mode!=='load'&&!(expected===''||typeof expected==='string'&&/^[A-Za-z0-9_-]{22}$/.test(expected)))throw invalid();
@@ -31,11 +32,12 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
   const ident={userId:ctx.userId,role:ctx.role==='admin'?'admin':'commander',name:ctx.name,courseIds:ctx.courseIds};
   const em=await engineEmail(ctx.userId);
   // Ask the SAME engine and scope rules as the actual entry screens.
-  const {out,versions}=await transaction(db,'entryDraft.scope',['Courses','Soldiers','CommanderAssignments','Departments','Teams'],()=>{
+  const {out,versions}=await transaction(db,'entryDraft.scope',['Courses','Soldiers','CommanderAssignments','Departments','Teams',...(event?['MarksmanshipEvents']:[])],()=>{
     const courses=callEngine(ident,em,'courses.list',{}), s=callEngine(ident,em,'soldiers.list',{courseId:cid,opts:{}});
-    return {out:{active:courses.ok&&courses.data.some(c=>c.id===cid&&c.status==='active'),s}};
+    const events=event?callEngine(ident,em,'mk.list',{courseId:cid,opts:{events:true}}):null;
+    return {out:{active:courses.ok&&courses.data.some(c=>c.id===cid&&c.status==='active'),s,eventAllowed:!event||!!(events.ok&&events.data.some(e=>e.id===event[1]))}};
   },{readOnly:true});
-  if(!out.active||!out.s.ok)throw new AuthError('FORBIDDEN','אין הרשאת הזנה בקורס.');
+  if(!out.active||!out.s.ok||!out.eventAllowed)throw new AuthError('FORBIDDEN','אין הרשאת הזנה בקורס.');
   const allowed=new Set(out.s.data.filter(s=>s.active&&s.record_status!=='cancelled').map(s=>s.id));
   if(!allowed.size&&ctx.role!=='admin')throw new AuthError('FORBIDDEN','אין חניכים פעילים בהיקף ההרשאה.');
   const args=[ctx.userId,cid,dom], aad='entry-draft-v1|'+JSON.stringify(args);
@@ -58,6 +60,7 @@ export async function entryDraft(db,auth,ctx,body,path,now) {
       return {revision:''};
     }
     const d=validate(body.draft);
+    if(event&&d.shared.event_id!==event[1])throw invalid();
     if(d.rows.some(x=>!allowed.has(x.id)))throw new AuthError('FORBIDDEN','טיוטה כוללת חניך מחוץ להיקף ההרשאה.');
     const revision=randToken(16), box=await seal(auth.pepper,aad,new TextEncoder().encode(JSON.stringify(d)));
     await db.batch([session,guard,cas,db.prepare('DELETE FROM entry_drafts WHERE expires_at<=?1').bind(now),

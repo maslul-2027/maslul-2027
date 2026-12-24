@@ -98,6 +98,17 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     await P1.waitForSelector('#beResult.msg.ok');await P1.waitForFunction(()=>/טיוטה נסגרה|אין טיוטה פתוחה/.test(document.querySelector('#beDraftStatus').textContent));
     const after=await P1.evaluate(([c,t,d])=>window.appClient.api('nav.list',{courseId:c,typeId:t,from:d,to:d}),[cid,type.id,date]);assert.equal(after.data.filter(x=>x.soldier_id===person.id).length,1);
   });
+  await T('B9 event-specific drafts: open two independent events, reload, confirm one and discard the other',async()=>{
+    await ready(P1);const cid=await P1.evaluate(()=>window.__app.state.course.id);
+    const person=(await P1.evaluate(c=>window.appClient.api('soldiers.list',{courseId:c}),cid)).data.find(x=>x.active);
+    async function event(n){await P1.goto(BASE+'/#/d/mk');await P1.getByRole('button',{name:/אירוע קליעה חדש/}).click();await P1.fill('#mkEventName','Synthetic event draft '+stamp+' '+n);await P1.fill('#mkEventDate','2026-12-31');await P1.click('#mkEventSave');await P1.waitForFunction(()=>location.hash.startsWith('#/mk-event/')&&document.getElementById('beDraftStatus')?.textContent.includes('טיוטות נשמרות אוטומטית'));return await P1.evaluate(()=>decodeURIComponent(location.hash.split('/').pop()));}
+    const cell='#be_'+person.id+'_examiner_score', e1=await event(1);await P1.fill(cell,'70');await P1.waitForFunction(()=>document.getElementById('beDraftStatus')?.textContent.includes('טיוטה נשמרה בשרת'));
+    const e2=await event(2);assert.equal(await P1.inputValue(cell),'');await P1.fill(cell,'80');await P1.waitForFunction(()=>document.getElementById('beDraftStatus')?.textContent.includes('טיוטה נשמרה בשרת'));
+    await P1.goto(BASE+'/#/mk-event/'+encodeURIComponent(e1));await P1.waitForFunction(()=>document.getElementById('beDraftStatus')?.textContent.includes('טיוטה שוחזרה'));assert.equal(await P1.inputValue(cell),'70');await P1.reload();await P1.waitForFunction(()=>document.getElementById('beDraftStatus')?.textContent.includes('טיוטה שוחזרה'));assert.equal(await P1.inputValue(cell),'70');
+    const results=e=>P1.evaluate(([c,e])=>window.appClient.api('mk.list',{courseId:c,opts:{eventId:e}}),[cid,e]);assert.equal((await results(e1)).data.length,0);assert.equal((await results(e2)).data.length,0);
+    await P1.click('#beSave');await P1.waitForSelector('#beResult.msg.ok');await P1.waitForFunction(()=>/טיוטה נסגרה|אין טיוטה פתוחה/.test(document.querySelector('#beDraftStatus').textContent));const final=(await results(e1)).data;assert.equal(final.length,1);assert.equal(Number(final[0].examiner_score),70);
+    await P1.goto(BASE+'/#/mk-event/'+encodeURIComponent(e2));await P1.waitForFunction(()=>document.getElementById('beDraftStatus')?.textContent.includes('טיוטה שוחזרה'));assert.equal(await P1.inputValue(cell),'80');await P1.click('#beDiscardDraft');await P1.locator('dialog[open]').getByRole('button',{name:'ביטול טיוטה',exact:true}).click();await P1.waitForFunction(id=>document.getElementById(id)?.value==='',cell.slice(1));assert.equal((await results(e2)).data.length,0);
+  });
   await T('B9c periodic report: real date/area selection, mobile layout, PDF file via audited export',async()=>{
     await P1.goto(BASE+'/#/insight/period');await P1.waitForSelector('#periodFrom');await P1.fill('#periodFrom','2026-01-01');await P1.fill('#periodTo','2026-12-31');await P1.selectOption('#periodBy','team');
     for(const d of ['fitness','marksmanship','exams','attendance','marches'])await P1.uncheck('#period_'+d);

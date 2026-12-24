@@ -15,6 +15,7 @@
     var progress = h('div', { class: 'be-progress', id: 'beProgress', role: 'status', 'aria-live': 'polite' }), list = h('div', { class: 'be-list', id: 'beList' }), summary = h('div', { id: 'beSummary', 'aria-live': 'polite' });
     var shHost = h('div', { class: 'be-shared', id: 'beShared' }), holder = h('div', {}, skeleton(3));
     var lastEventKey='',lastShared={};
+    var draftDomain=cfg.draftDomain||cfg.domain;
     var draftEnabled=!!C.cf, draftReady=!draftEnabled, draftRevision='', draftSaved='', draftTimer=null, draftFlight=false, draftAgain=false, draftBlocked=false;
     var draftStatus=h('div',{class:'muted',id:'beDraftStatus',role:'status','aria-live':'polite',text:draftEnabled?'טוען טיוטה…':'שינויים שלא אושרו נשמרים בזיכרון המסך בלבד.'});
     function baseKey(r){return r.rec ? String(r.rec.id)+'|'+String(r.rec.updated_at||r.rec.version||'') : '';}
@@ -23,7 +24,7 @@
         var v={};cfg.cols.forEach(function(c){v[c.n]=String(colVal(r,c));});return {id:r.s.id,base:baseKey(r),vals:v};
       })};
     }
-    function draftCall(mode,d){return C.gw('POST','/api/draft/'+mode,Object.assign({courseId:cid,domain:cfg.domain},d||{}));}
+    function draftCall(mode,d){return C.gw('POST','/api/draft/'+mode,Object.assign({courseId:cid,domain:draftDomain},d||{}));}
     function scheduleDraft(){
       if(!draftEnabled||!draftReady||draftBlocked||saving||!holder.isConnected)return;
       clearTimeout(draftTimer);draftStatus.textContent='טיוטה ממתינה לשמירה…';
@@ -313,7 +314,7 @@
     createArgs: function (s, v, o, req) { return { courseId: S.course.id, data: { request_id: req, soldier_id: s.id, exam_id: o.exam_id, attempt: o.attempt, attempt_date: o.attempt_date, score: v.score } }; }
   };
   function marksmanshipEventConfig(ev) {
-    return { domain: 'mk', back: 'd/mk', title: ev.name, instructions: 'הזינו ציון לכל משתתף. חניך שלא השתתף — השאירו ריק. תאריך המטווח האחרון מתעדכן לאחר שמירת הציון.', description: 'אירוע קליעה · ' + inDate(ev.event_date) + (ev.notes ? ' · ' + ev.notes : ''), table: 'MarksmanshipTests', createM: 'mk.create', pre: [],
+    return { domain: 'mk', draftDomain: 'mk/'+ev.id, back: 'd/mk', title: ev.name, instructions: 'הזינו ציון לכל משתתף. חניך שלא השתתף — השאירו ריק. תאריך המטווח האחרון מתעדכן לאחר שמירת הציון.', description: 'אירוע קליעה · ' + inDate(ev.event_date) + (ev.notes ? ' · ' + ev.notes : ''), table: 'MarksmanshipTests', createM: 'mk.create', pre: [],
       shared: [{ n: 'event_id', l: 'אירוע שנבחר', t: 'select', req: 1, single: 1, o: function () { return [[ev.id, ev.name]]; } }], sharedEdit: [], cols: [{ n: 'examiner_score', l: 'ציון מטווח', min: 0, max: 100, req: 1 }],
       existingKey: function (o) { return o.event_id || ''; }, existing: function (o, fresh) { return api('mk.list', { courseId: S.course.id, opts: { eventId: ev.id } }, fresh ? 'fresh' : undefined); },
       recVals: function (r) { return { examiner_score: r.examiner_score }; }, createArgs: function (s, v, o, req) { return { courseId: S.course.id, data: { request_id: req, event_id: ev.id, soldier_id: s.id, examiner_score: v.examiner_score } }; } };
