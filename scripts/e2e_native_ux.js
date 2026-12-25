@@ -51,8 +51,10 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     await p.locator('#moreDashboard .ci-full-detail summary').click();
     const category=p.locator('#moreDashboard #ciDomainSelect');
     await category.selectOption('navigation');assert.equal(await category.inputValue(),'navigation');
-    assert.ok(await p.locator('#moreDashboard #ciT_navigation').isVisible());
-    assert.equal(await p.locator('#moreDashboard #ciT_fitness').count(),0);
+    const tables=p.locator('#moreDashboard .in-table[id^="ciT_"]');
+    assert.ok(await tables.count()>0,'navigation must contain real detail tables');
+    const domains=await tables.evaluateAll(es=>es.map(e=>({id:e.id,visible:!!e.getClientRects().length}))); 
+    assert.ok(domains.every(e=>e.id==='ciT_navigation'&&e.visible),JSON.stringify(domains));
     assert.equal(await p.evaluate(()=>location.hash),'#/more');
     await p.selectOption('#moreDashboard #ciDomainSelect','all');
     await p.click('#moreToolsJump');
