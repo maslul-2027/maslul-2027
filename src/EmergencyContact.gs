@@ -12,7 +12,7 @@ const EmergencyContact = {
   KEYS: ['emergency_contact_name', 'emergency_contact_relation', 'emergency_contact_phone'],
   SHORT: { emergency_contact_name: 'name', emergency_contact_relation: 'relation', emergency_contact_phone: 'phone' },
   CLASS: 'third_party_sensitive',
-  PROFILE: [["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["discharge_date","תאריך שחרור","date",10]],
+  PROFILE: [["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["shirt_size","מידת חולצה","text",30],["discharge_date","תאריך שחרור","date",10]],
   profileClean_(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw new AppError('VALIDATION','פרטי כרטיס לא תקינים.');
     const out = {}; const allowed = EmergencyContact.PROFILE.map(f=>f[0]);
