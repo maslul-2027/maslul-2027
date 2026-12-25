@@ -29,11 +29,34 @@ const Dashboard = {
       marches: Analytics.groupMarches_(Snapshot.rows(ctx, 'MarchAttendance', courseId, flt), soldiers.length),
       qualifications: Qualifications.summary(ctx, courseId, flt), readiness: Readiness.groupSummary_(ctx, courseId, flt),
       alerts: Alerts.counts(ctx, courseId) };
+    if (f.includeAttendanceProfile === true) o.attendance_domains = Dashboard.attendanceDomains_(ctx, courseId, flt, soldiers.length);
     o.levels = {}; const v = Dashboard.domainValues_(o);
     ['nav:navigation', 'fitness:fitness', 'exams:exams', 'attendance:attendance'].forEach(function (p) { const kv = p.split(':'); o.levels[kv[1]] = Settings.level(courseId, kv[0], v[kv[1]], today); });
     o.health = Dashboard.health_(courseId, v, today); o.completeness = Dashboard.completeness_(ctx, courseId, flt, soldiers);
     o.thresholds_configured = Settings.KEYS && Object.keys(o.levels).some(function (k) { return o.levels[k] !== null; });
     return o;
+  },
+  /** Only explicit attendance records, never presence inferred from scores.
+   * Fixed category labels; unknown event types stay outside the profile.
+   * If any nonempty attendance bucket is suppressed, hide all attendance-event
+   * axes as a conservative complementary suppression rule. Marches use their
+   * own independent protected participation records. */
+  attendanceDomains_(ctx, courseId, flt, N) {
+    const aliases = { exams: ['מבחן','מבחנים','מבחן עיוני','מבחנים עיוניים'], fitness: ['כשג','כושר גופני','בוחן כשג'], shooting: ['קליעה','מטווח','מטווחים'], navigation: ['ניווט','ניווטים'], lessons: ['שיעור','שיעורים'] };
+    const normalize = function (s) { return String(s || '').replace(/[״׳"'\s-]/g, ''); };
+    const categories = Object.keys(aliases), bins = {}, types = {};
+    categories.forEach(function(k){ bins[k]=[]; });
+    Db.where('ActivityTypes',function(t){return t.course_id===courseId;}).forEach(function(t){
+      const label=normalize(t.name), key=categories.find(function(k){return aliases[k].some(function(a){return normalize(a)===label;});});
+      if(key) types[t.id]=key;
+    });
+    const rows=Snapshot.rows(ctx,'AttendanceRecords',courseId,flt);
+    rows.forEach(function(r){const k=r._parent&&types[r._parent.activity_type_id];if(k)bins[k].push(r);});
+    const all=Analytics.presenceGroup_(rows,false,N), unmapped=rows.filter(function(r){return !r._parent||!types[r._parent.activity_type_id];}), vals={}, hide=!all.ok || !Analytics.presenceGroup_(unmapped,false,N).ok || categories.some(function(k){return !Analytics.presenceGroup_(bins[k],false,N).ok;});
+    categories.forEach(function(k){const v=Analytics.presenceGroup_(bins[k],false,N);vals[k]=hide||!v.ok?null:v.percent;});
+    const marches=Analytics.presenceGroup_(Snapshot.rows(ctx,'MarchAttendance',courseId,flt),false,N);
+    vals.marches=marches.ok?marches.percent:null;
+    return vals;
   },
   /** Health index = weighted mean of domain values, ONLY when weights are configured AND every weighted domain has data. Otherwise null + the reason. */
   health_(courseId, v, today) {

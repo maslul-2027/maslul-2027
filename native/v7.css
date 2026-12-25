@@ -453,3 +453,25 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 .completion-actions button{min-height:44px;max-width:100%;white-space:normal}
 #completionEvent{max-width:100%;min-width:0}
 @media(min-width:600px){.completion-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.completion-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
+
+/* Visual-first course profiles and consistent quick actions. */
+#view .ci-radar-grid-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;margin:12px 0}
+#view .ci-radar-card{min-width:0;margin:0;padding:16px;border:1px solid #e2e4e7;border-radius:18px;background:#fff}
+#view .ci-radar-card h2{margin:0;font-size:1.17rem;color:#202a31}
+#view .ci-radar{width:100%;height:auto;max-height:280px;display:block;margin:auto;overflow:visible}
+#view .ci-radar-grid{fill:none;stroke:#dbe0e5;stroke-width:1}
+#view .ci-radar-fill{fill:#8d213d25;stroke:#8d213d;stroke-width:2;stroke-linejoin:round}
+#view .ci-radar-dot{fill:#8d213d;stroke:#fff;stroke-width:1.5}
+#view .ci-radar-label{font-family:inherit;font-size:11px;fill:#3e4a52;font-weight:650}
+#view .ci-radar-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#view .ci-radar-value{display:flex;justify-content:space-between;gap:6px;align-items:center;background:#f4f5f7;border-radius:8px;padding:8px;font-size:.88rem}
+#view .ci-radar-value strong{color:#8d213d;white-space:nowrap;font-variant-numeric:tabular-nums}
+#view .ci-radar-card p{font-size:.78rem;line-height:1.5;margin:12px 0 0}
+#view .ci-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0}
+#view .ci-controls select{width:100%}
+#view .daily-work-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:10px}
+#view .daily-work-link{border:1px solid #e0e3e7;border-radius:12px;background:white;padding:13px 10px;display:flex;align-items:center;gap:8px;text-align:start;color:#323b43;min-width:0}
+#view .daily-work-link .ui-icon{width:21px;height:21px;color:#8d213d;flex:none}
+#view .eh-four .eh-type{min-height:98px;height:100%;align-items:flex-start}
+#view .eh-four .eh-type-text strong{font-size:1rem}
+@media(max-width:370px){#view .eh-four{grid-template-columns:repeat(2,minmax(0,1fr))}#view .eh-four .eh-type{flex-direction:column;padding:10px;gap:7px}}
