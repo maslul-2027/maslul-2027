@@ -87,4 +87,38 @@ t('hardening', '8. DIRECT API (not the UI): every fitness admin endpoint refuses
   X.Auth._emailProvider = () => none.email; const l2 = X.api('fitness.list', { courseId: c1 }); assert.ok(l2.ok === false || l2.data.length === 0, 'no assignment => nothing');
   X.Auth._emailProvider = () => cC.email; assert.strictEqual(X.api('fitness.list', { courseId: c1 }).data.length, 2, 'course commander sees both');
 });
+
+t('integration', '9. owner-authorized TEST-only immutable transcription: default still blocked; preview, save, read-back, scope, partial input and official precedence', () => {
+  const S = S0(), { X, admin, c1, c2, cT, code } = S;
+  const sol = S.S.a, female = S.S.a2, p = (s, raw) => ({ soldier_id: s.id, test_type_id: S.regular.id, raw: raw || FULL });
+  assert.strictEqual(X.Fitness.preview(admin, c1, p(sol)).state, 'no_approved_table');
+  const old = S.rec(sol, '2099-03-01', FULL); assert.strictEqual(old.weighted_score, '');
+  X.Fitness.testDraftEnabled_ = true;
+  const a = X.Fitness.preview(admin, c1, p(sol)), b = X.Fitness.preview(admin, c1, p(female));
+  assert.strictEqual(a.state, 'ok'); assert.strictEqual(a.test_only, true);
+  assert.strictEqual(a.weighted, 90.8); assert.strictEqual(b.state, 'ok'); assert.strictEqual(b.test_only, true);
+  assert.strictEqual(a.version.status, 'TEST_UNVERIFIED'); assert.strictEqual(a.version.approved_at, '');
+  assert.strictEqual(X.Fitness.reference(admin, c1).status, 'TEST_UNVERIFIED');
+  assert.strictEqual(X.Db.all('FitnessScoringVersions').length, 0, 'no false approvals or writes');
+  assert.strictEqual(X.Fitness.preview(admin, c1, p(sol, { pullups: 15 })).weighted, null);
+  assert.strictEqual(X.Fitness.preview(admin, c1, p(sol, Object.assign({}, FULL, { pullups: 999 }))).weighted, null);
+  assert.strictEqual(X.Fitness.preview(admin, c1, p(sol, Object.assign({}, FULL, { run3km: '13:99' }))).state, 'invalid');
+  assert.strictEqual(code(() => X.Fitness.preview(cT, c1, p(S.S.c))), 'NOT_FOUND');
+  assert.strictEqual(X.Db.get('FitnessTests', old.id).weighted_score, '', 'no retroactive changes');
+  const r1 = S.rec(sol, '2099-03-02', FULL), r2 = S.rec(female, '2099-03-02', FULL);
+  assert.strictEqual(Number(r1.weighted_score), a.weighted); assert.strictEqual(Number(r2.weighted_score), b.weighted);
+  assert.strictEqual(X.Fitness.view_(X.Db.get('FitnessTests', r1.id), admin).test_only, true);
+  assert.strictEqual(X.Fitness.compute_(c2, X.Db.get('Soldiers', S.S.f.id), X.Db.get('FitnessTestTypes', S.regular.id), FULL, a.version.id).weighted, null, 'no cross-course version reuse');
+  const draft = X.Fitness.importDraft(admin, c1, {});
+  assert.strictEqual(code(() => X.Fitness.approve(admin, draft.id, { verified_against_source: false, reason: 'TEST' })), 'VALIDATION');
+  assert.strictEqual(X.Db.get('FitnessScoringVersions', draft.id).status, 'DRAFT');
+  approve(X, admin, draft, 'synthetic regression fixture');
+  assert.strictEqual(X.Fitness.preview(admin, c1, p(sol)).version.id, draft.id, 'approved version wins');
+  assert.strictEqual(X.Fitness.compute_(c1, X.Db.get('Soldiers', sol.id), X.Db.get('FitnessTestTypes', S.regular.id), FULL, r1.scoring_version_id).weighted, a.weighted, 'historical TEST result retains version when editing');
+  X.Fitness.testDraftEnabled_ = false;
+  assert.strictEqual(X.Fitness.activeVersion_(c2), null);
+  assert.strictEqual(X.Fitness.compute_(c1, X.Db.get('Soldiers', sol.id), X.Db.get('FitnessTestTypes', S.regular.id), FULL, r1.scoring_version_id).weighted, null, 'temporary score unavailable outside TEST');
+  assert.strictEqual(Number(X.Db.get('FitnessTests', r1.id).weighted_score), a.weighted, 'saved score not silently rewritten');
+});
+
 done();

@@ -16,8 +16,8 @@ const Scoring = {
    * time rows: {score, from_sec|null, to_sec|null}  (null = open end); inclusive both ends
    * reps rows: {score, reps_min, reps_max}
    */
-  lookup(table, value) {
-    if (!table || table.status !== 'APPROVED') throw new AppError('SCORING_NOT_APPROVED', 'טבלת הניקוד טרם אושרה — החישוב חסום.');
+  lookup(table, value, allowSyntheticDraft) {
+    if (!table || (table.status !== 'APPROVED' && !(allowSyntheticDraft === true && table.status === 'TEST_UNVERIFIED'))) throw new AppError('SCORING_NOT_APPROVED', 'טבלת הניקוד טרם אושרה — החישוב חסום.');
     if (value === null || value === undefined || value === '') return null;
     if (table.kind === 'time') {
       const sec = typeof value === 'number' ? value : Scoring.parseTime(value);

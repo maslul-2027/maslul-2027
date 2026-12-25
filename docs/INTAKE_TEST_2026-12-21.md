@@ -1,0 +1,12 @@
+# Initial intake: owner-approved synthetic TEST only (2026-12-21)
+
+Owner decision: one-use trainee intake link, with manager approval, restricted to TEST. This is NOT a real-data or production authorization. No Google Form dependency for new intake; existing update-form routes are preserved. No new login or role is granted to a participant.
+
+## Workflow
+* Admin: Soldiers → קליטה בקישור. Choose existing department/team and 1, 3 or 7 days; copy the link once. Existing manual create remains available. Open invitations can be revoked.
+* Participant: same-origin dedicated, form-only page; token in URL fragment, never query/path; input fictional full name, personal number, gender, optional enlistment date and role, optional fictional emergency contact (all three contact fields together). Does not show course/team or other records. An explicit synthetic acknowledgment is required. No new trainee phone field, sociometric or admin notes are exposed.
+* Admin: pending queue, detail review, approve or reject. Approval creates the canonical Soldiers row, including existing qualification sync and optional emergency contact via the existing private-store API. Duplicate personal number and invalid/inactive scope rejected by canonical rules. Approval/canonical mutation and request state commit atomically; no partial card. A pending exact retry acknowledges original submission without writing a second request, a changed payload is refused. Review or rejection wipes encrypted pending payload.
+* Server: explicit TEST-only env flag, 256-bit random token, only hash persisted, private payload encrypted with authenticated encryption, no secret/payload in gateway logs. Exact Origin and rate limiting for anonymous writes; session/CSRF/administrator role on management endpoints; no client-selected assignment. No changes to analytics or existing permissions. Active invitations revoked after D1 restore.
+
+## Acceptance / rollout
+Candidate must pass existing CI, new Worker+D1 test scenarios and browser E2E (separate admin/anonymous browser contexts; viewport widths 320, 390, 414, 768; real form and saved card after reload). Source checks/CI results and protected deployment approval remain mandatory. No claim of deployed functionality until post-deploy verification. Rollback target before this PR: d0b08fff44b93654134db0dd31e093a93d79457f (prior Worker version d9187b21-b8af-4b63-a94e-b04591bc7026); schema additive. Real-data use prohibited.

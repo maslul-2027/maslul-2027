@@ -14,7 +14,7 @@ const API_ = {
   'users.add': function (ctx, a) { return Courses.addUser(ctx, a); },
   'users.set': function (ctx, a) { return Courses.setUser(ctx, a.userId, a.patch || {}); },
   'soldiers.list': function (ctx, a) { return Soldiers.list(ctx, a.courseId, a.opts || {}); },
-  'soldiers.card': function (ctx, a) { return Card.build(ctx, a.id); },
+  'soldiers.card': function (ctx, a) { return a.directory === true && ctx.role === ROLES.COMMANDER ? Soldiers.directoryCard(ctx, a.id) : Card.build(ctx, a.id); },
   'soldiers.private': function (ctx, a) { return Private.soldierPrivate(ctx, a.courseId, a.soldierId); },
   'emergency.get': function (ctx, a) { return EmergencyContact.get(ctx, a.courseId, a.soldierId); },        // product-dev6.2 — admin only (private.read), audited without values
   'emergency.set': function (ctx, a) { return EmergencyContact.set(ctx, a.courseId, a.soldierId, a.contact); },   // admin only (private.write)
@@ -67,8 +67,8 @@ const API_ = {
   'fitness.completion': function (ctx, a) { return Fitness.completion(ctx, a.courseId, a.opts || {}); },
   'fitness.quality': function (ctx, a) { return Fitness.dataQuality(ctx, a.courseId); },
   'fitness.recompute': function (ctx, a) { return Fitness.recompute(ctx, a.id, a.reason); },
-  'mk.create': function (ctx, a) { return Records.create(ctx, 'MarksmanshipTests', a.courseId, a.data); },
-  'mk.list': function (ctx, a) { return Marksmanship.list(ctx, a.courseId, a.opts || {}); },
+  'mk.create': function (ctx, a) { return a.mode === 'event' ? Marksmanship.createEvent(ctx, a.courseId, a.data) : Marksmanship.createScore(ctx, a.courseId, a.data); },
+  'mk.list': function (ctx, a) { return a.opts && a.opts.events === true ? Marksmanship.events(ctx, a.courseId) : Marksmanship.list(ctx, a.courseId, a.opts || {}); },
   'mk.summary': function (ctx, a) { return Analytics.scopeGate_(ctx, a, function () { return Marksmanship.summary(ctx, a.courseId, a.soldierId); }); },
   'exams.defs': function (ctx, a) { return Exams.defsList(ctx, a.courseId); },
   'exams.defCreate': function (ctx, a) { return Exams.defCreate(ctx, a.courseId, a.data); },
@@ -134,6 +134,8 @@ const API_ = {
   'reports.build': function (ctx, a) { return Reports.build(ctx, a.courseId, a.spec); },
   'reports.preview': function (ctx, a) { return Reports.preview(ctx, a.courseId, a.spec); },
   'reports.generate': function (ctx, a) { return Reports.generate(ctx, a.courseId, a.spec, a.format); },
+  'reports.exportAuthorize': function (ctx, a) { return Reports.exportAuthorize(ctx, a.courseId, a.req); },
+  'reports.exportComplete': function (ctx, a) { return Reports.exportComplete(ctx, a.courseId, a.req); },
   'reports.fullExport': function (ctx, a) { return Reports.fullExport(ctx, a.courseId, a.include_private === true); },
   'reports.download': function (ctx, a) { return Reports.download(ctx, a.id); },
   'reports.jobs': function (ctx, a) { return Reports.jobs(ctx, a.courseId); },
