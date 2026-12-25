@@ -49,8 +49,10 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     await p.locator('#moreDashboard .ci-full-detail summary').click();
     assert.ok(await p.locator('#moreDashboard #ciExecutive').isVisible());
     await p.locator('#moreDashboard .ci-full-detail summary').click();
-    const category=p.locator('#moreDashboard .in-chip').nth(1);
-    await category.click();assert.equal(await category.getAttribute('aria-pressed'),'true');
+    const category=p.locator('#moreDashboard #ciDomainSelect');
+    await category.selectOption('navigation');assert.equal(await category.inputValue(),'navigation');
+    assert.ok(await p.locator('#moreDashboard #ciT_navigation').isVisible());
+    assert.equal(await p.locator('#moreDashboard #ciT_fitness').count(),0);
     assert.equal(await p.evaluate(()=>location.hash),'#/more');
     await p.selectOption('#moreDashboard #ciDomainSelect','all');
     await p.click('#moreToolsJump');
