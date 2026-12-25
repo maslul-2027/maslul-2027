@@ -106,7 +106,7 @@ var RK = (function () {
       function drawRow(r, bold, fill) { var hh = rowH(r, bold); if (y - hh < MBOT) { newPage(); if (!bold) drawRow(head, true, LIGHT); } var top = y, x = X; if (fill) rect(MX, top - hh, avail, hh, fill); r.forEach(function (c, i) { wrap(bold ? 'bold' : 'regular', String(c), size, cw[i] - 2 * pad).forEach(function (ln, k) { drawLine(bold ? 'bold' : 'regular', size, ln, x - pad, top - pad - (k + 1) * lh + size * 0.32, (o.colors && o.colors[rows.indexOf(r)] && o.colors[rows.indexOf(r)][i]) || INK); }); x -= cw[i]; }); path([[MX, top - hh], [X, top - hh]], LINE, 0.5); y -= hh; }
       ensure(rowH(head, true) + (rows.length ? rowH(rows[0], false) : 0) + 24); y -= 2; drawRow(head, true, LIGHT); rows.forEach(function (r) { drawRow(r, false); }); y -= 8;
     };
-    function chartTitle(t, note) { ensure(40); para('bold', 10.5, t, { gap: 1 }); if (note) para('regular', 8, note, { color: GREY, gap: 4 }); }
+    function chartTitle(t, note) { ensure(40); if(t) para('bold', 10.5, t, { gap: 1 }); if (note) para('regular', 8, note, { color: GREY, gap: 4 }); }
     self.hbars = function (o) {                                     // horizontal bars from the right edge; value label at the bar end
       chartTitle(o.title, o.note); var rows = o.rows, lw = 130, bw = W - lw - 40, rh = o.rowH || 17, max = o.max || Math.max.apply(null, rows.map(function (r) { return r.value || 0; }).concat([1]));
       ensure(rows.length * rh + 6); rows.forEach(function (r) {

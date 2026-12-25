@@ -82,6 +82,34 @@ function unb32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, 
     assert.deepEqual(a.data.map(x => x.id).sort(), mine); assert.deepEqual(b.data.map(x => x.id).sort(), mine); assert.deepEqual(c.data.map(x => x.id).sort(), other); assert.ok(!c.data.some(x => mine.includes(x.id)));
     const card = await C.c.api('soldiers.card', { id: mine[0] }); assert.equal(card.ok, false); const fc = await C.c.api('soldiers.list', { courseId: 'other-course', opts: {} }); assert.equal(fc._status, 403); });
 
+  await T('OWNER DIRECTORY: same-course read-only access prioritises assigned soldiers; no scope or private-data widening', async () => {
+    const original=(await A.c.api('soldiers.list',{courseId:cid,opts:{}})).data, everyone=(await admin.api('soldiers.list',{courseId:cid,opts:{}})).data.filter(x=>x.active&&x.record_status!=='cancelled');
+    const r=await A.c.api('soldiers.list',{courseId:cid,opts:{directory:true}});assert.ok(r.ok,JSON.stringify(r));assert.deepEqual(r.data.map(x=>x.id).sort(),everyone.map(x=>x.id).sort());
+    assert.deepEqual(r.data.filter(x=>x.assigned_to_me).map(x=>x.id).sort(),original.map(x=>x.id).sort());assert.ok(r.data.slice(0,original.length).every(x=>x.assigned_to_me));
+    const other=r.data.find(x=>!x.assigned_to_me);assert.ok(other);for(const k of ['personal_number','pakal','commander_note','sociometric_third','gender','enlistment_date'])assert.ok(!(k in other),k);
+    const c=await A.c.api('soldiers.card',{id:other.id,directory:true});assert.ok(c.ok&&c.data.directory_read_only,JSON.stringify(c));assert.deepEqual(Object.keys(c.data).sort(),['directory_read_only','soldier','course','department_name','team_name','professional'].sort());
+    assert.deepEqual(Object.keys(c.data.soldier).sort(),['id','course_id','full_name','department_id','team_id','active'].sort());assert.ok(Object.values(c.data.professional).every(x=>x===null||(Object.keys(x).sort().join(',')==='date,score')));
+    assert.ok(!(await A.c.api('soldiers.card',{id:other.id})).ok);assert.ok(!(await A.c.api('soldiers.private',{courseId:cid,soldierId:other.id})).ok);assert.ok(!(await A.c.api('emergency.get',{courseId:cid,soldierId:other.id})).ok);
+    assert.ok(!(await A.c.api('soldiers.update',{id:other.id,patch:{full_name:'אסור'},reason:'test'})).ok);assert.ok(!(await A.c.api('soldiers.list',{courseId:'foreign-course',opts:{directory:true}})).ok);
+    assert.equal((await V.c.api('soldiers.list',{courseId:cid,opts:{directory:true}}))._status,403);
+    assert.equal((await V.c.api('soldiers.card',{id:other.id,directory:true}))._status,403);
+    assert.ok((await A.c.api('soldiers.card',{id:original[0].id,directory:true})).ok);
+  });
+
+  await T('PUBLIC WEATHER: limited public-city request, no user headers, validated source, caching, stale and unavailable handling',async()=>{
+    const {publicWeather}=await imp('weather.js');let calls=0,when=1760000000000;
+    const fake=async (url,options)=>{calls++;const u=new URL(url);assert.equal(u.hostname,'api.open-meteo.com');assert.deepEqual(Array.from(u.searchParams.keys()).sort(),['latitude','longitude','current','timezone','forecast_days'].sort());assert.equal(options.method,'GET');assert.equal(options.headers,undefined);assert.equal(options.redirect,'error');return {ok:true,json:async()=>({current_units:{temperature_2m:'°C'},current:{temperature_2m:21.6,weather_code:2,is_day:1,time:'2026-12-24T12:15'}})};};
+    let a=await publicWeather('telaviv',fake,when);assert.equal(a.temperature,22);assert.equal(a.source,'Open-Meteo');assert.equal(a.stale,false);
+    assert.equal((await publicWeather('telaviv',fake,when+1000)).temperature,22);assert.equal(calls,1);
+    assert.ok((await publicWeather('private-location',fake,when)).invalid);assert.equal(calls,1);
+    const broken=async()=>{throw Error('no network');};
+    assert.equal((await publicWeather('telaviv',broken,when+16*60000)).stale,true);
+    assert.equal((await publicWeather('telaviv',broken,when+61*60000)).available,false);
+    assert.equal((await publicWeather('haifa',async()=>({ok:true,json:async()=>({current:{temperature_2m:'not a number'}})}),when)).available,false);
+    assert.equal((await anon('GET','/api/weather?city=telaviv'))._status,401);
+    const off=await admin('GET','/api/weather?city=telaviv');assert.ok(off.ok&&off.disabled&&!off.available);
+  });
+
   await T('FIT-TEST owner-authorized synthetic transcription: calculation, scoped batch-equivalent writes, duplicate, persistence; default disabled and no approved mutation', async () => {
     const students = (await A.c.api('soldiers.list', { courseId: cid, opts: {} })).data;
     const outsiders = (await C.c.api('soldiers.list', { courseId: cid, opts: {} })).data;
@@ -320,13 +348,302 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.equal((await admin.api('soldiers.list',{courseId:cid})).data.length,before+1);
     if(!HTTP){assert.equal((await db.prepare("SELECT count(*) AS n FROM audit WHERE ev='intake_approved' AND json_extract(data,'$.request')=?1").bind(c.id).first()).n,1);}
   });
+  await T('GROUP INTAKE: one link, distinct pending submissions, duplicate and concurrent retry, no overwrite, admin approval and complete field readback',async()=>{
+    const issue={courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'}, post=(p,b)=>admin('POST','/admin/intake/'+p,b);
+    const f1=client(), f2=client(), f3=client(), a=await post('create',issue);
+    assert.ok(a.ok,JSON.stringify(a));assert.equal(a.kind,'group');
+    assert.equal((await A.c('POST','/admin/intake/create',issue))._status,403);
+    const check=f=>f('POST','/intake/check',{token:a.token});
+    const send=(f,data,extra)=>f('POST','/intake/submit',{token:a.token,synthetic:true,data},extra);
+    const p1={full_name:'חניך קבוצתי סינתטי א',personal_number:'991234567893',gender:'M',enlistment_date:'2026-09-01',pakal:'בדיקה א',contact:{name:'איש קשר דוגמה',relation:'קרוב',phone:'0000000000'}};
+    const p2={full_name:'חניך קבוצתי סינתטי ב',personal_number:'991234567894',gender:'F',enlistment_date:'2026-09-02',pakal:'בדיקה ב',contact:null};
+    const p3={...p2,full_name:'בקשה לדחייה סינתטית',personal_number:'991234567895'};
+    assert.ok((await check(f1)).ok);
+    for(let i=0;i<31;i++) assert.ok((await check(f1)).ok,'valid group link supports shared-network bursts without legacy 30-request limit');
+    assert.equal((await send(f1,{...p1,team_id:t2.id}))._status,400);
+    assert.equal((await send(f1,p1,{origin:'https://evil.example'}))._status,403);
+    const pre=(await admin.api('soldiers.list',{courseId:cid})).data.length;
+    const race=await Promise.all([send(f1,p1),send(f2,p1),send(f3,p2)]);
+    assert.ok(race.every(r=>r.ok&&r.submitted),JSON.stringify(race.map(r=>r.code||'ok')));
+    assert.ok((await check(f2)).ok,'group token remains valid after first submit');
+    assert.ok((await send(f1,{...p1,full_name:'ניסיון כפילות ללא דריסה'})).ok);
+    assert.ok((await send(f3,p3)).ok);
+    assert.equal((await admin.api('soldiers.list',{courseId:cid})).data.length,pre);
+    const list=await admin('GET','/admin/intake/list?courseId='+cid);assert.ok(list.ok);
+    const group=list.items.find(x=>x.id===a.id);assert.ok(group&&group.kind==='group'&&group.state==='open'&&!group.token);
+    const rows=list.items.filter(x=>[p1.full_name,p2.full_name,p3.full_name].includes(x.name));
+    assert.equal(rows.length,3,'three distinct pending requests, never a duplicate');
+    assert.equal(new Set(rows.map(x=>x.id)).size,3);assert.ok(rows.every(x=>x.id!==a.id));
+    const pending=rows.find(x=>x.name===p1.full_name), second=rows.find(x=>x.name===p2.full_name), rejected=rows.find(x=>x.name===p3.full_name);
+    const details=x=>'/admin/intake/detail?courseId='+cid+'&id='+x.id;
+    assert.deepEqual((await admin('GET',details(pending))).item.data,p1);
+    assert.deepEqual((await admin('GET',details(second))).item.data,p2);
+    for(const f of [f1,A.c,V.c])assert.ok(!(await f('GET',details(pending))).ok);
+    if(!HTTP){const claims=(await db.prepare('SELECT * FROM intake_group_claims WHERE group_id=?1').bind(a.id).all()).results;assert.equal(claims.length,3);assert.ok(!JSON.stringify(claims).includes(p1.personal_number));}
+    assert.equal((await post('approve',{id:a.id,courseId:cid}))._status,404);
+    assert.ok((await post('revoke',{id:a.id,courseId:cid})).ok);
+    assert.equal((await check(f1)).code,'BAD_TOKEN');
+    assert.equal((await send(f1,{...p1,personal_number:'991234567896'})).code,'BAD_TOKEN');
+    assert.ok((await post('reject',{id:rejected.id,courseId:cid})).ok);
+    const approved=await post('approve',{id:pending.id,courseId:cid}), approved2=await post('approve',{id:second.id,courseId:cid});
+    assert.ok(approved.ok&&approved2.ok,JSON.stringify([approved.code,approved2.code]));
+    assert.equal((await post('approve',{id:pending.id,courseId:cid})).soldierId,approved.soldierId);
+    const fresh=client();assert.ok((await fresh('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);
+    const all=(await fresh.api('soldiers.list',{courseId:cid})).data;assert.equal(all.length,pre+2);
+    for(const [ap,expected] of [[approved,p1],[approved2,p2]]){
+      const c=await fresh.api('soldiers.card',{id:ap.soldierId});assert.ok(c.ok);
+      const row=c.data.soldier;for(const k of ['full_name','personal_number','gender','enlistment_date','pakal'])assert.equal(row[k],expected[k],k);
+      assert.equal(row.team_id,t1.id);assert.equal(row.department_id,t1.department_id);
+      assert.equal((await C.c.api('soldiers.card',{id:ap.soldierId})).ok,false);
+    }
+    assert.ok(!all.some(x=>x.personal_number===p3.personal_number));
+    const contact=await fresh.api('emergency.get',{courseId:cid,soldierId:approved.soldierId});assert.ok(contact.ok);assert.equal(contact.data.phone,p1.contact.phone);
+    assert.equal((await A.c.api('emergency.get',{courseId:cid,soldierId:approved.soldierId})).ok,false);
+  });
+  await T('DEPARTMENT GROUP INTAKE: one department, assignment at review, both commander scopes isolated',async()=>{
+    const post=(p,b)=>admin('POST','/admin/intake/'+p,b);
+    const g=await post('create',{courseId:cid,departmentId:t1.department_id,days:1,mode:'group'});
+    assert.ok(g.ok,JSON.stringify(g));assert.equal(t1.department_id,t2.department_id);
+    const f=client(), p1={full_name:'שיוך מחלקתי א סינתטי',personal_number:'991234567897',gender:'M'},p2={...p1,full_name:'שיוך מחלקתי ב סינתטי',personal_number:'991234567898'};
+    for(const data of [p1,p2])assert.ok((await f('POST','/intake/submit',{token:g.token,synthetic:true,data})).ok);
+    const list=await admin('GET','/admin/intake/list?courseId='+cid);
+    const x=list.items.find(v=>v.name===p1.full_name), y=list.items.find(v=>v.name===p2.full_name);
+    assert.ok(x&&y);assert.equal(x.teamId,'');assert.equal(y.teamId,'');
+    const args={id:x.id,courseId:cid};assert.equal((await post('approve',args))._status,400);
+    const foreign=org.teams.find(t=>t.department_id!==t1.department_id);
+    assert.ok(foreign);assert.ok(!(await post('approve',{...args,teamId:foreign.id})).ok);
+    const x1=await post('approve',{...args,teamId:t1.id}), y1=await post('approve',{id:y.id,courseId:cid,teamId:t2.id});
+    assert.ok(x1.ok&&y1.ok,JSON.stringify([x1.code,y1.code]));
+    assert.ok((await A.c.api('soldiers.card',{id:x1.soldierId})).ok);assert.ok(!(await C.c.api('soldiers.card',{id:x1.soldierId})).ok);
+    assert.ok((await C.c.api('soldiers.card',{id:y1.soldierId})).ok);assert.ok(!(await A.c.api('soldiers.card',{id:y1.soldierId})).ok);
+    assert.equal((await admin.api('soldiers.card',{id:y1.soldierId})).data.soldier.team_id,t2.id);
+    assert.ok((await post('revoke',{id:g.id,courseId:cid})).ok);
+  });
+  await T('ENTRY DRAFT: encrypted per-user draft, scope, CAS, no canonical writes and explicit clear',async()=>{
+    const post=(f,mode,b)=>f('POST','/api/draft/'+mode,b);
+    const base={courseId:cid,domain:'nav'}, list=(await admin.api('soldiers.list',{courseId:cid})).data;
+    const own=list.find(s=>s.team_id===t1.id), other=list.find(s=>s.team_id===t2.id);
+    const draft={shared:{test_date:'2026-12-01',navigation_type_id:'synthetic'},reason:'',rows:[{id:own.id,base:'',vals:{plan_score:'4'}}]};
+    assert.equal((await post(client(),'load',base))._status,401);
+    assert.equal((await post(V.c,'load',base))._status,403);
+    assert.equal((await post(A.c,'save',{...base,revision:'',draft:{...draft,rows:[{...draft.rows[0],id:other.id}]}}))._status,403);
+    assert.equal((await post(A.c,'load',{...base,courseId:'foreign'}))._status,403);
+    assert.equal((await A.c('POST','/api/draft/save',{...base,revision:'',draft},{origin:'https://evil.example'}))._status,403);
+    assert.ok((await post(A.c,'save',{...base,revision:'',draft})).ok);
+    const saved=await post(A.c,'load',base);assert.ok(saved.ok&&saved.revision);assert.deepEqual(saved.draft,draft);
+    assert.equal((await post(B.c,'load',base)).draft,null,'different user, same scope');
+    assert.equal((await post(admin,'load',base)).draft,null,'admin has separate personal draft');
+    const reload=client();assert.ok((await login(reload,A)).ok);assert.deepEqual((await post(reload,'load',base)).draft,draft);
+    if(!HTTP){const row=await db.prepare('SELECT box FROM entry_drafts WHERE user_id=?1').bind(A.id).first();assert.ok(row&&row.box&&!row.box.includes('plan_score')&&!row.box.includes(own.id));}
+    const revised={...draft,rows:[{...draft.rows[0],vals:{plan_score:'5'}}]};
+    const race=await Promise.all([post(A.c,'save',{...base,revision:saved.revision,draft:revised}),post(reload,'save',{...base,revision:saved.revision,draft})]);
+    assert.equal(race.filter(x=>x.ok).length,1);assert.equal(race.filter(x=>x.code==='CONFLICT').length,1);
+    assert.equal((await post(A.c,'clear',{...base,revision:saved.revision})).code,'CONFLICT');
+    const current=await post(A.c,'load',base);assert.ok((await post(A.c,'clear',{...base,revision:current.revision})).ok);
+    assert.equal((await post(A.c,'load',base)).draft,null);
+    const result=await A.c.api('nav.list',{courseId:cid,from:'2026-12-01',to:'2026-12-01',typeId:'synthetic'});assert.ok(result.ok&&result.data.length===0);
+  });
+  await T('EVENT DRAFT: independent encrypted drafts for authorized marksmanship events; no canonical results before confirmation',async()=>{
+    const draft=(f,mode,b)=>f('POST','/api/draft/'+mode,b);
+    const create=async(f,n)=>{const r=await f.api('mk.create',{courseId:cid,mode:'event',data:{request_id:'draft-event-'+n,name:'Synthetic draft event '+n,event_date:'2026-12-31',notes:''}});assert.ok(r.ok,JSON.stringify(r));return r.data.record.id;};
+    const e1=await create(A.c,'one'), e2=await create(A.c,'two'), foreign=await create(admin,'foreign');
+    const roster=(await admin.api('soldiers.list',{courseId:cid})).data,own=roster.find(s=>s.team_id===t1.id),other=roster.find(s=>s.team_id===t2.id);
+    const base=e=>({courseId:cid,domain:'mk/'+e}), body=(e,id,v)=>({shared:{event_id:e},reason:'',rows:[{id,base:'',vals:{examiner_score:v}}]});
+    assert.equal((await draft(V.c,'load',base(e1)))._status,403);
+    assert.equal((await draft(B.c,'load',base(e1)))._status,403,'non-owner cannot load event draft');
+    assert.equal((await draft(A.c,'load',base(foreign)))._status,403,'foreign event cannot be used as a draft key');
+    assert.equal((await draft(A.c,'save',{...base(e1),revision:'',draft:body(e2,own.id,'70')}))._status,400,'payload must bind to the selected event');
+    assert.equal((await draft(A.c,'save',{...base(e1),revision:'',draft:body(e1,other.id,'70')}))._status,403);
+    const d1=body(e1,own.id,'70'),d2=body(e2,own.id,'80');
+    const r1=await draft(A.c,'save',{...base(e1),revision:'',draft:d1}),r2=await draft(A.c,'save',{...base(e2),revision:'',draft:d2});
+    assert.ok(r1.ok&&r2.ok,JSON.stringify([r1,r2]));
+    assert.deepEqual((await draft(A.c,'load',base(e1))).draft,d1);assert.deepEqual((await draft(A.c,'load',base(e2))).draft,d2);
+    assert.equal((await draft(admin,'load',base(e1))).draft,null,'admin cannot read another account draft');
+    const results=await A.c.api('mk.list',{courseId:cid,opts:{eventId:e1}});assert.ok(results.ok&&results.data.length===0,'draft creates no final record');
+    assert.ok((await draft(A.c,'clear',{...base(e1),revision:r1.revision})).ok);
+    assert.equal((await draft(A.c,'load',base(e1))).draft,null);assert.deepEqual((await draft(A.c,'load',base(e2))).draft,d2);
+    assert.ok((await draft(A.c,'clear',{...base(e2),revision:r2.revision})).ok);
+  });
+  await T('NEW EVENT DRAFT: default-present whole scoped roster, stable request identity, independent forms and no canonical event until final confirmation',async()=>{
+    const post=(f,m,b)=>f('POST','/api/draft/'+m,b), all=(await admin.api('soldiers.list',{courseId:cid})).data;
+    const roster=all.filter(s=>s.active&&s.team_id===t1.id), other=all.find(s=>s.active&&s.team_id===t2.id);assert.ok(roster.length&&other);
+    const rows=roster.map((s,i)=>({id:s.id,base:'',vals:{absent:i===0?'1':'0'}})),common={request_id:'rsynthetic-event-123',scope_type:'team',scope_id:t1.id,confirmed:'0'}, base=d=>({courseId:cid,domain:d});
+    const attendance={shared:{...common,event_date:'2090-01-05',activity_type_id:''},reason:'',rows},march={shared:{...common,request_id:'rsynthetic-event-456',march_date:'2090-01-06',location:'Synthetic example',km_no_stretcher:'',km_stretcher:''},reason:'',rows};
+    const a=base('attendance/new'),m=base('marches/new');
+    assert.equal((await post(V.c,'load',a))._status,403);assert.equal((await post(A.c,'save',{...a,revision:'',draft:{...attendance,rows:rows.slice(1)}}))._status,403,'missing roster member rejected');
+    assert.equal((await post(A.c,'save',{...a,revision:'',draft:{...attendance,shared:{...attendance.shared,scope_type:'course',scope_id:cid}}}))._status,403,'commander cannot draft entire course');
+    assert.equal((await post(A.c,'save',{...a,revision:'',draft:{...attendance,rows:[...rows,{id:other.id,base:'',vals:{absent:'1'}}]}}))._status,403);
+    const aa=await post(A.c,'save',{...a,revision:'',draft:attendance}),mm=await post(A.c,'save',{...m,revision:'',draft:march});assert.ok(aa.ok&&mm.ok,JSON.stringify([aa,mm]));
+    assert.deepEqual((await post(A.c,'load',a)).draft,attendance);assert.deepEqual((await post(A.c,'load',m)).draft,march);assert.equal((await post(admin,'load',a)).draft,null);
+    const events=await A.c.api('attendance.events',{courseId:cid});assert.ok(events.ok&&!events.data.some(e=>e.event_date==='2090-01-05'));
+    const marches=await A.c.api('marches.list',{courseId:cid});assert.ok(marches.ok&&!marches.data.some(e=>e.march_date==='2090-01-06'));
+    const data={request_id:march.shared.request_id,march_date:march.shared.march_date,location:march.shared.location,scope_type:'team',scope_id:t1.id,km_no_stretcher:1,km_stretcher:0,absent:[{soldier_id:roster[0].id}]};
+    const rejected=await A.c.api('marches.create',{courseId:cid,data,expectedRoster:roster.slice(1).map(s=>s.id)});assert.equal(rejected.code,'CONFLICT','final confirmation cannot silently change the reviewed roster');
+    const arg={courseId:cid,data,expectedRoster:roster.map(s=>s.id)}, first=await A.c.api('marches.create',arg),retry=await A.c.api('marches.create',arg);assert.ok(first.ok&&retry.ok&&retry.data.duplicate,JSON.stringify([first,retry]));assert.equal(first.data.march.id,retry.data.march.id);
+    const fin=await A.c.api('marches.list',{courseId:cid,opts:{marchId:first.data.march.id,includeRoster:true}});assert.ok(fin.ok&&fin.data.length===1);assert.equal(fin.data[0].roster.length,roster.length);assert.equal(fin.data[0].roster.filter(r=>!r.present).length,1);
+    assert.ok((await post(A.c,'clear',{...a,revision:aa.revision})).ok);assert.deepEqual((await post(A.c,'load',m)).draft,march);assert.ok((await post(A.c,'clear',{...m,revision:mm.revision})).ok);
+  });
+  await T('QUALIFICATION DRAFT: separate definitions, assignment/role scope, stale final guard and exact canonical history',async()=>{
+    const post=(f,m,b)=>f('POST','/api/draft/'+m,b), roster=(await admin.api('soldiers.list',{courseId:cid})).data,own=roster.find(s=>s.active&&s.team_id===t1.id),other=roster.find(s=>s.active&&s.team_id===t2.id);
+    const define=async(name,ids)=>{const r=await admin.api('qual.define',{courseId:cid,data:{name:'Synthetic qualification '+name+stamp,completion_terms:'Synthetic test only',scope_type:'individual',soldier_ids:ids}});assert.ok(r.ok,JSON.stringify(r));return r.data.qualification.id;};
+    const q1=await define('one',[own.id,other.id]),q2=await define('two',[own.id]);
+    const list=async(f,q)=>(await f.api('qual.assignments',{courseId:cid,opts:{qualificationId:q}})).data;
+    const a=(await list(A.c,q1))[0], b=(await list(A.c,q2))[0], foreign=(await list(admin,q1)).find(x=>x.soldier_id===other.id);assert.equal(a.soldier_id,own.id);
+    const base=q=>({courseId:cid,domain:'qual/'+q}), row=x=>({id:x.soldier_id,base:String(x.updated_at),vals:{assignment_id:x.id,prior_status:x.status,prior_date:x.completion_date||''}}), make=(q,x)=>({shared:{qualification_id:q,status:'completed',completion_date:'2090-02-10',confirmed:'0'},reason:'Synthetic',rows:[row(x)]});
+    const d1=make(q1,a),d2=make(q2,b);
+    assert.equal((await post(V.c,'load',base(q1)))._status,403);
+    assert.equal((await post(A.c,'load',base('missing')))._status,403);
+    assert.equal((await post(A.c,'save',{...base(q1),draft:make(q1,foreign),revision:''}))._status,403);
+    assert.equal((await post(A.c,'save',{...base(q1),draft:d2,revision:''}))._status,403);
+    assert.equal((await post(A.c,'save',{...base(q1),draft:make(q1,b),revision:''}))._status,403);
+    const s1=await post(A.c,'save',{...base(q1),draft:d1,revision:''}),s2=await post(A.c,'save',{...base(q2),draft:d2,revision:''});assert.ok(s1.ok&&s2.ok,JSON.stringify([s1,s2]));
+    assert.deepEqual((await post(A.c,'load',base(q1))).draft,d1);assert.deepEqual((await post(A.c,'load',base(q2))).draft,d2);assert.equal((await post(admin,'load',base(q1))).draft,null);assert.equal((await post(B.c,'load',base(q1))).draft,null);
+    assert.deepEqual((await list(A.c,q1))[0],a,'draft cannot write canonical assignment or history');
+    const patch={status:'completed',completion_date:'2090-02-10'},arg={courseId:cid,id:a.id,patch,expected_updated_at:a.updated_at,reason:'Synthetic',expectedQualification:{qualificationId:q1,soldierId:own.id}};
+    assert.equal((await A.c.api('qual.update',{...arg,expectedQualification:{qualificationId:q2,soldierId:own.id}})).code,'CONFLICT');
+    assert.ok(!(await C.c.api('qual.update',arg)).ok);
+    const confirmed={...d1,shared:{...d1.shared,confirmed:'1'}},c=await post(A.c,'save',{...base(q1),draft:confirmed,revision:s1.revision});assert.ok(c.ok);
+    const update=await A.c.api('qual.update',arg);assert.ok(update.ok,JSON.stringify(update));const final=(await list(A.c,q1))[0];assert.equal(final.status,'completed');assert.equal(final.completion_date,patch.completion_date);assert.equal(final.history.length,a.history.length+1);
+    assert.deepEqual((await post(A.c,'load',base(q1))).draft,confirmed,'stable base is retained across confirmation/reload');
+    const stale=await A.c.api('qual.update',{...arg,patch:{status:'in_progress'}});assert.equal(stale.code,'CONFLICT');assert.deepEqual((await list(A.c,q1))[0],final);
+    assert.ok((await post(A.c,'clear',{...base(q1),revision:c.revision})).ok);assert.deepEqual((await post(A.c,'load',base(q2))).draft,d2);
+    assert.ok((await admin.api('qual.setActive',{id:q2,active:false,reason:'Synthetic'})).ok);
+    assert.equal((await post(A.c,'load',base(q2)))._status,403);
+    assert.equal((await A.c.api('qual.update',{...arg,id:b.id,expected_updated_at:b.updated_at,expectedQualification:{qualificationId:q2,soldierId:own.id}})).code,'CONFLICT');
+  });
+  await T('PERSONAL DRAFT: four isolated domains, exact scoped soldier, frozen request and canonical idempotent result',async()=>{
+    const post=(f,m,b)=>f('POST','/api/draft/'+m,b), all=(await admin.api('soldiers.list',{courseId:cid})).data,own=all.find(s=>s.active&&s.team_id===t1.id),other=all.find(s=>s.active&&s.team_id===t2.id);
+    const exam=await admin.api('exams.defCreate',{courseId:cid,data:{name:'Synthetic personal draft '+stamp}});assert.ok(exam.ok,JSON.stringify(exam));
+    const base=k=>({courseId:cid,domain:k+'/personal'}), mk=(k,vals,id=own.id)=>({shared:{request_id:'rsynthetic-personal-'+k+'-'+stamp,confirmed:'0'},reason:'',rows:[{id,base:'',vals}]}), draft={
+      exams:mk('exams',{exam_id:exam.data.id,attempt:'A',attempt_date:'2090-03-01',score:'73'}),
+      fitness:mk('fitness',{test_date:'2090-03-02',notes:'x'.repeat(1000)}),
+      nav:mk('nav',{test_date:'2090-03-03'}),
+      readiness:mk('readiness',{status:'fit_with_restrictions',restrictions:'Synthetic test only',start_date:'2090-03-04',next_review_date:''})
+    };
+    assert.equal((await post(V.c,'load',base('exams')))._status,403);
+    assert.equal((await post(A.c,'save',{...base('exams'),revision:'',draft:{...draft.exams,rows:[{...draft.exams.rows[0],id:other.id}]}}))._status,403);
+    assert.equal((await post(A.c,'save',{...base('exams'),revision:'',draft:{...draft.exams,rows:[]}}))._status,400);
+    assert.equal((await post(A.c,'save',{...base('exams'),revision:'',draft:{...draft.exams,rows:[{...draft.exams.rows[0],vals:{score:'73',private_note:'invalid'}}]}}))._status,400);
+    assert.equal((await post(A.c,'save',{...base('fitness'),revision:'',draft:mk('fitness',{notes:'x'.repeat(1001)})}))._status,400);
+    const revs={};for(const k of Object.keys(draft)){const r=await post(A.c,'save',{...base(k),revision:'',draft:draft[k]});assert.ok(r.ok,JSON.stringify(r));revs[k]=r.revision;assert.deepEqual((await post(A.c,'load',base(k))).draft,draft[k]);assert.equal((await post(B.c,'load',base(k))).draft,null);}
+    const records=async()=>{const r=await A.c.api('exams.attempts',{courseId:cid,opts:{}});assert.ok(r.ok);return r.data.filter(x=>x.exam_id===exam.data.id&&x.soldier_id===own.id);};assert.equal((await records()).length,0);
+    const confirmed={...draft.exams,shared:{...draft.exams.shared,confirmed:'1'}},conf=await post(A.c,'save',{...base('exams'),revision:revs.exams,draft:confirmed});assert.ok(conf.ok);assert.deepEqual((await post(A.c,'load',base('exams'))).draft,confirmed);
+    const args={courseId:cid,data:{...confirmed.rows[0].vals,soldier_id:own.id,request_id:confirmed.shared.request_id,score:73}},a=await A.c.api('exams.attempt',args),b=await A.c.api('exams.attempt',args);assert.ok(a.ok&&b.ok&&b.data.duplicate,JSON.stringify([a,b]));assert.equal(a.data.record.id,b.data.record.id);
+    const final=await records();assert.equal(final.length,1);assert.equal(final[0].score,73);assert.equal(final[0].attempt,'A');
+    assert.ok((await post(A.c,'clear',{...base('exams'),revision:conf.revision})).ok);assert.equal((await post(A.c,'load',base('exams'))).draft,null);
+    for(const k of ['fitness','nav','readiness']){assert.deepEqual((await post(A.c,'load',base(k))).draft,draft[k]);assert.ok((await post(A.c,'clear',{...base(k),revision:revs[k]})).ok);}
+  });
+  await T('PERIOD REPORT: exact date window, domain data, team comparison and no private record rows',async()=>{
+    const args={courseId:cid,spec:{periodic:true,by:'team',from:'2090-01-01',to:'2090-01-31'}};
+    const r=await admin.api('reports.preview',args);assert.ok(r.ok,JSON.stringify(r).slice(0,200));const d=r.data.data;
+    assert.equal(d.filters.from,args.spec.from);assert.equal(d.filters.to,args.spec.to);
+    assert.ok(d.kpis.filter(x=>x.key!=='soldiers').every(x=>x.value===null));
+    assert.ok(d.trends.every(t=>t.points.length===0&&!t.available));
+    assert.ok(d.bars.every(b=>b.items.length===0&&!b.available));assert.ok(d.bars.every(b=>b.title.includes('צוות')));
+    assert.ok(!d.insights.some(x=>x.kind==='trend'||x.kind==='group_gap'));assert.equal(d.achievements.length,0);assert.equal(d.scatter.points.length,0);assert.equal(d.radar.length,0);
+    const rev=await admin.api('reports.preview',{courseId:cid,spec:{periodic:true,from:'2090-02-01',to:'2090-01-01'}});assert.equal(rev.ok,false);
+    const scoped=await A.c.api('reports.preview',{courseId:cid,spec:{periodic:true,by:'team',from:'2026-01-01',to:'2026-12-31'}});
+    assert.ok(scoped.ok);assert.ok(scoped.data.data.bars.every(b=>b.items.every(v=>v.label===t1.name)));
+    const fromAll=await admin.api('reports.preview',{courseId:cid,spec:{periodic:true,from:'2026-01-01',to:'2026-12-31'}});
+    assert.ok(fromAll.ok);assert.ok(fromAll.data.data.trends.some(t=>t.points.length>0),'real synthetic dates yield data');
+    const vm=require('vm'), root=path.join(__dirname,'..'), assets=path.join(root,'backend_next','assets'), ctx=vm.createContext({window:{},TextEncoder,atob,Uint8Array,DataView,console});
+    ctx.RK_FONTS={metrics:JSON.parse(fs.readFileSync(path.join(assets,'font_metrics.json'),'utf8')),regular:fs.readFileSync(path.join(assets,'report_font_regular.ttf')).toString('base64'),bold:fs.readFileSync(path.join(assets,'report_font_bold.ttf')).toString('base64')};
+    vm.runInContext(fs.readFileSync(path.join(root,'native','reportkit.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'native','insight.js'),'utf8'),ctx);
+    const model=ctx.window.__insight.periodModel(fromAll.data.data,{from:'2026-01-01',to:'2026-12-31',by:'department'},['navigation','fitness','attendance','exams','marksmanship','marches'],'קורס סינתטי');
+    assert.equal(model.kpis.length,7);assert.ok(model.trends.length);const pdf=Buffer.from(ctx.window.__insight.periodPdf(model));
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.match(pdf.subarray(-16).toString(),/%%EOF/);assert.ok(pdf.length>10000);
+    if(process.env.MASLUL_PERIOD_PDF)fs.writeFileSync(process.env.MASLUL_PERIOD_PDF,pdf);
+
+  });
+  await T('COMPLETION QUEUE: attendance roll status, exact scoped absence, complementary suppression',async()=>{
+    const rows=(await admin.api('soldiers.list',{courseId:cid,opts:{active:true}})).data, own=rows.filter(s=>s.team_id===t1.id), foreign=rows.find(s=>s.team_id===t2.id);
+    assert.ok(own.length>=2&&foreign);
+    const type=(await admin.api('acttypes.list',{courseId:cid})).data.find(t=>t.active).id;
+    const created=await admin.api('attendance.create',{courseId:cid,data:{request_id:'cq-att-'+stamp,event_date:'2091-11-14',activity_type_id:type,scope_type:'course',scope_id:cid,absent:[{soldier_id:own[0].id},{soldier_id:own[1].id},{soldier_id:foreign.id}]}});
+    assert.ok(created.ok,JSON.stringify(created));const eventId=created.data.event.id;
+    const roll=async(who)=>(await who.api('attendance.roll',{courseId:cid,eventId})).data;
+    const r=(await roll(admin)).find(x=>x.soldier_id===own[1].id);assert.equal(r.record_status,'active');assert.equal(r.present,false);
+    assert.ok((await admin.api('record.cancel',{table:'AttendanceRecords',id:r.id,reason:'Synthetic regression'})).ok);
+    assert.equal((await roll(admin)).find(x=>x.id===r.id).record_status,'cancelled');
+    assert.deepEqual((await roll(A.c)).filter(x=>x.present===false).map(x=>x.soldier_id),[own[0].id]);
+    assert.ok((await roll(A.c)).every(x=>x.record_status==='active'&&own.some(s=>s.id===x.soldier_id)));
+    const vm=require('vm'),ctx=vm.createContext({window:{}});vm.runInContext(fs.readFileSync(path.join(__dirname,'../native/entry.js'),'utf8'),ctx);
+    const proj=c=>JSON.parse(JSON.stringify(ctx.completionGroupCounts(c)));
+    assert.deepEqual(proj({soldiers:4,complete:0,incomplete:4}),{total:'—',complete:'—',incomplete:'—'});
+    assert.deepEqual(proj({soldiers:10,complete:9,incomplete:1}),{total:10,complete:'—',incomplete:'—'});
+    assert.deepEqual(proj({soldiers:10,complete:5,incomplete:5}),{total:10,complete:5,incomplete:5});
+    assert.deepEqual(proj({soldiers:5,complete:0,incomplete:5}),{total:5,complete:0,incomplete:5});
+  });
+  await T('PERIOD PARTICIPATION: exact attendance/march results, missing month, small/foreign groups and complementary suppression',async()=>{
+    const roster=(await admin.api('soldiers.list',{courseId:cid})).data.filter(x=>x.active&&x.record_status!=='cancelled'),mine=roster.filter(x=>x.team_id===t1.id),types=await admin.api('acttypes.list',{courseId:cid});assert.ok(types.ok&&mine.length>=5&&roster.length>=10);const type=types.data.find(t=>t.active).id, unitCounts=new Map();
+    roster.forEach(s=>{if(s.team_id)unitCounts.set(s.team_id,(unitCounts.get(s.team_id)||0)+1);});assert.ok([...unitCounts.values()].every(n=>n>=5)&&unitCounts.size>=3,'synthetic baseline has three or more eligible teams');
+    for(const [month,abs] of [['01',[]],['02',[{soldier_id:mine[0].id}]],['03',[]]]){
+      const shared={scope_type:'course',scope_id:cid,absent:abs};
+      const att=await admin.api('attendance.create',{courseId:cid,data:{...shared,request_id:'period-att-'+month+'-'+stamp,event_date:'2092-'+month+'-05',activity_type_id:type}});assert.ok(att.ok,JSON.stringify(att));
+      const march=await admin.api('marches.create',{courseId:cid,data:{...shared,request_id:'period-march-'+month+'-'+stamp,march_date:'2092-'+month+'-06',location:'Synthetic',km_no_stretcher:1,km_stretcher:0}});assert.ok(march.ok,JSON.stringify(march));
+    }
+    const report=async(who,from,to,by='team')=>{const r=await who.api('reports.preview',{courseId:cid,spec:{periodic:true,from,to,by}});assert.ok(r.ok,JSON.stringify(r));return r.data.data;};
+    const all=await report(admin,'2092-01-01','2092-03-31'),feb=await report(admin,'2092-02-01','2092-02-29'),jan=await report(admin,'2092-01-01','2092-01-31'),own=await report(A.c,'2092-02-01','2092-02-29'),other=await report(C.c,'2092-01-01','2092-01-31'),dept=await report(admin,'2092-01-01','2092-01-31','department');
+    for(const k of ['attendance','marches']){
+      const t=all.trends.find(x=>x.key===k);assert.equal(t.available,true);assert.deepEqual(t.points.map(x=>[x.period,x.mean,x.n,x.soldiers]),[['2092-01',100,roster.length,roster.length],['2092-03',100,roster.length,roster.length]]);
+      assert.deepEqual(feb.trends.find(x=>x.key===k).points,[],'single absence month suppressed, no value/count');assert.equal(feb.kpis.find(x=>x.key===k).value,null);
+      const j=jan.bars.find(x=>x.key===k);assert.equal(j.metric,'participation');assert.equal(j.items.length,unitCounts.size);assert.ok(j.items.every(x=>x.value===100&&x.n>=5));
+      const f=feb.bars.find(x=>x.key===k);assert.equal(f.items.length,unitCounts.size-2,'complementary suppression hides second team');assert.ok(!f.items.some(x=>x.label===t1.name));assert.ok(f.items.every(x=>x.value===100&&x.n>=5));assert.ok(f.hidden_note);
+      assert.deepEqual(own.bars.find(x=>x.key===k).items,[]);assert.deepEqual(own.trends.find(x=>x.key===k).points,[]);
+      assert.deepEqual(other.bars.find(x=>x.key===k).items,[{n:roster.filter(s=>s.team_id===t2.id).length,label:t2.name,value:100}]);
+      assert.ok(dept.bars.find(x=>x.key===k).items.every(x=>x.value===100&&x.n>=5));
+    }
+    for(const s of roster){assert.ok(!JSON.stringify(all).includes(s.id),'no individual id');assert.ok(!JSON.stringify(all).includes(s.full_name),'no individual name');}
+    const vm=require('vm'),root=path.join(__dirname,'..'),assets=path.join(root,'backend_next','assets'),ctx=vm.createContext({window:{},TextEncoder,atob,Uint8Array,DataView,console});
+    ctx.RK_FONTS={metrics:JSON.parse(fs.readFileSync(path.join(assets,'font_metrics.json'),'utf8')),regular:fs.readFileSync(path.join(assets,'report_font_regular.ttf')).toString('base64'),bold:fs.readFileSync(path.join(assets,'report_font_bold.ttf')).toString('base64')};
+    vm.runInContext(fs.readFileSync(path.join(root,'native','reportkit.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'native','insight.js'),'utf8'),ctx);
+    const ui=ctx.window.__insight,model=ui.periodModel(all,{from:'2092-01-01',to:'2092-03-31',by:'team'},['attendance','marches'],'קורס סינתטי');assert.deepEqual(Array.from(model.trends,x=>x.key),['attendance','marches']);
+    for(const t of model.trends){const v=ui.periodSeries(t);assert.equal(v.gap,true);assert.equal(v.points.length,2);assert.deepEqual(Array.from(v.chunks[0],x=>x.mean),[100,null,100]);}
+    const pdf=Buffer.from(ui.periodPdf(model));assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.match(pdf.subarray(-16).toString(),/%%EOF/);if(process.env.MASLUL_PERIOD_PARTICIPATION_PDF)fs.writeFileSync(process.env.MASLUL_PERIOD_PARTICIPATION_PDF,pdf);
+  });
+  await T('OWNER structure: new course one department, four assignment cohorts, existing course untouched',async()=>{
+    const before=await admin.api('courses.org',{courseId:cid}), c=await admin.api('courses.create',{name:'מחלקה אחת סינתטית '+stamp,start_date:'2027-03-01',structure:'one_department_four'});assert.ok(c.ok);
+    const o=await admin.api('courses.org',{courseId:c.data.id});assert.ok(o.ok);assert.equal(o.data.departments.length,1);assert.equal(o.data.teams.length,4);assert.ok(o.data.teams.every(t=>t.department_id===o.data.departments[0].id));assert.deepEqual((await admin.api('courses.org',{courseId:cid})).data,before.data);
+  });
+  await T('OWNER ACCEPTANCE API: shared intake, four real scoped accounts, canonical results, scoped aggregate and audited actual PDF',async()=>{
+    const c=await admin.api('courses.create',{name:'Synthetic acceptance four '+stamp,start_date:'2027-03-01',structure:'one_department_four'});assert.ok(c.ok);const id=c.data.id,o=(await admin.api('courses.org',{courseId:id})).data,dep=o.departments[0].id,teams=o.teams;assert.equal(teams.length,4);
+    const g=await admin('POST','/admin/intake/create',{courseId:id,departmentId:dep,days:1,mode:'group'});assert.ok(g.ok,JSON.stringify(g));const groups=[], users=[];
+    // Exactly four fictional applicants on the SAME invitation; remaining synthetic records are entered via the existing manual card path.
+    for(let i=0;i<4;i++){const data={full_name:'Synthetic acceptance applicant '+i,personal_number:'99001000000'+i,gender:'M'}, f=client();assert.ok((await f('POST','/intake/submit',{token:g.token,synthetic:true,data})).ok);groups.push({data,ids:[]});}
+    const pending=await admin('GET','/admin/intake/list?courseId='+id);assert.equal(pending.items.filter(x=>groups.some(z=>z.data.full_name===x.name)).length,4);assert.deepEqual((await admin.api('soldiers.list',{courseId:id})).data,[],'pending intake is not a canonical card');
+    for(let i=0;i<4;i++){const t=teams[i],z=groups[i],row=pending.items.find(x=>x.name===z.data.full_name),a=await admin('POST','/admin/intake/approve',{id:row.id,courseId:id,teamId:t.id});assert.ok(a.ok,JSON.stringify(a));z.ids.push(a.soldierId);
+      for(let j=1;j<=4;j++){const r=await admin.api('soldiers.create',{courseId:id,data:{full_name:'Synthetic acceptance '+i+' '+j,personal_number:'9900200000'+i+j,gender:'F',department_id:dep,team_id:t.id}});assert.ok(r.ok,JSON.stringify(r));z.ids.push(r.data.id);}
+      users.push(await addPerson('owner4-'+i,'Synthetic commander '+i,'owner4-'+i+'-'+stamp+'@example.test',{role:'commander',courseIds:[id],unitIds:[],scope:{type:'team',id:t.id}}));
+    }
+    const roster=(await admin.api('soldiers.list',{courseId:id})).data;assert.equal(roster.length,20);assert.equal(new Set(users.map(u=>u.c.jar.c)).size,4);
+    const def=await admin.api('exams.defCreate',{courseId:id,data:{name:'Synthetic acceptance exam'}});assert.ok(def.ok,JSON.stringify(def));const eid=def.data.id, date='2094-04-03', preview={courseId:id,spec:{periodic:true,by:'team',from:'2094-04-01',to:'2094-04-30'}}, gate={courseId:id,req:{kind:'course',format:'pdf',scope:'period synthetic'}};
+    for(let i=0;i<4;i++){
+      const u=users[i],own=groups[i],foreign=groups[(i+1)%4];assert.deepEqual((await u.c.api('soldiers.list',{courseId:id})).data.map(s=>s.id).sort(),own.ids.slice().sort());
+      assert.ok((await u.c.api('soldiers.card',{id:own.ids[0]})).ok);assert.equal((await u.c.api('soldiers.card',{id:foreign.ids[0]})).ok,false);
+      const dir=(await u.c.api('soldiers.list',{courseId:id,opts:{directory:true}})).data;assert.equal(dir.length,20);assert.ok(dir.slice(0,5).every(x=>x.assigned_to_me));assert.ok(dir.slice(5).every(x=>!x.assigned_to_me&&!('personal_number' in x)));
+      const arg=sid=>({courseId:id,data:{request_id:'owner4-'+i+'-'+sid,exam_id:eid,soldier_id:sid,attempt:'A',attempt_date:date,score:70+i}});
+      assert.equal((await u.c.api('exams.attempt',arg(foreign.ids[0]))).ok,false,'foreign entry denied');assert.equal((await u.c.api('reports.preview',{...preview,courseId:cid})).ok,false,'cross-course report denied');assert.equal((await u.c.api('reports.exportAuthorize',gate)).ok,false,'full export remains admin-only');
+      for(const sid of own.ids){const r=await u.c.api('exams.attempt',arg(sid));assert.ok(r.ok,JSON.stringify(r));}const repeat=await u.c.api('exams.attempt',arg(own.ids[0]));assert.ok(repeat.ok&&repeat.data.duplicate);
+      assert.ok((await login(u.c,u)).ok,'fresh sign-in');const attempts=(await u.c.api('exams.attempts',{courseId:id,opts:{}})).data;assert.equal(attempts.length,5);assert.ok(attempts.every(x=>own.ids.includes(x.soldier_id)&&x.score===70+i));
+      const r=await u.c.api('reports.preview',preview);assert.ok(r.ok,JSON.stringify(r));const m=r.data.data;assert.equal(m.kpis.find(x=>x.key==='exams').value,70+i);assert.deepEqual(m.bars.find(x=>x.key==='exams').items,[{label:teams[i].name,value:70+i,n:5}]);assert.ok(m.trends.find(x=>x.key==='exams').points.every(x=>x.mean===70+i));
+      for(const s of roster)assert.ok(!JSON.stringify(m).includes(s.id)&&!JSON.stringify(m).includes(s.full_name),'aggregate excludes personal identity');
+    }
+    const r=await admin.api('reports.preview',preview);assert.ok(r.ok);assert.equal(r.data.data.kpis.find(x=>x.key==='exams').value,(70+71+72+73)/4);assert.equal(r.data.data.bars.find(x=>x.key==='exams').items.length,4);
+    const vm=require('vm'),root=path.join(__dirname,'..'),assets=path.join(root,'backend_next','assets'),ctx=vm.createContext({window:{},TextEncoder,atob,Uint8Array,DataView,console});ctx.RK_FONTS={metrics:JSON.parse(fs.readFileSync(path.join(assets,'font_metrics.json'),'utf8')),regular:fs.readFileSync(path.join(assets,'report_font_regular.ttf')).toString('base64'),bold:fs.readFileSync(path.join(assets,'report_font_bold.ttf')).toString('base64')};vm.runInContext(fs.readFileSync(path.join(root,'native','reportkit.js'),'utf8')+'\n'+fs.readFileSync(path.join(root,'native','insight.js'),'utf8'),ctx);const u=ctx.window.__insight,bytes=Buffer.from(u.periodPdf(u.periodModel(r.data.data,preview.spec,['exams'],'Synthetic acceptance'))),pages=(bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g)||[]).length,sha256=require('crypto').createHash('sha256').update(bytes).digest('hex');assert.ok(pages>0&&bytes.subarray(0,5).toString()==='%PDF-');
+    const auth=await admin.api('reports.exportAuthorize',gate);assert.ok(auth.ok,JSON.stringify(auth));const complete=await admin.api('reports.exportComplete',{courseId:id,req:{ticket:auth.data.ticket,sha256,bytes:bytes.length,pages}});assert.ok(complete.ok,JSON.stringify(complete));const audit=await admin.api('audit.list',{courseId:id});assert.ok(audit.ok&&audit.data.some(x=>x.action==='REPORT_EXPORT_COMPLETED'&&JSON.parse(x.after_json).sha256===sha256));
+    assert.ok((await admin('POST','/admin/intake/revoke',{id:g.id,courseId:id})).ok);
+  });
   if(!HTTP) await T('INTAKE: version-one D1 upgrade retains rows; feature disabled fails closed; expired token denied',async()=>{
     const sch=await imp('schema.js'),{D1}=require('./lib/d1_shim.js'), old=new D1();
-    for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake')&&!s.startsWith('UPDATE schema_version'))) await old.prepare(sql.replace('VALUES (1, 2)','VALUES (1, 1)')).run();
-    await old.prepare("INSERT INTO meta(tbl,ver) VALUES ('preserved',17)").run();await sch.ensureSchema(old);assert.equal((await old.prepare('SELECT v FROM schema_version').first()).v,2);assert.equal((await old.prepare("SELECT ver FROM meta WHERE tbl='preserved'").first()).ver,17);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake').first()).n,0);
+    for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake')&&!s.includes('entry_drafts')&&!s.startsWith('UPDATE schema_version'))) await old.prepare(sql.replace('VALUES (1, 4)','VALUES (1, 1)')).run();
+    await old.prepare("INSERT INTO meta(tbl,ver) VALUES ('preserved',17)").run();await sch.ensureSchema(old);assert.equal((await old.prepare('SELECT v FROM schema_version').first()).v,4);assert.equal((await old.prepare("SELECT ver FROM meta WHERE tbl='preserved'").first()).ver,17);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_groups').first()).n,0);assert.equal((await old.prepare('SELECT count(*) AS n FROM intake_group_claims').first()).n,0);
+    const old2=new D1();for(const sql of sch.SCHEMA.filter(s=>!s.includes('intake_groups')&&!s.includes('intake_group_claims')&&!s.includes('entry_drafts')&&!s.startsWith('UPDATE schema_version')))await old2.prepare(sql.replace('VALUES (1, 4)','VALUES (1, 2)')).run();
+    await old2.prepare("INSERT INTO intake(id,token_hash,course_id,department_id,team_id,state,expires_at,created_at,created_by) VALUES ('preserved','fakehash','test','d','t','open',1000,0,'synthetic')").run();
+    await sch.ensureSchema(old2);assert.equal((await old2.prepare("SELECT state FROM intake WHERE id='preserved'").first()).state,'open');assert.equal((await old2.prepare('SELECT v FROM schema_version').first()).v,4);
     env.INTAKE_SYNTHETIC_TEST='0';try{assert.equal((await client()('POST','/intake/check',{token:'a'.repeat(43)}))._status,403);}finally{env.INTAKE_SYNTHETIC_TEST='1';}
     const a=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(a.ok);const hash=await U.sha256Hex('intake-v1|'+a.token);
     await db.prepare('UPDATE intake SET expires_at=?1 WHERE token_hash=?2').bind(clock-1,hash).run();assert.equal((await client()('POST','/intake/check',{token:a.token})).code,'BAD_TOKEN');
+    const g=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(g.ok);await db.prepare('UPDATE intake_groups SET expires_at=?1 WHERE id=?2').bind(clock-1,g.id).run();assert.equal((await client()('POST','/intake/check',{token:g.token})).code,'BAD_TOKEN');
   });
 
   await T('S18 security headers on API responses', async () => { const r = await admin('GET', '/auth/me'); for (const [k, v] of [['x-content-type-options', 'nosniff'], ['x-frame-options', 'DENY'], ['referrer-policy', 'no-referrer']]) assert.equal(r._h.get(k), v); assert.match(r._h.get('content-security-policy'), /default-src 'self'/); assert.match(r._h.get('strict-transport-security'), /max-age/); assert.equal(r._h.get('cache-control'), 'no-store'); });
@@ -337,12 +654,12 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
       const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok); clock += 61 * 60e3; assert.equal((await l.api('courses.list'))._status, 401, 'idle timeout'); assert.ok((await login(l, B)).ok); const t0 = clock; let denied = false; for (let i = 0; i < 20 && !denied; i++) { clock += 50 * 60e3; denied = (await l.api('courses.list'))._status === 401; if (!denied) assert.ok(clock - t0 < 12 * 3600e3, 'still valid past 12 h'); } assert.ok(denied && clock - t0 >= 12 * 3600e3 - 1, 'absolute 12 h limit enforced (elapsed ' + Math.round((clock - t0) / 60e3) + ' min)'); });
     await T('S21 recovery runbook: after a (simulated) Time Travel restore, ops/post_restore.sql revokes every session and clears the cache; users log in again; audit records the operator action', async () => {
       const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok);
-      assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);
+      assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);const restoreGroup=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(restoreGroup.ok);
       const sql = fs.readFileSync(path.join(__dirname, '..', 'cloudflare', 'free-shared-test', 'ops', 'post_restore.sql'), 'utf8').split('\n').filter(x => !/^\s*--/.test(x)).join('\n').split(';').map(x => x.trim()).filter(Boolean);
       assert.ok(sql.length >= 4); for (const st of sql) await db.prepare(st).run();
       assert.equal((await l.api('courses.list'))._status, 401, 'a session that existed before the restore must not survive it'); assert.equal((await admin.api('courses.list'))._status, 401, 'admin session too');
       const again = client(); assert.ok((await login(again, B)).ok, 'login works again after the runbook'); assert.ok((await again.api('courses.list')).ok);
-      assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');
+      assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');assert.equal((await client()('POST','/intake/check',{token:restoreGroup.token})).code,'BAD_TOKEN');
       const ev = await db.prepare("SELECT count(*) n FROM audit WHERE ev = 'operator_post_restore'").first('n'); assert.equal(ev, 1); });
     await T('S22 first deploy BEFORE the Worker secrets exist: /auth/status answers (configured:false), every other door fails closed (503), the deploy smoke test reports NOT READY (not "finished"); with the secrets it reports READY; an open data route makes it fail', async () => {
       const L = require('../scripts/cf_local_server.js'), cp = require('child_process'), smoke = u => new Promise(res => { cp.execFile(process.execPath, [path.join(__dirname, '..', 'scripts', 'cf_ci_smoke.js'), u], { encoding: 'utf8', env: Object.assign({}, process.env, { SMOKE_RETRIES: '2', SMOKE_WAIT_MS: '50' }) }, (err, stdout) => res({ status: err ? err.code : 0, stdout })); });

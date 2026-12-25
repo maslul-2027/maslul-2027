@@ -389,3 +389,67 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .ci-metric-track i{display:block;height:100%;background:var(--v6-wine);border-radius:5px}
 #view .ci-metric-row[data-available=false] .ci-cov-label span{font-size:13px;font-weight:400;color:var(--v6-secondary)}
 @media(max-width:220px){#view .ci-metric-card{padding:6px}}
+/* Authenticated draft status and explicit final-save action. */
+.be-draft-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-block:8px 12px}
+.be-draft-strip #beDraftStatus{flex:1;min-width:140px;overflow-wrap:anywhere}
+.be-draft-strip button{min-height:44px;white-space:normal}
+.period-domain-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:8px}
+.period-domain-actions button{min-height:44px;flex:1 1 130px;max-width:100%}
+.period-domain-actions span{flex:1 0 100%}
+.period-domains{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px 14px}
+.period-domains label{min-height:44px;display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--v6-line);border-radius:10px;overflow-wrap:anywhere}
+.period-domains input{width:20px;height:20px;min-height:20px;flex:0 0 auto;accent-color:var(--v6-accent,#8d213d)}
+.period-filters .be-two{min-width:0}
+#periodResult .in-table{width:100%;table-layout:fixed;overflow-wrap:anywhere}
+.period-presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.period-presets button{min-height:44px;flex:1;min-width:120px;white-space:normal}
+#periodResult .period-section{display:block;min-width:0;overflow-wrap:anywhere;padding:14px}
+#periodResult .period-section h3{font-size:16px;margin:0 0 9px}
+#periodResult .period-section>p{margin:8px 0}
+#periodResult .period-chart{max-width:520px;margin:8px auto;overflow:visible}
+#periodResult .period-line{stroke:var(--v6-wine);stroke-width:2;fill:none}
+#periodResult .period-point{fill:var(--v6-wine);stroke:white;stroke-width:1.5}
+#periodResult .period-month{font-size:9px;direction:ltr}
+#periodResult .period-detail{margin-bottom:0;min-width:0}
+
+
+/* Same-course read directory: incoming assignment always appears first and never changes entry scope. */
+#view .directory-switch{display:flex;gap:8px;flex-wrap:wrap;margin-block:0 12px}
+#view .directory-switch button{min-height:44px;flex:1;min-width:100px}
+#view .directory-group{font-size:14px;font-weight:700;color:var(--v6-ink);margin:18px 0 8px}
+#view .directory-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px}
+#view .directory-result{display:flex;flex-direction:column;align-items:start;gap:8px;min-width:0;padding:14px;overflow-wrap:anywhere}
+#view .directory-result strong{font-size:22px;color:var(--v6-ink)}
+
+/* Compact public weather below the professional overview. */
+#view .daily-hub{margin-block:12px}
+#view .daily-panel{border:1px solid var(--v6-line);border-radius:16px;background:#fff;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
+#view .daily-top{display:flex;align-items:baseline;justify-content:space-between;gap:7px;flex-wrap:wrap}
+#view .daily-top small,#view .daily-panel small{font-size:12px;color:#68727a}
+#view .daily-weather-row{display:grid;grid-template-columns:minmax(95px,1fr) minmax(0,1.4fr);gap:12px;align-items:center}
+#view .daily-weather select{min-height:44px;width:100%;margin:0}
+#view .daily-weather-value{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0;min-height:36px}
+#view .daily-temp{font-size:30px;font-variant-numeric:tabular-nums}
+@media(max-width:300px){#view .daily-weather-row{grid-template-columns:minmax(0,1fr)}}
+
+/* Entry begins with an explicit scope choice; no duplicated form or new entry permission. */
+#view .eh-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:4px 14px}
+#view .eh-type{display:flex;align-items:center;gap:12px;border:1px solid var(--v6-line);border-radius:14px;background:#fff;padding:14px;min-height:84px;text-align:start;min-width:0}
+#view .eh-type.active{border-color:#8d213d;background:#fff5f7;box-shadow:0 0 0 1px #8d213d inset}
+#view .eh-type-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;color:#8d213d;background:#f8edf0;border-radius:10px}
+#view .eh-type-text{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}
+#view .eh-type-text small{color:#68727a;font-size:12px;white-space:normal}
+#view .eh-step[hidden],#view .eh-sec[hidden]{display:none!important}
+@media(max-width:370px){#view .eh-type-grid{grid-template-columns:minmax(0,1fr)}#view .eh-type{min-height:68px}}
+
+/* Operational completion queue: narrow-screen friendly, no charts or rankings. */
+.completion-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.completion-tabs button{min-height:44px;white-space:normal}
+.completion-tabs button.active{border-color:var(--accent,#8f2436);box-shadow:inset 0 0 0 1px var(--accent,#8f2436);font-weight:700}
+.completion-row{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.completion-copy{display:grid;gap:4px;min-width:0}
+.completion-copy p{margin:0}
+.completion-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.completion-actions button{min-height:44px;max-width:100%;white-space:normal}
+#completionEvent{max-width:100%;min-width:0}
+@media(min-width:600px){.completion-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.completion-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}}

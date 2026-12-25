@@ -61,6 +61,23 @@ export function callEngine(id, em, method, args, syntheticFitnessDraft) {
     return r;
   } finally { email = ''; x.Fitness.testDraftEnabled_ = false; }
 }
+// Internal, read-only authorization for an event draft: reuse the exact canonical scope rule.
+export function entryFormScopes(id, em, cid) {
+  const x=engine(); email=em; syncUser(id,em);
+  try {
+    const ctx=x.Auth.context(); x.Records.guardCourse_(ctx,'result.create',cid);
+    const org=x.Courses.org(ctx,cid), scopes=[['course',cid],...org.departments.map(d=>['department',d.id]),...org.teams.map(t=>['team',t.id])];
+    return scopes.filter(([t,k])=>x.Mods.scopeAllowed_(ctx,cid,t,k)).map(([t,k])=>t+':'+k);
+  } catch(e) { return []; } finally { email=''; }
+}
+// Exact roster guard runs inside the same optimistic write transaction as final confirmation.
+export function entryFormRoster(id,em,cid,scopeType,scopeId) {
+  const x=engine(); email=em; syncUser(id,em);
+  try { const ctx=x.Auth.context(); x.Records.guardCourse_(ctx,'result.create',cid); const scope=x.Mods.checkScope_(cid,scopeType,scopeId);
+    if(!x.Mods.scopeAllowed_(ctx,cid,scope.scope_type,scope.scope_id))return null;
+    return x.Mods.scopeSoldiers_(ctx,cid,scope.scope_type,scope.scope_id).map(s=>s.id);
+  } catch(e) { return null; } finally { email=''; }
+}
 export const allTableNames = () => Object.keys(engine().TABLES);
 /** run fn with `mem` as the current table set (used by the start-up warm-up; nothing is persisted) */
 export function withMem(mem, fn) { engine(); cur = { mem, missing: new Set(), appends: {}, dirty: {} }; try { return fn(); } finally { cur = null; } }
@@ -88,7 +105,7 @@ export async function transaction(db, key, base, fn, opt) {
     if (res && res.abort) return { out: res.out, wrote: false, tables: Array.from(tables) }; // composed mutation failed: discard all draft writes
     const out = res && Object.prototype.hasOwnProperty.call(res, 'out') ? res.out : res, extra = res && res.extra ? res.extra(db) : [];
     const changes = opt.readOnly ? [] : diff(loaded, loaded.mem, loaded.dirty).concat(Object.keys(loaded.appends || {}).map(t => ({ t, up: loaded.appends[t].map(r => JSON.stringify(r)), del: [] })));
-    if (!changes.length && !extra.length) return { out, wrote: false, tables: Array.from(tables) };
+    if (!changes.length && !extra.length) return { out, wrote: false, tables: Array.from(tables), versions: loaded.vers };
     if (await commit(db, loaded, changes, extra)) return { out, wrote: changes.length > 0 || extra.length > 0, tables: Array.from(tables), changes: changes.map(c => c.t) };
   }
   const e = new Error('CONFLICT'); e.code = 'BUSY'; throw e;

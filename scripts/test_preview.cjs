@@ -23,3 +23,11 @@ assert.ok(manifest.icons.some(i=>fs.existsSync('preview/'+i.src.replace('./','')
 assert.ok(sw.includes('engine.js'));
 const methods=Object.values(inventory.groups).flat();assert.equal(methods.length,174);assert.equal(new Set(methods).size,174);
 console.log('PASS: native PR#10 shell, 4 tabs, one appClient data layer, 174 APIs inventoried, synthetic only, no iframe');
+
+// A sticky title is not the editable dialog body. Guard the prior evidence
+// placement regression in the generated native application; real click tests
+// in cf_owner_acceptance_browser.js verify scroll, pointer and read-back.
+assert.match(html,/h\('div', \{ class: 'dlg-body' \}, bodyNodes\)/);
+assert.match(html,/dlg\.querySelector\('form > \.dlg-body'\)/);
+assert.doesNotMatch(html,/dlg\.querySelector\('form > div:nth-of-type\(1\)'\)/);
+console.log('PASS: qualification evidence attaches to the dialog body, not sticky title');

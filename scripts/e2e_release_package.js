@@ -72,7 +72,7 @@ let n = 0; const ok = m => console.log('ok', ++n, m), errs = [];
    ok('viewer: no "+", no deep-linked edit form, and direct meeting save refused by server');
   { // #80 edit-after-save through the packaged HTTPS server, driven by clicks: admin creates a march with two missing, reopens it, corrects one, reloads; commander can only request; viewer has no edit controls
     const api = (pg, m, a) => pg.evaluate(([m, a]) => window.appClient.api(m, a), [m, a]);
-    await A.goto(ORIGIN + '/#/entry'); await A.waitForSelector('#eh_mar-g'); await A.click('#eh_mar-g'); await A.waitForSelector('#x_location'); await A.fill('#x_march_date', '2026-11-12'); await A.fill('#x_location', 'מסע-חבילה-80');
+    await A.goto(ORIGIN + '/#/entry'); await A.click('#ehTypeGroup'); await A.waitForSelector('#eh_mar-g'); await A.click('#eh_mar-g'); await A.waitForSelector('#x_location'); await A.fill('#x_march_date', '2026-11-12'); await A.fill('#x_location', 'מסע-חבילה-80');
     const bx = A.locator('#x_absent input[type=checkbox]'); await bx.nth(0).check(); await bx.nth(1).check(); await A.click('button[type=submit]'); await A.waitForSelector('#view button.card:has-text("מסע-חבילה-80")', { timeout: 10000 });
     const cid2 = await A.evaluate(() => window.__app.state.course.id); const lst = async (pg, id) => (await api(pg, 'marches.list', { courseId: cid2, opts: { marchId: id, includeRoster: true } })).data[0].roster;
     const mid2 = (await api(A, 'marches.list', { courseId: cid2 })).data.find(x => x.location === 'מסע-חבילה-80').id; const r0 = await lst(A, mid2); assert.equal(r0.filter(x => !x.present).length, 2);

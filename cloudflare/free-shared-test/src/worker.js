@@ -2,13 +2,15 @@
 // role / courseIds / userId in a request body are ignored. The REAL engine (176 routes) re-enforces role/course/team scope and MIN_GROUP on every call.
 import { authFor, AuthError, ROLES, needAdmin, CFG } from './auth.js';
 import { ensureSchema } from './schema.js';
-import { transaction, callEngine, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
+import { transaction, callEngine, entryFormRoster, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
 import { classify } from './route_table.generated.js';
 import { SEED_CHUNKS, SEED_TABLES } from './seed.generated.js';
 import { upsertSql } from './store.js';
 import { ROUTE_TABLES } from './route_tables.generated.js';
 import { warmup } from './warm.js';
 import { publicIntake, adminIntake } from './intake.js';
+import { entryDraft } from './drafts.js';
+import { publicWeather } from './weather.js';
 import { eq, sha256Hex } from './util.js';
 seedHints(ROUTE_TABLES);
 warmup();   // compile the hot engine paths during start-up, not inside the first user request (see warm.js)
@@ -82,12 +84,26 @@ async function route(request, env, now) {
   if (m === 'POST' && p === '/auth/logout') { if (ctx && !eq(request.headers.get('x-csrf-token'), ctx.csrf)) throw new AuthError('CSRF', 'אסימון CSRF חסר או שגוי.'); await auth.logout(ctx); return ok({}, { 'set-cookie': sess('', 0) }); }
   if (!ctx) throw new AuthError('UNAUTHENTICATED', 'נדרשת התחברות.');
   if (m !== 'GET' && !eq(request.headers.get('x-csrf-token'), ctx.csrf)) throw new AuthError('CSRF', 'אסימון CSRF חסר או שגוי.');
+  if(m==='GET'&&p==='/api/weather'){
+    if(env.WEATHER_PUBLIC_TEST!=='1'||env.INTAKE_SYNTHETIC_TEST!=='1')return ok({available:false,disabled:true});
+    if(Array.from(url.searchParams.keys()).some(k=>k!=='city')||url.searchParams.getAll('city').length!==1)return json(400,{ok:false,code:'INVALID',message:'בחרו עיר ציבורית מהרשימה.'});
+    const result=await publicWeather(url.searchParams.get('city'));if(result.invalid)return json(400,{ok:false,code:'INVALID',message:'בחרו עיר ציבורית מהרשימה.'});
+    return ok(result);
+  }
   if (m === 'GET' && p === '/auth/me') return ok({ userId: ctx.userId, role: ctx.role, name: ctx.name, courseIds: ctx.courseIds, unitIds: ctx.unitIds, csrf: ctx.csrf });
+  if (m === 'POST' && /^\/api\/draft\/(load|save|clear)$/.test(p)) {
+    if(env.INTAKE_SYNTHETIC_TEST !== '1') throw new AuthError('POLICY_BLOCKED','טיוטות זמינות רק בסביבת TEST סינתטית.');
+    return ok(await entryDraft(db,auth,ctx,body,p,now ? now() : Date.now()));
+  }
   // ----- application API: the REAL engine behind the session identity -----
   if (m === 'POST' && p === '/api') {
     const method = typeof body.method === 'string' ? body.method : '', args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? body.args : {};
     if (!/^[A-Za-z]+(\.[A-Za-z]+)?$/.test(method)) throw new AuthError('INVALID', 'שיטה לא תקינה.');
     const kind = classify(method), write = kind === 'write';
+    // Directory is a new, explicit synthetic commander read surface; viewer cannot opt into broader records.
+    if ((method === 'soldiers.list' && args.opts && args.opts.directory === true) || (method === 'soldiers.card' && args.directory === true)) {
+      if (env.INTAKE_SYNTHETIC_TEST !== '1' || !['admin','commander','user'].includes(ctx.role)) throw new AuthError('FORBIDDEN','אין הרשאת צפייה ברשימת הקורס.');
+    }
     if (kind === 'blocked') { await auth.audit('api_policy_blocked', { user: ctx.userId, method }).run(); throw new AuthError('POLICY_BLOCKED', 'הפעולה חסומה לפי מדיניות הבעלים (תצוגה קבוצתית בלבד / ללא הרצת מיגרציה).'); }
     if (kind !== 'read' && kind !== 'write') { await auth.audit('api_unknown_route', { user: ctx.userId, method }).run(); throw new AuthError('FORBIDDEN', 'פעולה לא מוכרת.'); }
     if (write && ctx.role === 'viewer') auth.authorize(ctx, 'write', { courseId: String(args.courseId || '') });
@@ -110,7 +126,20 @@ async function route(request, env, now) {
         if (hit) return new Response(hit.body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8', 'x-maslul-idem': 'replay' }, SEC) });
       }
     }
-    const r = await transaction(db, method, [], () => ({ out: callEngine(identOf(ctx), em, method, eargs, env.FITNESS_SYNTHETIC_DRAFT === '1') }), { readOnly: ctx.role === 'viewer' });
+    const rosterGuard=Object.prototype.hasOwnProperty.call(eargs,'expectedRoster');
+    if(rosterGuard&&(!['attendance.create','marches.create'].includes(method)||!Array.isArray(eargs.expectedRoster)||eargs.expectedRoster.length>1000||new Set(eargs.expectedRoster).size!==eargs.expectedRoster.length||eargs.expectedRoster.some(x=>typeof x!=='string'||!x||x.length>100)))throw new AuthError('INVALID','רשימת אישור משתתפים לא תקינה.');
+    const qualGuard=Object.prototype.hasOwnProperty.call(eargs,'expectedQualification');
+    const qg=eargs.expectedQualification;
+    if(qualGuard&&(method!=='qual.update'||!qg||typeof qg!=='object'||Array.isArray(qg)||Object.keys(qg).length!==2||![qg.qualificationId,qg.soldierId,eargs.courseId,eargs.id,eargs.expected_updated_at].every(v=>typeof v==='string'&&v.length>0&&v.length<=100)))throw new AuthError('INVALID','אישור שיוך הסמכה לא תקין.');
+    const r = await transaction(db, method, [], () => {
+      if(qualGuard){
+        const ident=identOf(ctx),cid=eargs.courseId, q=callEngine(ident,em,'qual.list',{courseId:cid}),s=callEngine(ident,em,'soldiers.list',{courseId:cid,opts:{}}),a=callEngine(ident,em,'qual.assignments',{courseId:cid,opts:{qualificationId:qg.qualificationId,soldierId:qg.soldierId}});
+        if(!q.ok||!s.ok||!a.ok||!q.data.some(x=>x.active&&x.id===qg.qualificationId)||!s.data.some(x=>x.active&&x.id===qg.soldierId&&x.record_status!=='cancelled')||!a.data.some(x=>!x.excluded&&x.id===eargs.id&&x.soldier_id===qg.soldierId))return {out:{ok:false,code:'CONFLICT',message:'שיוך ההסמכה או ההרשאה השתנו. לא בוצע עדכון.'},abort:true};
+      }
+      if(rosterGuard){const d=eargs.data||{}, actual=entryFormRoster(identOf(ctx),em,eargs.courseId,d.scope_type,d.scope_id), expected=new Set(eargs.expectedRoster);
+        if(!actual||actual.length!==expected.size||actual.some(x=>!expected.has(x)))return {out:{ok:false,code:'CONFLICT',message:'רשימת המשתתפים או התחולה השתנו לפני השמירה. יש לבדוק מחדש, לא נשמר אירוע.'},abort:true};}
+      return {out:callEngine(identOf(ctx), em, method, eargs, env.FITNESS_SYNTHETIC_DRAFT === '1')};
+    }, { readOnly: ctx.role === 'viewer' });
     if (ikey && r.out && r.out.ok) { const ib = JSON.stringify(r.out); if (ib.length < 90000) await db.prepare('INSERT INTO cache (k, vers, body, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (k) DO UPDATE SET vers = excluded.vers, body = excluded.body, exp = excluded.exp').bind(ikey, 'idem', ib, tn + 300000).run(); }
     if (ckey && !r.wrote && r.out && r.out.ok && r.tables.every(t => ctabs.includes(t))) { const body = JSON.stringify(r.out); if (body.length < CACHE_MAX) await db.batch([db.prepare('DELETE FROM cache WHERE exp < ?1').bind(tn), db.prepare('INSERT INTO cache (k, vers, body, exp) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (k) DO UPDATE SET vers = excluded.vers, body = excluded.body, exp = excluded.exp').bind(ckey, cvers, body, tn + CACHE_TTL)]); }
     return json(200, r.out);

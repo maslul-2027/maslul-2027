@@ -39,7 +39,7 @@
       }).catch(function () { return { ok: false, code: 'NETWORK', message: 'אין תקשורת עם השרת. נסו שוב.' }; });
     },
     /* gateway (auth/admin) calls: not part of the 174 engine routes */
-    gw: function (method, path, body) { var w = method !== 'GET' && /^\/admin\/intake\//.test(path); if(w) memo={}; return http(method, path, body, w).then(function(r){if(w)memo={};if(path==='/admin/intake/create'&&r.code==='UNKNOWN_OUTCOME')r.message='לא התקבל אישור להנפקת הקישור. רעננו את רשימת הקישורים; בטלו קישור שנוצר ללא כתובת לפני הנפקה נוספת.';return expired(r);}); },
+    gw: function (method, path, body) { var w = method !== 'GET' && /^(\/admin\/intake\/|\/api\/draft\/(save|clear)$)/.test(path); if(w) memo={}; return http(method, path, body, w).then(function(r){if(w)memo={};if(path==='/admin/intake/create'&&r.code==='UNKNOWN_OUTCOME')r.message='לא התקבל אישור להנפקת הקישור. רעננו את רשימת הקישורים; בטלו קישור שנוצר ללא כתובת לפני הנפקה נוספת.';return expired(r);}); },
     logout: function () { memo = {}; return http('POST', '/auth/logout', {}).then(function () { try { sessionStorage.clear(); } catch (e) {} location.reload(); }); },
     get role() { return ME ? ME.role : ''; }, get me() { return ME; } };
   function el(t, a, kids) { var n = document.createElement(t); Object.keys(a || {}).forEach(function (k) { if (k === 'text') n.textContent = a[k]; else if (k === 'onclick') n.onclick = a[k]; else n.setAttribute(k, a[k]); }); (kids || []).forEach(function (c) { if (c) n.append(c); }); return n; }

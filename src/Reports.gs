@@ -107,7 +107,7 @@ const Reports = {
   /** Report preview for the UI (dashboard.view; commander = own scope only because the data comes from Snapshot). */
   preview(ctx, courseId, spec) {
     spec = spec || {}; Records.guardCourse_(ctx, 'dashboard.view', courseId); ['departmentId', 'teamId', 'from', 'to'].forEach(function (k) { Soldiers.scalar_(spec[k], k); });
-    const course = Courses.mustGet_(courseId), d = Analytics.reportData(ctx, courseId, { departmentId: Util.str(spec.departmentId) || undefined, teamId: Util.str(spec.teamId) || undefined, from: Util.str(spec.from) ? Util.isoDate(spec.from, 'מתאריך') : undefined, to: Util.str(spec.to) ? Util.isoDate(spec.to, 'עד תאריך') : undefined });
+    const course = Courses.mustGet_(courseId), d = Analytics.reportData(ctx, courseId, { departmentId: Util.str(spec.departmentId) || undefined, teamId: Util.str(spec.teamId) || undefined, from: Util.str(spec.from) ? Util.isoDate(spec.from, 'מתאריך') : undefined, to: Util.str(spec.to) ? Util.isoDate(spec.to, 'עד תאריך') : undefined, periodic: spec.periodic===true, by:spec.by==='team'?'team':'department' });
     const out = Reports.analyticHtml_(d, 'דוח אנליטי — ' + course.name, ctx.email, d.generated_at); return { title: 'דוח אנליטי — ' + course.name, data: d, html: out.html, pages: out.pages };
   },
   sheetModel_(model) { return { sheets: model.tables.map(function (t) { return { name: String(t.name).replace(/[\[\]\*\?\/\\:]/g, ' ').slice(0, 31), header: t.header.map(Reports.safe_), rows: t.rows.map(function (r) { return r.map(Reports.safe_); }) }; }) }; },

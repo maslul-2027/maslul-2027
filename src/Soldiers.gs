@@ -208,9 +208,57 @@ const Soldiers = {
     return out;
   },
 
+  /** Owner 2026-12-24: same-course commander directory only. Never use this predicate for writes, bulk selectors or analytics. */
+  directoryEligible_(ctx, s) {
+    if (!s || ctx.role !== ROLES.COMMANDER || !Policy.inScope(ctx, s.course_id) ||
+        s.record_status !== RECORD_STATUS.ACTIVE || !Util.isTrue(s.active)) return false;
+    return Assignments.activeFor_(ctx.email, s.course_id).length > 0;
+  },
+
+  directory(ctx, courseId, opts) {
+    Records.guardCourse_(ctx, 'soldier.read', courseId);
+    if (ctx.role !== ROLES.COMMANDER || !Assignments.activeFor_(ctx.email, courseId).length) throw new AppError('FORBIDDEN', 'אין הרשאת צפייה ברשימת הקורס.');
+    const mine = Soldiers.visibleFn_(ctx, courseId), org = Courses.org(ctx, courseId);
+    const depNames = {}, teamNames = {};
+    org.departments.forEach(d => { depNames[d.id] = d.name; }); org.teams.forEach(t => { teamNames[t.id] = t.name; });
+    const q = Util.str(opts.q).toLowerCase();
+    return Db.where('Soldiers', s => s.course_id === courseId && s.record_status === RECORD_STATUS.ACTIVE && Util.isTrue(s.active))
+      .map(s => {
+        const own = mine(s), o = {id:s.id, full_name:s.full_name, department_id:s.department_id, team_id:s.team_id, active:true, assigned_to_me:own,
+          department_name:depNames[s.department_id]||'', team_name:teamNames[s.team_id]||''};
+        // A commander retains the existing fields for assigned soldiers; others are a deliberately narrow projection.
+        if (own) { o.personal_number=String(s.personal_number); o.pakal=s.pakal||''; }
+        return o;
+      }).filter(s => (!opts.departmentId || s.department_id === opts.departmentId) && (!opts.teamId || s.team_id === opts.teamId) &&
+        (!q || [s.full_name, s.department_name,s.team_name,s.personal_number||''].some(v=>String(v).toLowerCase().includes(q))))
+      .sort((a,b)=>Number(b.assigned_to_me)-Number(a.assigned_to_me)||String(a.full_name).localeCompare(String(b.full_name),'he'));
+  },
+
+  /** Basic and recorded professional facts only, no contact fields, notes, identifiers, equipment, free text, audit or private records. */
+  directoryCard(ctx, id) {
+    const s=Db.get('Soldiers',Util.str(id));
+    if (!Soldiers.directoryEligible_(ctx,s)) throw new AppError('NOT_FOUND','החייל לא נמצא.');
+    if (Soldiers.isVisible_(ctx,s)) return Card.build(ctx,id);
+    const cid=s.course_id, org=Courses.org(ctx,cid), course=Courses.mustGet_(cid);
+    const dep=org.departments.find(d=>d.id===s.department_id), team=org.teams.find(t=>t.id===s.team_id);
+    function last(table,dateKey,scoreKeys) {
+      const rows=Db.where(table,r=>r.course_id===cid&&r.soldier_id===s.id&&r.record_status===RECORD_STATUS.ACTIVE)
+        .sort((a,b)=>String(b[dateKey]).localeCompare(String(a[dateKey]))||String(b.created_at).localeCompare(String(a.created_at)));
+      // Latest recorded test only; never calculate or treat missing as zero.
+      if(!rows.length)return null;
+      const r=rows[0], raw=scoreKeys.map(k=>r[k]).find(v=>v!==undefined&&v!==null&&v!==''&&Number.isFinite(Number(v)));
+      return {date:Util.cellToIsoDate(r[dateKey]),score:raw===undefined?null:Number(raw)};
+    }
+    return {directory_read_only:true, soldier:{id:s.id,course_id:cid,full_name:s.full_name,department_id:s.department_id,team_id:s.team_id,active:true},
+      course:{id:cid,name:course.name,status:course.status},department_name:dep?dep.name:'',team_name:team?team.name:'',
+      professional:{navigation:last('NavigationTests','test_date',['final_score']),fitness:last('FitnessTests','test_date',['weighted_score']),
+        marksmanship:last('MarksmanshipTests','test_date',['examiner_score','ylm_score']),exam:last('TheoreticalExamAttempts','attempt_date',['score'])}};
+  },
+
   /** Registry list: compact, no sensitive personal fields. opts: q (name / personal number), departmentId, teamId, pakal, active, includeCancelled (admin). */
   list(ctx, courseId, opts) {
     opts = opts || {};
+    if (opts.directory === true && ctx.role === ROLES.COMMANDER) return Soldiers.directory(ctx,courseId,opts);
     Records.guardCourse_(ctx, 'soldier.read', courseId);
     const q = Util.str(opts.q).toLowerCase();
     const org = Courses.org(ctx, courseId);
