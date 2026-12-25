@@ -86,6 +86,11 @@ module.exports=async function ownerAcceptance(browser,admin,base,out,helpers){
     }
     const roster=ok(await api(admin,'soldiers.list',{courseId:cid}),'roster');assert.equal(roster.length,20);
     const exam=ok(await api(admin,'exams.defCreate',{courseId:cid,data:{name:'מבחן קבלה סינתטי '+stamp}}),'exam fixture').id;
+    const qualification=ok(await api(admin,'qual.define',{courseId:cid,data:{name:'הסמכה סינתטית לקבלה',completion_terms:'השלמה לצורך בדיקה סינתטית בלבד',scope_type:'course'}}),'qualification fixture').qualification.id;
+    const actType=ok(await api(admin,'acttypes.create',{courseId:cid,name:'פעילות סינתטית לקבלה'}),'attendance type fixture').id;
+    const participation={scope_type:'course',scope_id:cid,absent:groups.map(g=>({soldier_id:g.ids[0]}))};
+    const attendanceEvent=ok(await api(admin,'attendance.create',{courseId:cid,data:{...participation,request_id:'owner-cq-att-'+stamp,event_date:date,activity_type_id:actType}}),'attendance fixture').event.id;
+    const marchEvent=ok(await api(admin,'marches.create',{courseId:cid,data:{...participation,request_id:'owner-cq-march-'+stamp,march_date:date,location:'מסע בדיקה סינתטי',km_no_stretcher:1,km_stretcher:0}}),'march fixture').march.id;
     console.log('   OWNER UI: 4 anonymous submissions on one link, duplicate suppressed, 4 individually approved cards, 20 synthetic trainees');
     for(let i=0;i<groups.length;i++){
       const g=groups[i],other=groups[(i+1)%groups.length],{ctx,p}=await page('commander-'+i);
@@ -120,6 +125,37 @@ module.exports=async function ownerAcceptance(browser,admin,base,out,helpers){
       // participants may appear; a separate saved draft must survive reload.
       await route(p,'entry');await p.waitForSelector('#ehTypeGroup');
       assert.equal(await p.locator('#eh_exam-g').isVisible(),false);
+      if(i===0){
+        await p.click('#ehCompletion');
+        const cq=p.locator('[data-completion-sid]');
+        const queueIds=async()=>cq.evaluateAll(els=>els.map(el=>el.getAttribute('data-completion-sid')));
+        await p.waitForFunction(()=>document.querySelectorAll('[data-completion-sid]').length===5);
+        exactIds(await queueIds(),g.ids,'fitness completion scope');
+        for(const width of [320,390,768]){await p.setViewportSize({width,height:844});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'completion layout '+width);}
+        await p.setViewportSize({width:390,height:844});
+        await p.click('[data-completion-tab="qual"]');await p.waitForURL(/completion\/qual/);
+        await p.waitForFunction(()=>document.querySelectorAll('[data-completion-sid]').length===5);
+        exactIds(await queueIds(),g.ids,'qualification completion scope');
+        await p.locator('[data-completion-sid="'+g.ids[0]+'"]').getByRole('button',{name:'עדכון הסמכה',exact:true}).click();
+        await p.waitForSelector('#qaS');await p.selectOption('#qaS','completed');await p.fill('#qaC',date);
+        await p.locator('dialog[open]').getByRole('button',{name:'עדכון',exact:true}).click();
+        await p.waitForFunction(()=>document.querySelectorAll('[data-completion-sid]').length===4);
+        exactIds(await queueIds(),g.ids.slice(1),'completed assignment removed');
+        const assigned=ok(await api(p,'qual.assignments',{courseId:cid,opts:{qualificationId:qualification}}),'canonical qualification');
+        assert.equal(assigned.find(r=>r.soldier_id===g.ids[0]).status,'completed');
+        for(const [kind,id] of [['attendance',attendanceEvent],['marches',marchEvent]]){
+          await p.click('[data-completion-tab="'+kind+'"]');await p.waitForURL(new RegExp('completion/'+kind));
+          await p.waitForFunction(id=>Array.from(document.querySelectorAll('#completionEvent option')).some(x=>x.value===id),id);
+          await p.selectOption('#completionEvent',id);await p.waitForFunction(()=>document.querySelectorAll('[data-completion-sid]').length===1);
+          exactIds(await queueIds(),[g.ids[0]],kind+' exact scoped absence');
+          assert.match(await p.locator('#completionQueue').innerText(),/אינה קביעה שנדרשת השלמה/);
+          await p.click('#completionParticipants');await p.waitForSelector('#participantRoster');await p.locator('dialog[open]').getByRole('button',{name:'סגירה',exact:true}).click();
+          await p.locator('dialog[open]').waitFor({state:'hidden'});
+        }
+        await p.screenshot({path:path.join(out,'owner-completion-queue.png')});
+        console.log('   OWNER COMPLETION UI: scoped fitness, canonical qualification update/readback, both scoped absence queues, three widths');
+        await route(p,'entry');await p.waitForSelector('#ehTypeGroup');
+      }
       await p.click('#ehTypeGroup');await p.click('#eh_exam-g');
       await p.waitForFunction(()=>document.querySelectorAll('.be-row').length===5&&document.querySelector('#be_exam_id')&&!document.querySelector('#be_exam_id').disabled);
       exactIds(await p.locator('.be-row').evaluateAll(els=>els.map(el=>el.dataset.sid)),g.ids,'group entry membership');

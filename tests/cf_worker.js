@@ -555,6 +555,25 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     if(process.env.MASLUL_PERIOD_PDF)fs.writeFileSync(process.env.MASLUL_PERIOD_PDF,pdf);
 
   });
+  await T('COMPLETION QUEUE: attendance roll status, exact scoped absence, complementary suppression',async()=>{
+    const rows=(await admin.api('soldiers.list',{courseId:cid,opts:{active:true}})).data, own=rows.filter(s=>s.team_id===t1.id), foreign=rows.find(s=>s.team_id===t2.id);
+    assert.ok(own.length>=2&&foreign);
+    const type=(await admin.api('acttypes.list',{courseId:cid})).data.find(t=>t.active).id;
+    const created=await admin.api('attendance.create',{courseId:cid,data:{request_id:'cq-att-'+stamp,event_date:'2091-11-14',activity_type_id:type,scope_type:'course',scope_id:cid,absent:[{soldier_id:own[0].id},{soldier_id:own[1].id},{soldier_id:foreign.id}]}});
+    assert.ok(created.ok,JSON.stringify(created));const eventId=created.data.event.id;
+    const roll=async(who)=>(await who.api('attendance.roll',{courseId:cid,eventId})).data;
+    const r=(await roll(admin)).find(x=>x.soldier_id===own[1].id);assert.equal(r.record_status,'active');assert.equal(r.present,false);
+    assert.ok((await admin.api('record.cancel',{table:'AttendanceRecords',id:r.id,reason:'Synthetic regression'})).ok);
+    assert.equal((await roll(admin)).find(x=>x.id===r.id).record_status,'cancelled');
+    assert.deepEqual((await roll(A.c)).filter(x=>x.present===false).map(x=>x.soldier_id),[own[0].id]);
+    assert.ok((await roll(A.c)).every(x=>x.record_status==='active'&&own.some(s=>s.id===x.soldier_id)));
+    const vm=require('vm'),ctx=vm.createContext({window:{}});vm.runInContext(fs.readFileSync(path.join(__dirname,'../native/entry.js'),'utf8'),ctx);
+    const proj=c=>JSON.parse(JSON.stringify(ctx.completionGroupCounts(c)));
+    assert.deepEqual(proj({soldiers:4,complete:0,incomplete:4}),{total:'—',complete:'—',incomplete:'—'});
+    assert.deepEqual(proj({soldiers:10,complete:9,incomplete:1}),{total:10,complete:'—',incomplete:'—'});
+    assert.deepEqual(proj({soldiers:10,complete:5,incomplete:5}),{total:10,complete:5,incomplete:5});
+    assert.deepEqual(proj({soldiers:5,complete:0,incomplete:5}),{total:5,complete:0,incomplete:5});
+  });
   await T('PERIOD PARTICIPATION: exact attendance/march results, missing month, small/foreign groups and complementary suppression',async()=>{
     const roster=(await admin.api('soldiers.list',{courseId:cid})).data.filter(x=>x.active&&x.record_status!=='cancelled'),mine=roster.filter(x=>x.team_id===t1.id),types=await admin.api('acttypes.list',{courseId:cid});assert.ok(types.ok&&mine.length>=5&&roster.length>=10);const type=types.data.find(t=>t.active).id, unitCounts=new Map();
     roster.forEach(s=>{if(s.team_id)unitCounts.set(s.team_id,(unitCounts.get(s.team_id)||0)+1);});assert.ok([...unitCounts.values()].every(n=>n>=5)&&unitCounts.size>=3,'synthetic baseline has three or more eligible teams');

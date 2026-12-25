@@ -441,3 +441,15 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .eh-type-text small{color:#68727a;font-size:12px;white-space:normal}
 #view .eh-step[hidden],#view .eh-sec[hidden]{display:none!important}
 @media(max-width:370px){#view .eh-type-grid{grid-template-columns:minmax(0,1fr)}#view .eh-type{min-height:68px}}
+
+/* Operational completion queue: narrow-screen friendly, no charts or rankings. */
+.completion-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.completion-tabs button{min-height:44px;white-space:normal}
+.completion-tabs button.active{border-color:var(--accent,#8f2436);box-shadow:inset 0 0 0 1px var(--accent,#8f2436);font-weight:700}
+.completion-row{display:grid;gap:8px;min-width:0;overflow-wrap:anywhere}
+.completion-copy{display:grid;gap:4px;min-width:0}
+.completion-copy p{margin:0}
+.completion-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.completion-actions button{min-height:44px;max-width:100%;white-space:normal}
+#completionEvent{max-width:100%;min-width:0}
+@media(min-width:600px){.completion-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.completion-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
