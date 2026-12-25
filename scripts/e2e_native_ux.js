@@ -52,7 +52,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     const category=p.locator('#moreDashboard .in-chip').nth(1);
     await category.click();assert.equal(await category.getAttribute('aria-pressed'),'true');
     assert.equal(await p.evaluate(()=>location.hash),'#/more');
-    await p.click('#moreDashboard #ciChip_all');
+    await p.selectOption('#moreDashboard #ciDomainSelect','all');
     await p.click('#moreToolsJump');
     assert.ok(await p.locator('#moreTools').isVisible());
     assert.ok(await p.locator('.more-groups .more-item').count()>0);
