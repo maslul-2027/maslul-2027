@@ -12,6 +12,7 @@ on:
       - 'scripts/cf_*.js'
       - 'scripts/ci_cf_workerd.sh'
       - 'scripts/e2e_cf_browser.js'
+      - 'scripts/e2e_visual_profiles.js'
       - 'scripts/e2e_cf_motion.js'
       - 'scripts/e2e_cf_bulk.js'
       - 'scripts/e2e_cf_resume.js'
@@ -42,6 +43,7 @@ jobs:
       - run: node scripts/build_cf_worker.js
       - run: node scripts/build_native_app.js --cf
       - run: node tests/cf_static.js
+      - run: node tests/cf_visual_profiles.js
       - run: node scripts/cf_route_survey.js
       - run: node tests/cf_worker.js
       - run: node scripts/cf_cpu_bench.js | tee cf_cpu_bench.txt
@@ -91,6 +93,8 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
         run: |
           set -e
+          node scripts/build_native_app.js
+          node scripts/e2e_visual_profiles.js
           node scripts/e2e_cf_resume.js
           node scripts/qa_domain_workflows.js
           node scripts/qa_export_flow.js artifacts/qa_export

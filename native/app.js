@@ -222,29 +222,15 @@
     input.addEventListener('keydown',function(e){if(e.key==='Escape'){input.value='';run();}else if(e.key==='Enter'&&found.length===1){e.preventDefault();openAction(found[0]);}});
     return h('div',{class:'v7-action-finder'},[h('label',{for:'v7ActionSearch',text:'מה תרצו לעשות?'}),h('div',{class:'v7-action-field'},[uiIcon('search'),input]),shortcuts,results]);
   }
-  // Public weather only; no geolocation or personal data sent to the weather provider.
-  var weatherCity='telaviv';
   function dailyHub(){
-    var text=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long'}).format(new Date());
-    var wstatus=h('div',{class:'daily-weather-value',id:'dailyWeather',role:'status',text:'טוען מזג אוויר…'}), wmeta=h('small',{class:'muted',id:'dailyWeatherMeta'}), cities=[['telaviv','תל אביב'],['jerusalem','ירושלים'],['haifa','חיפה'],['beersheva','באר שבע']];
-    var sel=h('select',{id:'dailyWeatherCity','aria-label':'עיר ציבורית למזג אוויר'},cities.map(function(x){return h('option',{value:x[0],text:x[1]});}));sel.value=weatherCity;
-    var serial=0;
-    function description(code,day){if(code===0)return day?'בהיר':'לילה בהיר';if(code<=3)return 'מעונן חלקית';if(code<=48)return 'ערפל';if(code<=67)return 'גשם';if(code<=77)return 'שלג';if(code<=86)return 'ממטרים';if(code>=95)return 'סופות רעמים';return 'תנאי מזג אוויר משתנים';}
-    function loadWeather(){
-      var turn=++serial;weatherCity=sel.value;wstatus.textContent='טוען מזג אוויר…';wmeta.textContent='';
-      if(!C.cf){wstatus.textContent='לא מחובר בסביבת ההדגמה';return;}
-      C.gw('GET','/api/weather?city='+encodeURIComponent(sel.value)).then(function(r){
-        if(turn!==serial||!wstatus.isConnected)return;
-        if(!r.ok||!r.available){wstatus.textContent=r.disabled?'טרם חובר מקור מזג אוויר':'מזג האוויר אינו זמין כעת';wmeta.textContent='אין תצוגת נתון לא מאומת.';return;}
-        wstatus.replaceChildren(h('strong',{class:'daily-temp',text:r.temperature+'°'}),h('span',{text:description(r.code,r.isDay)}));
-        wmeta.textContent='Open-Meteo · נתוני מודל '+r.modelTime.replace('T',' ') +(r.stale?' · עדכון קודם':'');
-      });
-    }
-    sel.addEventListener('change',loadWeather);
-    var block=h('section',{class:'daily-hub daily-panel daily-weather','aria-label':'תאריך ומזג אוויר'},[
-      h('div',{class:'daily-top'},[h('strong',{text:'מזג האוויר היום'}),h('small',{text:text})]),
-      h('div',{class:'daily-weather-row'},[sel,wstatus]),wmeta
-    ]);setTimeout(function(){if(block.isConnected)loadWeather();},0);return block;
+    var date=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',day:'numeric',month:'long'}).format(new Date());
+    return h('section',{class:'daily-hub daily-panel daily-work','aria-label':'מוקד עבודה יומי'},[
+      h('div',{class:'daily-top'},[h('strong',{text:'מוקד עבודה'}),h('small',{text:date})]),
+      h('div',{class:'daily-work-grid'},[
+        completionAllowed()?h('button',{type:'button',class:'daily-work-link',onclick:function(){go('completion');}},[uiIcon('entry'),h('b',{text:'השלמות פתוחות'})]):null,
+        h('button',{type:'button',class:'daily-work-link',onclick:function(){go('insight/period');}},[uiIcon('insight'),h('b',{text:'דוח תקופתי'})])
+      ].filter(Boolean))
+    ]);
   }
   function Home() {
     /* V3: scope-aware professional cockpit. Never invent metrics or send soldier
@@ -475,7 +461,7 @@
         var p=c.professional||{}, inf=h('div',{class:'directory-results'},[['כש״ג — תוצאה אחרונה',p.fitness],['ניווט — תוצאה אחרונה',p.navigation],['קליעה — תוצאה אחרונה',p.marksmanship],['מבחן עיוני — מועד אחרון',p.exam]].map(function(x){var v=x[1];return h('div',{class:'card directory-result'},[h('span',{text:x[0]}),h('strong',{text:!v?'אין תוצאה':v.score===null?'חסרה תוצאה':String(v.score)}),h('small',{class:'muted',text:v&&v.date?inDate(v.date):'טרם הוזן דיווח'})]);}));
         mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לרשימה',onclick:function(){go('soldiers');}}),h('div',{class:'shero',id:'sHero'},[avatar(s.full_name,s.id,true),h('div',{class:'shero-t'},[h('h2',{text:s.full_name}),h('p',{text:[c.department_name,c.team_name].filter(Boolean).join(' · ')})]),status('צפייה בלבד')]),h('p',{class:'notice',id:'directoryReadOnly',text:'חניך בקורס שאינו בשיוך שלך. מוצגות תוצאות אחרונות שנרשמו; הזנה ופרטים פרטיים אינם זמינים כאן.'}),sectionHead('מצב מקצועי','תוצאות שהוזנו, ללא דירוג אישי'),inf],s.full_name);return;
       }
-      var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['פק״ל', s.pakal || '—'], ['תאריך גיוס', s.enlistment_date || '—']].forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
+      var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['פק״ל', s.pakal || '—'], ['תאריך גיוס', s.enlistment_date || '—']].concat(isAdmin() ? [['שליש סוציומטרי',s.sociometric_third || '—']] : []).forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
       var btns = h('div', { class: 'btns' });
       if (isAdmin()) {
       btns.append(h('button', { class: 'primary', type: 'button', disabled: cancelled, text: 'עריכה', onclick: function () { SoldierForm(s); } }));
@@ -551,7 +537,8 @@
     var dep = h('select', { id: 'fDep' }, ((S.org || {}).departments || []).map(function (d) { return h('option', { value: d.id, text: d.name.replace(/\s*\(זמני\)/, '') }); })), team = h('select', { id: 'fTeam' });
     function teams() { team.replaceChildren.apply(team, (S.org.teams || []).filter(function (t) { return t.department_id === dep.value; }).map(function (t) { return h('option', { value: t.id, text: t.name.replace(/\s*\(זמני\)/, '') }); })); } dep.addEventListener('change', teams); teams();
     var fN = field('שם מלא', name), fP = field('מספר אישי', pn, 'ספרות בלבד, עד 12'), fG = field('מגדר', gender);
-    f.append(fN, fP, h('div', { class: 'row2' }, [fG, field('פק״ל', pakal)]));
+    var enlist=h('input',{id:'fEnlist',type:'date',value:s?s.enlistment_date||'':''}), third=h('input',{id:'fThird',value:s?s.sociometric_third||'':'',maxlength:'20'});
+    f.append(fN, fP, h('div', { class: 'row2' }, [fG, field('פק״ל', pakal)]), h('div',{class:'row2'},[field('תאריך גיוס',enlist),field('שליש סוציומטרי',third)]));
     if (!edit) f.append(h('div', { class: 'row2' }, [field('מחלקה', dep), field('צוות', team)])); else f.append(field('סיבת העריכה', reason, 'חובה'));
     var save = h('button', { class: 'primary', type: 'submit', text: 'שמירה' }), cancel = h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { edit ? go('soldier/' + s.id) : go('soldiers'); } });
     f.append(msg, h('div', { class: 'btns' }, [save, cancel]));
@@ -559,8 +546,8 @@
       e.preventDefault(); clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false;
       if (!name.value.trim()) { fieldErr(fN, 'שם מלא הוא שדה חובה.'); bad = true; } if (!/^\d{1,12}$/.test(pn.value.trim())) { fieldErr(fP, 'מספר אישי: ספרות בלבד (עד 12).'); bad = true; }
       if (edit && !reason.value.trim()) { fieldErr(reason.parentNode, 'יש לציין סיבה.'); bad = true; } if (bad) return; busy(save, true, 'שמירה');
-      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, pakal: pakal.value.trim() }, p;
-      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender', 'pakal'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
+      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, pakal: pakal.value.trim(), enlistment_date:enlist.value, sociometric_third:third.value.trim() }, p;
+      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender', 'pakal','enlistment_date','sociometric_third'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
       else { data.department_id = dep.value; data.team_id = team.value; p = api('soldiers.create', { courseId: S.course.id, data: data }); }
       p.then(function (r) { busy(save, false, 'שמירה'); if (!r.ok) { msg.textContent = msgOf(r) + (r.code === 'CONFLICT' ? ' (חזרו לכרטיס לרענון)' : ''); msg.className = 'msg err'; return; } cache.soldiers = null; toast(edit ? 'נשמר' : 'החניך נוסף'); go('soldier/' + (r.data.id || s.id)); });
     });

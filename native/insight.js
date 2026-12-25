@@ -306,6 +306,24 @@
   var CI_COVER_LABELS = { navigation: 'ניווט', fitness: 'כש״ג', marksmanship: 'קליעה', exams: 'מבחנים עיוניים', attendance: 'נוכחות', readiness: 'כשירות' };
   function ciNumber(v) { return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : null; }
   function ciScore(x) { return x && !x.suppressed ? ciNumber(x.by_results) : null; }
+  function ciCourseProfiles(o) {
+    if (!o || o.suppressed || !Number.isInteger(o.soldiers) || o.soldiers < IN_MIN_N) o={};
+    function score(x){return x&&!x.suppressed?ciNumber(x.mean):null;}
+    var exams=o.exams&&o.exams.exams||[], means=exams.map(function(e){return e&&!e.suppressed?ciNumber(e.mean_effective):null;});
+    var exam=means.length&&means.every(function(v){return v!==null;})?ciNumber(inMean(means)):null, ad=o.attendance_domains||{};
+    return { strengths:[['מבחנים',exam],['כש״ג',score(o.fitness)],['קליעה רגילה',score(o.marksmanship&&o.marksmanship.regular)],['ניווט',score(o.navigation)]],
+      attendance:[['מבחנים',ciNumber(ad.exams)],['כש״ג',ciNumber(ad.fitness)],['קליעה',ciNumber(ad.shooting)],['ניווט',ciNumber(ad.navigation)],['מסעות',ciNumber(ad.marches)],['שיעורים',ciNumber(ad.lessons)]] };
+  }
+  function ciRadar(title, axes, id, note, percent){
+    var n=axes.length,cx=150,cy=122,r=84,coordinates=function(i,v){var a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];};
+    function points(v){return axes.map(function(_,i){return coordinates(i,v).join(',');}).join(' ');}
+    var graph=sv('svg',{viewBox:'0 0 300 244',class:'ci-radar',role:'img','aria-label':title+' — '+axes.map(function(x){return x[0]+': '+(x[1]===null?'לא זמין':x[1]+(percent?'%':''));}).join(', ')});
+    [25,50,75,100].forEach(function(v){graph.append(sv('polygon',{points:points(v),class:'ci-radar-grid'}));});
+    axes.forEach(function(x,i){var edge=coordinates(i,100);graph.append(sv('line',{x1:cx,y1:cy,x2:edge[0],y2:edge[1],class:'ci-radar-grid'}));});
+    if(axes.every(function(x){return x[1]!==null;}))graph.append(sv('polygon',{points:axes.map(function(x,i){return coordinates(i,x[1]).join(',');}).join(' '),class:'ci-radar-fill'}));
+    axes.forEach(function(x,i){var p=coordinates(i,x[1]===null?100:x[1]),l=coordinates(i,139),t=sv('text',{x:l[0],y:l[1]+4,'text-anchor':'middle',class:'ci-radar-label'});t.textContent=x[0];graph.append(t);if(x[1]!==null)graph.append(sv('circle',{cx:p[0],cy:p[1],r:4,class:'ci-radar-dot'}));});
+    return h('section',{class:'ci-visual-block ci-radar-card',id:id},[h('h2',{text:title}),graph,h('div',{class:'ci-radar-values'},axes.map(function(x){return h('div',{class:'ci-radar-value'},[h('span',{text:x[0]}),h('strong',{text:x[1]===null?'—':x[1]+(percent?'%':'')})]);})),h('p',{class:'muted',text:note+' · מקף: אין נתון זמין או שהוא מוגן מטעמי פרטיות.'})]);
+  }
   function ciProfiles(body, rows) {
     var groups = rows.filter(function (r) { return Number.isInteger(r[1]) && r[1] >= IN_MIN_N; });
     if (!groups.length) { body.append(emptyBox('אין מספיק נתונים להשוואת מחלקות.')); return; }
@@ -374,7 +392,7 @@
     if (fc && fc.counts && fcp && /^\d+$/.test(fcp.i) && fc.counts.incomplete >= IN_MIN_N) att.push({ text: fc.counts.incomplete + ' חניכים עם נתוני כש״ג חסרים', go: 'd/fitness' });
     var cs = ng && (ng.course || (ng.data && ng.data.course)); if (cs && Number.isInteger(cs.soldiers) && Number.isInteger(cs.soldiers_with_results) && (cs.soldiers_with_results === 0 || cs.soldiers_with_results >= IN_MIN_N) && cs.soldiers - cs.soldiers_with_results >= IN_MIN_N) att.push({ text: (cs.soldiers - cs.soldiers_with_results) + ' חניכים ללא תוצאת ניווט כלל', go: 'd/nav' });
     var overview = g('dash.overview') || {}, soldiers = overview.active_soldiers;
-    return { v: 1, version: 'insight-2', generatedAt: ctx.now || new Date().toISOString(), course: ctx.course || '', soldiers: (soldiers === undefined || (typeof soldiers === 'number' && soldiers < IN_MIN_N)) ? null : soldiers, sections: S_, sectionCount: Array.from(new Set(S_.map(function(s){ return s.key; }))).length, comparison: ciComparison(g('dash.groups')), coverage: ciCoverage(overview.completeness), insights: ins.map(function (x) { return { title: x.title, text: x.text, n: x.n, window: x.window, source: (x.source || []).join(', '), caveat: x.caveat }; }), attention: att, failed: Object.keys(R).filter(function (k) { return !R[k].ok; }) };
+    return { v: 1, version: 'insight-2', generatedAt: ctx.now || new Date().toISOString(), course: ctx.course || '', soldiers: (soldiers === undefined || (typeof soldiers === 'number' && soldiers < IN_MIN_N)) ? null : soldiers, sections: S_, sectionCount: Array.from(new Set(S_.map(function(s){ return s.key; }))).length, profiles: ciCourseProfiles(overview), comparison: ciComparison(g('dash.groups')), coverage: ciCoverage(overview.completeness), insights: ins.map(function (x) { return { title: x.title, text: x.text, n: x.n, window: x.window, source: (x.source || []).join(', '), caveat: x.caveat }; }), attention: att, failed: Object.keys(R).filter(function (k) { return !R[k].ok; }) };
   }
   var CI_ROUTES = ['nav.summary', 'nav.groups', 'fitness.summary', 'fitness.completion', 'mk.summary', 'exams.summary', 'attendance.summary', 'marches.summary', 'readiness.summary', 'alerts.counts', 'analytics.insights', 'dash.overview', 'dash.groups'];
   function inCourseLoad() {
@@ -386,7 +404,7 @@
     d.header('תמונת מצב קורס' + (cat === 'all' ? '' : ' — ' + lbl), (m.course || 'קורס') + ' · ' + inDate(m.generatedAt), ['נוצר: ' + String(m.generatedAt).slice(0, 16).replace('T', ' ') + ' (UTC) · גרסת שיטה ' + m.version + ' · מקורות: סיכומים קבוצתיים מוגנים של המערכת', 'ספירות קטנות מ-' + IN_MIN_N + ' מוסתרות · ללא שמות חניכים']);
     d.kpis([{ label: 'חניכים פעילים', value: m.soldiers === null ? '—' : String(m.soldiers), note: 'בהיקף ההרשאה' }, { label: 'תחומים שנקראו', value: String(m.sectionCount), note: 'מתוך 7' }, { label: 'דורש טיפול', value: String(m.attention.length), note: m.attention.length ? 'ראו שורה תחתונה' : 'אין פריטים', accent: m.attention.length ? R : T }, { label: 'תובנות מגמה', value: String(m.insights.length), note: 'תיאוריות, עם הסתייגויות' }]);
     if (cat === 'all') {
-      d.h2('שורה תחתונה'); d.bullets(ciSummary(m));
+      d.h2('פרופיל הישגים'); d.table(['תחום','ממוצע מתוך 100'],m.profiles.strengths.map(function(x){return [x[0],ciCell(x[1])];})); d.h2('נוכחות לפי תחום'); d.table(['תחום','אחוז נוכחים'],m.profiles.attendance.map(function(x){return [x[0],x[1]===null?'—':x[1]+'%'];})); d.h2('שורה תחתונה'); d.bullets(ciSummary(m));
       if (m.comparison.length) { d.h2('השוואת מחלקות'); d.table(CI_COMPARE_HEAD, m.comparison.map(function(r){ return r.map(ciCell); })); d.p('ממוצעים לפי תוצאות שנרשמו, לא דירוג. נוכחות באחוזים; מקף מציין נתון חסר או מוסתר.', { size: 8.5, color: RK.colors.GREY }); }
       if (m.coverage.length) { d.h2('כיסוי נתונים'); d.hbars({ title: 'שיעור החניכים עם רשומה בתחום', note: 'רשומה קיימת אינה בהכרח ציון מלא.', max: 100, rows: m.coverage.map(function(x){ return { label:x.label, value:x.pct, text:x.pct === null ? '—' : x.pct + '%', color:[0.55,0.13,0.24] }; }) }); d.table(['תחום','חניכים עם רשומה','כיסוי'], m.coverage.map(function(x){ return [x.label,x.text,x.pct === null ? '—' : x.pct + '%']; })); }
     }
@@ -401,6 +419,8 @@
   function inCourseXlsx(m, cat) {
     var secs = inCoursePick(m, cat), sh = [{ name: 'סיכום', header: ['פריט', 'ערך'], rows: [['קורס', m.course], ['חניכים פעילים', m.soldiers === null ? '' : m.soldiers], ['נוצר (UTC)', m.generatedAt], ['גרסה', m.version], ['כלל הסתרה', 'ספירה קטנה מ-' + IN_MIN_N + ' אינה מוצגת']] }];
     if (cat === 'all') {
+      sh.push({name:'פרופיל הישגים',header:['תחום','ממוצע מתוך 100'],rows:m.profiles.strengths.map(function(x){return [x[0],x[1]===null?'':x[1]];})});
+      sh.push({name:'נוכחות לפי תחום',header:['תחום','אחוז נוכחים'],rows:m.profiles.attendance.map(function(x){return [x[0],x[1]===null?'':x[1]];})});
       sh.push({ name: 'שורה תחתונה', header: ['ממצא'], rows: ciSummary(m).map(function(x){ return [x]; }) });
       sh.push({ name: 'השוואת מחלקות', header: CI_COMPARE_HEAD, rows: m.comparison.map(function(r){ return r.map(function(v){ return v === null ? '' : v; }); }) });
       sh.push({ name: 'כיסוי נתונים', header: ['תחום','חניכים עם רשומה','אחוז כיסוי'], rows: m.coverage.map(function(x){ return [x.label,x.text,x.pct === null ? '' : x.pct]; }) });
@@ -507,7 +527,13 @@
       if (!body.isConnected || !S.course || S.course.id !== courseId) return;
       body.replaceChildren(); var m = model; window.__insight.course = m;
       body.append(h('p', { class: 'muted', id: 'ciStamp', text: 'נקרא מהשרת ' + new Date(m.generatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · סיכומים קבוצתיים מוגנים (N≥' + IN_MIN_N + ') · ' + (m.course || '') }));
-      var chips = h('div', { class: 'in-chips', role: 'group', 'aria-label': 'סינון לפי תחום' }, CI_CATS.map(function (c) { return h('button', { class: 'in-chip', type: 'button', id: 'ciChip_' + c[0], 'aria-pressed': c[0] === cat ? 'true' : 'false', text: c[1], onclick: function () { cat = c[0]; if (!embedded) { try { history.replaceState(history.state, '', '#/insight/course' + (cat === 'all' ? '' : '/' + cat)); } catch (e) {} } paint(); } }); })); body.append(chips,h('button',{type:'button',class:'secondary',id:'ciPeriod',text:'דוח לפי טווח תאריכים',onclick:function(){go('insight/period');}}));
+      if(cat==='all') body.append(h('div',{class:'ci-radar-grid-wrap'},[
+        ciRadar('פרופיל הישגים',m.profiles.strengths,'ciStrengthRadar','ממוצעי ציונים בסולם 0–100; מבחנים: ממוצע שווה של ממוצעי המבחנים. קליעה: רגילה בלבד. אין ציון משוקלל',false),
+        ciRadar('תמונת נוכחות לפי תחום',m.profiles.attendance,'ciAttendanceRadar','אחוז נוכחים מתוך רישומי נוכחות מפורשים; מסעות מתוך רישומי השתתפות',true)
+      ]));
+      var select=h('select',{id:'ciDomainSelect','aria-label':'בחירת תחום לתובנות'},CI_CATS.map(function(c){return h('option',{value:c[0],text:c[1]});}));
+      select.value=cat;select.addEventListener('change',function(){cat=select.value;if(!embedded){try{history.replaceState(history.state,'','#/insight/course'+(cat==='all'?'':'/'+cat));}catch(e){}}paint();});
+      body.append(h('div',{class:'ci-controls'},[field('פירוט לפי תחום',select),h('button',{type:'button',class:'secondary',id:'ciPeriod',text:'דוח לפי טווח תאריכים',onclick:function(){go('insight/period');}})]));
       body.append(h('div', { class: 'in-kpis' }, [kpi('חניכים פעילים', m.soldiers === null ? '—' : String(m.soldiers), 'בהיקף ההרשאה', 'ciK1'), kpi('תחומים שנקראו', String(m.sectionCount), 'מתוך 7', 'ciK2'), kpi('דורש טיפול', String(m.attention.length), m.attention.length ? 'ראו למטה' : 'אין פריטים', 'ciK3', m.attention.length ? 'neg' : ''), kpi('תובנות מגמה', String(m.insights.length), 'תיאוריות', 'ciK4')]));
       var act = h('div', { class: 'btns in-act' }); if (isAdmin()) act.append(h('button', { class: 'primary', type: 'button', id: 'ciPdf', text: 'יצירת דוח PDF', onclick: function () { inCourseFile(m, cat, 'pdf'); } }), h('button', { class: 'secondary', type: 'button', id: 'ciXlsx', text: 'ייצוא נתונים (Excel)', onclick: function () { inCourseFile(m, cat, 'xlsx'); } })); else act.append(h('p', { class: 'muted', id: 'ciNoExport', text: 'כפתורי ההורדה מוצגים למנהל בלבד (הסתרה בממשק; הקריאות מוגבלות בשרת להיקף ההרשאה).' }));
       act.append(h('button', { class: 'secondary', type: 'button', id: 'ciRefresh', text: 'רענון', onclick: load }));
@@ -576,4 +602,4 @@
       box.append(h('p', { class: 'muted', id: 'progStamp', text: 'נקרא מהשרת ' + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · מקור: nav.list של החניך (בהיקף ההרשאה)' }), h('p', { class: 'muted', text: 'תיאור עובדתי בלבד — אין ציון אישי מחושב, דירוג או חיזוי.' }));
     });
   }
-  window.__insight = { periodModel:periodModel, periodPdf:periodPdf, periodSeries:periodSeries, courseModel: inCourseModel, coursePdf: inCoursePdf, courseXlsx: inCourseXlsx, build: inBuildModel, pdf: inNavPdf, xlsx: inNavXlsx, load: inLoad, min: IN_MIN_N, model: null };
+  window.__insight = { periodModel:periodModel, periodPdf:periodPdf, periodSeries:periodSeries, courseProfiles:ciCourseProfiles, courseModel: inCourseModel, coursePdf: inCoursePdf, courseXlsx: inCourseXlsx, build: inBuildModel, pdf: inNavPdf, xlsx: inNavXlsx, load: inLoad, min: IN_MIN_N, model: null };

@@ -44,7 +44,8 @@
     };
     function kindButton(kind,id,title,sub,icon,available){return h('button',{class:'eh-type',id:id,type:'button',disabled:!available,'aria-pressed':'false',onclick:function(){choose(kind);}},[h('span',{class:'eh-type-icon','aria-hidden':'true'},[uiIcon(icon)]),h('span',{class:'eh-type-text'},[h('strong',{text:title}),h('small',{text:sub})])]);}
     var gb=kindButton('g','ehTypeGroup','קבוצתית','אירוע או תוצאות למספר חניכים','people',g.length),pb=kindButton('p','ehTypePersonal','אישית','חניך אחד או תיקון השתתפות','entry',p.length);
-    var types=h('div',{class:'eh-type-grid',role:'group','aria-label':'סוג הזנה'},[gb,pb]);
+    function destination(id,title,sub,icon,route){return h('button',{class:'eh-type',id:id,type:'button',onclick:function(){go(route);}},[h('span',{class:'eh-type-icon','aria-hidden':'true'},[uiIcon(icon)]),h('span',{class:'eh-type-text'},[h('strong',{text:title}),h('small',{text:sub})])]);}
+    var types=h('div',{class:'eh-type-grid eh-four',role:'group','aria-label':'פעולות הזנה'},[gb,pb,completionAllowed()?destination('ehCompletion','השלמות','בדיקת נתונים חסרים','entry','completion'):null,destination('ehMore','תובנות','תרשימים ודוחות','insight','more')].filter(Boolean));
     var recWrap=h('section',{'aria-labelledby':'ehRecH',class:'eh-sec',hidden:true},[h('h2',{id:'ehRecH',class:'eh-h',text:'נפתחו לאחרונה'}),h('div',{class:'eh-chips',id:'ehRecentList'})]);
     nodes.push(types,searchWrap,recWrap,groups.g,groups.p);
     function choose(kind){
@@ -64,7 +65,6 @@
       recWrap.hidden=!chosen||!!words.length||!recWrap.querySelector('[data-recent]');
     }
     search.addEventListener('input',paint);
-    nodes.push(h('div', { class: 'btns' }, [completionAllowed() ? h('button', { class: 'secondary', type: 'button', id: 'ehCompletion', text: 'רשימת השלמות', onclick: function () { go('completion'); } }) : null, h('button', { class: 'secondary', type: 'button', id: 'ehMore', text: 'לתובנות, לדוחות ולטופס הקליטה', onclick: function () { go('more'); } })]));
     mount('entry', nodes, 'הזנה');
   }
   window.EntryHub = EntryHub;
