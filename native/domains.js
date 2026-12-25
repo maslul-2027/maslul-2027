@@ -408,7 +408,7 @@
         body.append(field('סטטוס', st), field('תאריך השלמה', cd), field('הערה', nt), field('סיבה (לא חובה)', rs));
         var d = dialog((a.soldier_name || '') + ' · ' + a.qualification_name, [body], function (msg) { var patch = { status: st.value, notes: nt.value }; if (cd.value) patch.completion_date = cd.value; return api('qual.update', { id: a.id, patch: patch, expected_updated_at: a.updated_at, reason: rs.value.trim() }).then(function (z) { if (!z.ok) { msg.textContent = msgOf(z) + (z.code === 'CONFLICT' ? ' (רעננו את המסך)' : ''); msg.className = 'msg err'; return false; } toast('עודכן'); reloadCur(); }); }, 'עדכון');
         body.append(h('div', { class: 'btns' }, [reasonAct('בקשת פטור', 'בקשת פטור', 'secondary', function (_d, r) { return api('qual.requestExclusion', { id: a.id, reason: r }); })]));
-        if (isAdmin() && a.exclusion_status === 'requested') { var dc = h('select', { id: 'qeD' }, [h('option', { value: 'approve', text: 'אישור פטור' }), h('option', { value: 'reject', text: 'דחיית פטור' })]), en = h('input', { id: 'qeN' }); body.append(field('החלטה בבקשת פטור', dc), field('הערת החלטה', en), h('button', { class: 'secondary', type: 'button', id: 'qeGo', text: 'שמירת החלטה', onclick: function () { api('qual.reviewExclusion', { id: a.id, decision: dc.value, note: en.value }).then(function (z) { if (!z.ok) toast(msgOf(z), 'err'); else { toast('נשמר'); d.close(); reloadCur(); } }); } })); } } });
+        if (isAdmin() && a.exclusion_status === 'requested') { var dc = h('select', { id: 'qeD' }, [h('option', { value: 'approve', text: 'אישור פטור' }), h('option', { value: 'reject', text: 'דחיית פטור' })]), en = h('input', { id: 'qeN' }); body.append(field('החלטה בבקשת פטור', dc), field('הערת החלטה', en), h('button', { class: 'secondary', type: 'button', id: 'qeGo', text: 'שמירת החלטה', onclick: function () { api('qual.reviewExclusion', { id: a.id, decision: dc.value, note: en.value }).then(function (z) { if (!z.ok) toast(msgOf(z), 'err'); else { toast('נשמר'); d.close(); reloadCur(); } }); } })); } return d; } });
     q.lists.push({ h: 'סיכום הסמכות (קבוצתי)', m: 'qual.summary', a: CID, view: function (d, box) { var rows = Array.isArray(d) ? d : (d.items || []); if (!rows.length) { box.append(emptyBox('אין הסמכות להצגה.')); return; } rows.forEach(function (r) { kv(box, [[r.name, r.assigned < 5 ? 'מדוכא (N<5)' : (r.completed + ' מתוך ' + r.assigned + ' (' + r.completion_percent + '%)')]]); }); } });
   })();
 
@@ -627,11 +627,63 @@
   D.imports.lists[2].click = function (d) { docDialog(d, function () { Domain('imports'); }); };
   /* qualification evidence: appended into the assignment dialog (docs.evidence / docs.attachEvidence) */
   (function () { var ql = D.qual.lists.filter(function (l) { return l.h === 'שיוכי הסמכות (אישי-תפעולי)'; })[0]; if (!ql || !ql.click) return; var orig = ql.click;
-    ql.click = function (a, reload) { orig(a, reload); var dlg = document.querySelector('dialog[open]:last-of-type'), body = dlg && dlg.querySelector('form > div:nth-of-type(1)'); if (!body) return;
-      var list = h('div', { id: 'qeList', 'aria-live': 'polite' }, [skeleton(1)]), sel = h('select', { id: 'qeDoc' }, [h('option', { value: '', text: 'טוען מסמכים…' })]), msg = h('div', { role: 'alert', id: 'qeMsg' });
-      function loadEv() { api('docs.evidence', { assignmentId: a.id }).then(function (r) { list.replaceChildren(); if (!r.ok) { list.append(errBox(r)); return; } if (!r.data.length) list.append(h('p', { class: 'muted', text: 'אין ראיות מצורפות.' })); r.data.forEach(function (e) { list.append(card(e.file_name || 'מסמך', fmtD(e.uploaded_at) + ' · ' + (e.uploaded_by || ''), null)); }); }); }
-      api('docs.list', { courseId: S.course.id, soldierId: a.soldier_id }).then(function (r) { var ds = r.ok ? r.data.filter(function (d) { return d.can_open; }) : []; sel.replaceChildren(h('option', { value: '', text: ds.length ? 'בחרו מסמך…' : 'אין מסמכים של החייל' })); ds.forEach(function (d) { sel.append(h('option', { value: d.id, text: d.file_name })); }); });
-      body.append(h('h3', { text: 'ראיות (מסמכים מצורפים)', style: 'font-size:15px;margin:12px 0 4px' }), list, field('צירוף מסמך של החייל', sel), msg, h('div', { class: 'btns' }, [bAct('צירוף כראיה', 'secondary', 'qeAdd', function (ev) { if (!sel.value) { msg.textContent = 'בחרו מסמך.'; msg.className = 'msg err'; return; } var b = ev.currentTarget; busy(b, true, 'צירוף כראיה'); api('docs.attachEvidence', { assignmentId: a.id, documentId: sel.value }).then(function (r) { busy(b, false, 'צירוף כראיה'); if (!r.ok) { msg.textContent = msgOf(r); msg.className = 'msg err'; return; } msg.textContent = 'הראיה צורפה'; msg.className = 'msg ok'; loadEv(); }); })])); loadEv(); }; })();
+    ql.click = function (a, reload) {
+      // Use the dialog returned by this editor; the first form DIV is its sticky
+      // header, never a container for fields or evidence.
+      var dlg = orig(a, reload), body = dlg && dlg.querySelector('form > .dlg-body');
+      if (!body) return dlg;
+      dlg.classList.add('qa-dialog');
+      var list = h('div', { id: 'qeList', 'aria-live': 'polite' }),
+        sel = h('select', { id: 'qeDoc', disabled: true }, [h('option', { value: '', text: 'טוען מסמכים…' })]),
+        msg = h('div', { role: 'alert', id: 'qeMsg' }),
+        evidence = h('details', { id: 'qaEvidence', class: 'qa-evidence' }),
+        started = false;
+      function alive() { return dlg.isConnected && dlg.open; }
+      function loadEv() {
+        list.replaceChildren(skeleton(1));
+        api('docs.evidence', { assignmentId: a.id }).then(function (r) {
+          if (!alive()) return;
+          list.replaceChildren();
+          if (!r.ok) { list.append(errBox(r, loadEv)); return; }
+          if (!r.data.length) list.append(h('p', { class: 'muted', text: 'אין ראיות מצורפות.' }));
+          r.data.forEach(function (e) { list.append(card(e.file_name || 'מסמך', fmtD(e.uploaded_at) + ' · ' + (e.uploaded_by || ''), null)); });
+        });
+      }
+      var add = bAct('צירוף כראיה', 'secondary', 'qeAdd', function () {
+        if (!sel.value || sel.disabled) return;
+        busy(add, true, 'צירוף כראיה'); sel.disabled = true;
+        api('docs.attachEvidence', { assignmentId: a.id, documentId: sel.value }).then(function (r) {
+          if (!alive()) return;
+          busy(add, false, 'צירוף כראיה'); sel.disabled = false; add.disabled = !sel.value;
+          if (!r.ok) { msg.textContent = msgOf(r); msg.className = 'msg err'; return; }
+          msg.textContent = 'הראיה צורפה'; msg.className = 'msg ok'; loadEv();
+        });
+      });
+      add.disabled = true;
+      sel.addEventListener('change', function () { add.disabled = !sel.value; });
+      function loadDocs() {
+        sel.disabled = true; add.disabled = true; msg.replaceChildren();
+        sel.replaceChildren(h('option', { value: '', text: 'טוען מסמכים…' }));
+        api('docs.list', { courseId: S.course.id, soldierId: a.soldier_id }).then(function (r) {
+          if (!alive()) return;
+          if (!r.ok) {
+            sel.replaceChildren(h('option', { value: '', text: 'לא ניתן לטעון מסמכים' }));
+            msg.replaceChildren(errBox(r, loadDocs)); return;
+          }
+          var ds = r.data.filter(function (d) { return d.can_open; });
+          sel.replaceChildren(h('option', { value: '', text: ds.length ? 'בחרו מסמך…' : 'אין מסמכים זמינים של החייל' }));
+          ds.forEach(function (d) { sel.append(h('option', { value: d.id, text: d.file_name })); });
+          sel.disabled = !ds.length;
+        });
+      }
+      evidence.append(h('summary', { text: 'ראיות (מסמכים מצורפים)' }), list, field('צירוף מסמך של החייל', sel), msg, h('div', { class: 'btns' }, [add]));
+      evidence.addEventListener('toggle', function () {
+        if (!evidence.open || started) return;
+        started = true; loadEv(); loadDocs();
+      });
+      body.append(evidence);
+      return dlg;
+    }; })();
 
   /* ---- OCR review: provider is NOT connected -> start shows a blocked state; synthetic/real extracted rows are drafts reviewed one by one ---- */
   var FLB = {}; Object.keys(IMT).forEach(function (k) { IMT[k][1].forEach(function (f) { FLB[f[0]] = f[1].replace(' (כן/לא)', ''); }); });

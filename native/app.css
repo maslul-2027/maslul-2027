@@ -177,3 +177,14 @@ a.primary.em-call{display:flex;align-items:center;justify-content:center;gap:8px
 .in-chip:focus-visible{outline:3px solid #161b20;outline-offset:2px}
 .in-bars{margin:6px 0 10px}.in-barrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:8px;align-items:center;min-height:30px;font-size:13px}
 .in-bl{overflow-wrap:anywhere}.in-bt{display:block;height:12px;background:#e8eef0;border-radius:6px;overflow:hidden}.in-bt i{display:block;height:100%;background:var(--teal)}
+
+/* Qualification editor: keep the title/close and save actions reachable while
+   long optional evidence lives in the scrollable dialog body. */
+.qa-dialog{overflow:auto;max-height:calc(100dvh - 24px)}
+.qa-dialog .dlg-body{min-width:0;overflow-wrap:anywhere}
+.qa-dialog .dlg-actions{position:sticky;bottom:0;z-index:2;background:#fff;margin:12px -20px -20px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -4px 12px #20273012}
+.qa-dialog .dlg-actions>button{flex:1 1 100px;min-width:0;min-height:44px}
+.qa-evidence{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-top:12px;min-width:0}
+.qa-evidence>summary{min-height:44px;display:list-item;padding:12px 0;font-weight:700;cursor:pointer;overflow-wrap:anywhere}
+.qa-evidence .field select{max-width:100%;min-width:0}
+.qa-evidence .msg{overflow-wrap:anywhere}

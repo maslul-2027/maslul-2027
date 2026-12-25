@@ -137,8 +137,26 @@ module.exports=async function ownerAcceptance(browser,admin,base,out,helpers){
         await p.waitForFunction(()=>document.querySelectorAll('[data-completion-sid]').length===5);
         exactIds(await queueIds(),g.ids,'qualification completion scope');
         await p.locator('[data-completion-sid="'+g.ids[0]+'"]').getByRole('button',{name:'עדכון הסמכה',exact:true}).click();
-        await p.waitForSelector('#qaS');await p.selectOption('#qaS','completed');await p.fill('#qaC',date);
-        await p.locator('dialog[open]').getByRole('button',{name:'עדכון',exact:true}).click();
+        await p.waitForSelector('#qaS');
+        const qdlg=p.locator('dialog[open].qa-dialog'), save=qdlg.getByRole('button',{name:'עדכון',exact:true}), evidence=qdlg.locator('#qaEvidence');
+        assert.equal(await qdlg.locator('.dlg-head #qeList,.dlg-head #qeDoc').count(),0,'evidence never belongs to sticky header');
+        assert.equal(await qdlg.locator('.dlg-body #qaEvidence').count(),1);
+        assert.equal(await evidence.getAttribute('open'),null,'optional evidence collapsed on open');
+        await evidence.locator('summary').click();await p.waitForFunction(()=>document.querySelector('#qaEvidence')?.open&&document.querySelector('#qeList')?.childElementCount>0&&!document.querySelector('#qeList .skeleton'));
+        for(const width of [320,390,768]){
+          await p.setViewportSize({width,height:650});
+          assert.ok(await qdlg.evaluate(d=>d.scrollWidth<=d.clientWidth+2),'qualification dialog horizontal containment '+width);
+          await save.click({trial:true,timeout:6000});
+          assert.ok(await qdlg.locator('.dlg-head .dlg-x').isVisible(),'close remains visible');
+        }
+        await p.setViewportSize({width:320,height:650});
+        await evidence.locator('summary').click();
+        await p.selectOption('#qaS','completed');await p.fill('#qaC',date);
+        await save.click({trial:true,timeout:6000});
+        await qdlg.screenshot({path:path.join(out,'owner-qualification-dialog-320.png')});
+        await save.click();
+        await qdlg.waitFor({state:'hidden'});
+        await p.setViewportSize({width:390,height:844});
         await p.waitForFunction(()=>document.querySelectorAll('[data-completion-sid]').length===4);
         exactIds(await queueIds(),g.ids.slice(1),'completed assignment removed');
         const assigned=ok(await api(p,'qual.assignments',{courseId:cid,opts:{qualificationId:qualification}}),'canonical qualification');
