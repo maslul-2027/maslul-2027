@@ -14,11 +14,21 @@ const text = (x, label, min, max) => { if (typeof x !== 'string') throw invalid(
 const id = x => text(x, 'מזהה', 1, 100);
 const tokenHash = t => { if (typeof t !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(t)) throw BAD(); return sha256Hex('intake-v1|' + t); };
 const contactData = x => {
-  keys(x, ['name','relation','phone']);
-  const name = text(x.name, 'שם איש קשר', 2, 100), relation = text(x.relation, 'קרבה', 2, 50), raw = text(x.phone, 'טלפון איש קשר', 7, 30);
+  keys(x, ['name','relation','phone','profile']);
+  const name = text(x.name, 'שם איש קשר', 2, 100), relation = x.relation === undefined ? 'לא צוין' : text(x.relation, 'קרבה', 2, 50), raw = text(x.phone, 'טלפון איש קשר', 7, 30);
   if (!/^\+?[\d\s().-]+$/.test(raw)) throw invalid('מספר הטלפון של איש הקשר אינו תקין.');
   const digits = raw.replace(/\D/g, ''); if (digits.length < 7 || digits.length > 15) throw invalid('מספר הטלפון של איש הקשר אינו תקין.');
-  return { name, relation, phone: (raw.startsWith('+') ? '+' : '') + digits };
+  const result={ name, relation, phone: (raw.startsWith('+') ? '+' : '') + digits };
+  if(x.profile!==undefined){
+    const spec=[["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["discharge_date","תאריך שחרור","date",10]];keys(x.profile,spec.map(f=>f[0]));result.profile={};
+    for(const f of spec){if(!Object.prototype.hasOwnProperty.call(x.profile,f[0]))continue;const v=text(x.profile[f[0]],f[1],0,f[3]);let n=v;
+      if(v && f[2]==='date' && (!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))throw invalid(f[1]+' אינו תקין.');
+      if(v && f[2]==='tel'){if(!/^\+?[\d\s().-]+$/.test(v))throw invalid(f[1]+' אינו תקין.');const digits=v.replace(/\D/g,'');if(digits.length<7||digits.length>15)throw invalid(f[1]+' אינו תקין.');n=(v.startsWith('+')?'+':'')+digits;}
+      if(v && f[0]==='national_id' && !/^\d{1,12}$/.test(v))throw invalid('תעודת זהות — ספרות בלבד.');
+      result.profile[f[0]]=n;
+    }
+  }
+  return result;
 };
 export function cleanIntake(data) {
   keys(data, ['full_name','personal_number','gender','enlistment_date','pakal','contact']);
@@ -55,7 +65,7 @@ async function submitGroup(db, auth, ip, path, body, now, hash) {
   await auth.rate(group.id,'intake-group-link',240);
   if (path === '/intake/check') return {};
   if (body.synthetic !== true) throw invalid('יש לאשר שימוש בנתונים סינתטיים בלבד.');
-  const data = cleanIntake(body.data), payload = JSON.stringify(data);
+  const data = cleanIntake(body.data); if(!data.contact)throw invalid('יש למלא שם ומספר טלפון של איש קשר לחירום.'); const payload = JSON.stringify(data);
   const identity = await hmacHex(auth.pepper, 'intake-group-identity-v1|'+group.id+'|'+data.personal_number);
   const prior = () => db.prepare('SELECT 1 AS present FROM intake_group_claims WHERE group_id=?1 AND identity_hash=?2').bind(group.id,identity).first();
   // Same externally visible response on a duplicate; prevents a bearer from discovering

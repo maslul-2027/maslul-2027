@@ -5,8 +5,8 @@ module.exports=async function checkIntake(browser,admin,base){
   const full='חניך טופס סינתטי א', pn='991234567893', full2='חניך טופס סינתטי ב', pn2='991234567894';
   await admin.goto(base+'/#/soldiers');await admin.waitForSelector('button:has-text("קליטה בקישור")');
   await admin.getByRole('button',{name:'קליטה בקישור',exact:true}).click();
-  await admin.waitForSelector('#intakeDep');assert.match(await admin.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
-  await admin.selectOption('#intakeDep',{index:1});await admin.selectOption('#intakeTeam','');
+  await admin.waitForSelector('#intakeIssue');assert.match(await admin.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
+  if(await admin.locator('#intakeDep').count())await admin.selectOption('#intakeDep',{index:1});await admin.selectOption('#intakeTeam','');
   await admin.click('#intakeIssue');await admin.waitForSelector('#intakeLink');
   const url=await admin.locator('#intakeLink').inputValue();
   assert.ok(url.startsWith(base+'/intake-form.html#'));assert.equal(url.split('#')[1].length,43);
@@ -22,16 +22,16 @@ module.exports=async function checkIntake(browser,admin,base){
       assert.ok(controls.every(x=>x>=44),'mobile controls >=44px');
     }
     await p.fill('#inName',full);await p.fill('#inNumber',pn);await p.selectOption('#inGender','M');await p.fill('#inDate','2026-09-01');await p.fill('#inPakal','דוגמה');
-    await p.fill('#inContactName','פרטי קשר מומצאים');await p.fill('#inRelation','קרוב');await p.fill('#inContactPhone','0000000000');await p.check('#inSynthetic');
+    await p.fill('#inContactName','פרטי קשר מומצאים');assert.equal(await p.locator('#inRelation').count(),0);await p.fill('#inProfile_birth_date','2000-01-01');await p.fill('#inProfile_uniform_size','M');await p.fill('#inContactPhone','0000000000');await p.check('#inSynthetic');
     await p.click('#inSubmit');await p.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה לבדיקה'));
     assert.equal(await p.locator('#intakeForm').count(),0);assert.equal(new URL(p.url()).hash,'');
     await p2.goto(url);await p2.waitForSelector('#intakeForm:not([hidden])');
-    await p2.fill('#inName',full2);await p2.fill('#inNumber',pn2);await p2.selectOption('#inGender','F');await p2.check('#inSynthetic');
+    await p2.fill('#inName',full2);await p2.fill('#inNumber',pn2);await p2.selectOption('#inGender','F');await p2.fill('#inContactName','איש קשר סינתטי');await p2.fill('#inContactPhone','0000000001');await p2.check('#inSynthetic');
     await p2.click('#inSubmit');await p2.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה לבדיקה'));
     assert.equal(new URL(p2.url()).hash,'');
     // Same group link accepts a second person, while a repeated identity is not inserted again.
     await p.goto(url);await p.waitForSelector('#intakeForm:not([hidden])');
-    await p.fill('#inName','ניסיון כפול שלא יישמר');await p.fill('#inNumber',pn);await p.selectOption('#inGender','M');await p.check('#inSynthetic');
+    await p.fill('#inName','ניסיון כפול שלא יישמר');await p.fill('#inNumber',pn);await p.selectOption('#inGender','M');await p.fill('#inContactName','איש קשר סינתטי');await p.fill('#inContactPhone','0000000000');await p.check('#inSynthetic');
     await p.click('#inSubmit');await p.waitForFunction(()=>document.querySelector('#intakeStatus').textContent.includes('הבקשה התקבלה לבדיקה'));
     await admin.reload();await admin.waitForSelector('#intakeIssue');
     assert.ok(!(await admin.evaluate(async name=>{let s=await window.appClient.api('soldiers.list',{courseId:window.__app.state.course.id});return s.data.some(x=>x.full_name===name);},full)),'not a soldier before approval');
@@ -42,7 +42,7 @@ module.exports=async function checkIntake(browser,admin,base){
     await admin.selectOption('#intakeReviewTeam',{index:1});
     await admin.getByRole('button',{name:'אישור ויצירת כרטיס',exact:true}).click();
     await admin.waitForURL(/#\/soldier\//);await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);
-    await admin.reload();await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);
+    await admin.reload();await admin.waitForFunction(name=>document.querySelector('#view').innerText.includes(name),full);await admin.waitForSelector('#emBox .em-phone');assert.match(await admin.locator('#emBox .em-phone').innerText(),/000/);await admin.locator('#emBox summary').click();assert.match(await admin.locator('#emBox').innerText(),/2000-01-01/);
     assert.equal(await admin.evaluate(async name=>{let s=await window.appClient.api('soldiers.list',{courseId:window.__app.state.course.id});return s.data.filter(x=>x.full_name===name).length;},full),1);
     await admin.goto(base+'/#/intake-admin');await admin.waitForSelector('#intakeIssue');
     const second=admin.locator('#intakeRequests .card',{hasText:full2});await second.waitFor();

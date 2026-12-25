@@ -40,14 +40,14 @@ module.exports=async function ownerAcceptance(browser,admin,base,out,helpers){
     await admin.waitForFunction(el=>!el.isConnected,oldPicker);
     await admin.waitForFunction(([cid,dep])=>window.__app?.state.course?.id===cid&&window.__app.state.org?.departments?.[0]?.id===dep,[cid,dep]);
     await route(admin,'soldiers');await admin.getByRole('button',{name:'קליטה בקישור',exact:true}).click();
-    await admin.waitForSelector('#intakeDep');assert.match(await admin.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
-    await admin.selectOption('#intakeDep',dep);await admin.selectOption('#intakeTeam','');await admin.click('#intakeIssue');
+    await admin.waitForSelector('#intakeIssue');assert.equal(await admin.locator('#intakeDep').count(),0,'single department needs no selector');assert.match(await admin.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
+    await admin.selectOption('#intakeTeam','');await admin.click('#intakeIssue');
     await admin.waitForSelector('#intakeLink');const link=await admin.locator('#intakeLink').inputValue();assert.ok(link.startsWith(base+'/intake-form.html#')&&link.split('#')[1].length===43);
     const groups=teams.map((team,i)=>({team,name:'חניך קבלה סינתטי '+stamp+' '+(i+1),number:'99301000000'+i,ids:[],cmd:'מפקד קבלה סינתטי '+stamp+' '+(i+1),email:'acceptance-ui-'+stamp+'-'+i+'@example.test',score:70+i}));
     const submit=async(p,name,number)=>{
       await p.goto(link);await p.waitForSelector('#intakeForm:not([hidden])');
       assert.match(await p.locator('#intakeTemplateStatus').innerText(),/חסר מקור מאומת/);
-      await p.fill('#inName',name);await p.fill('#inNumber',number);await p.selectOption('#inGender','M');await p.check('#inSynthetic');
+      await p.fill('#inName',name);await p.fill('#inNumber',number);await p.selectOption('#inGender','M');await p.fill('#inContactName','איש קשר סינתטי');await p.fill('#inContactPhone','0000000000');await p.check('#inSynthetic');
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await p.click('#inSubmit');await waitText(p,'#intakeStatus','הבקשה התקבלה לבדיקה');
       assert.equal(new URL(p.url()).hash,'');assert.equal(await p.locator('#intakeForm').count(),0);
