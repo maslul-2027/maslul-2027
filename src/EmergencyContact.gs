@@ -12,13 +12,29 @@ const EmergencyContact = {
   KEYS: ['emergency_contact_name', 'emergency_contact_relation', 'emergency_contact_phone'],
   SHORT: { emergency_contact_name: 'name', emergency_contact_relation: 'relation', emergency_contact_phone: 'phone' },
   CLASS: 'third_party_sensitive',
+  PROFILE: [["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["discharge_date","תאריך שחרור","date",10]],
+  profileClean_(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new AppError('VALIDATION','פרטי כרטיס לא תקינים.');
+    const out = {}; const allowed = EmergencyContact.PROFILE.map(f=>f[0]);
+    Object.keys(p).forEach(k=>{
+      if (!allowed.includes(k) || typeof p[k] !== 'string') throw new AppError('VALIDATION','שדה פרטי לא תקין.');
+      const f=EmergencyContact.PROFILE.find(x=>x[0]===k), v=p[k].trim();
+      if(v.length>f[3] || /[\x00-\x1f\x7f]/.test(v)) throw new AppError('VALIDATION',f[1]+' — ערך לא תקין.');
+      if(v && f[2]==='date') out[k]=Util.isoDate(v,f[1]);
+      else if(v && f[2]==='tel'){const n=EmergencyContact.normalizePhone_(v);if(!n)throw new AppError('VALIDATION',f[1]+' — טלפון לא תקין.');out[k]=n;}
+      else if(v && k==='national_id' && !/^\d{1,12}$/.test(v)) throw new AppError('VALIDATION','תעודת זהות — ספרות בלבד.');
+      else out[k]=v;
+    });return out;
+  },
+  profileRead_(courseId,soldierId){const out={};EmergencyContact.rows_(courseId,soldierId,'profile_').forEach(r=>{const k=r.field_key.slice(8);if(EmergencyContact.PROFILE.some(f=>f[0]===k))out[k]=String(r.field_value||'');});return out;},
+  profileApply_(ctx,courseId,soldierId,p){const ex={};EmergencyContact.rows_(courseId,soldierId,'profile_').forEach(r=>{ex[r.field_key]=r;});const now=Util.nowIso(), changed=[];Object.keys(p).forEach(k=>{const key='profile_'+k,v=p[k],r=ex[key];if(r){if(String(r.field_value||'')===v)return;Db.update('SoldierPersonalDetails',r.id,{field_value:v,updated_at:now,updated_by:ctx.email});}else{if(!v)return;Db.insert('SoldierPersonalDetails',{id:Util.uuid(),course_id:courseId,soldier_id:soldierId,field_key:key,field_value:v,sensitivity_class:EmergencyContact.CLASS,updated_at:now,updated_by:ctx.email});}changed.push(k);});if(changed.length)Audit.log(ctx,{courseId:courseId,action:'PROFILE_UPDATE',table:'SoldierPersonalDetails',recordId:soldierId,after:{fields:changed}});return changed.length>0;},
   LABELS: { name: 'שם מלא של איש הקשר', relation: 'קרבה לחייל', phone: 'טלפון' },
 
   /** Pure validation + normalisation. data: {name, relation, phone}. All three are required together (one contact = three fields). */
   clean_(d) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) throw new AppError('VALIDATION', 'פרטי איש הקשר לא תקינים.');
     ['name', 'relation', 'phone'].forEach(function (k) { Soldiers.scalar_(d[k], k); });
-    const name = Util.str(d.name).replace(/\s+/g, ' '), relation = Util.str(d.relation).replace(/\s+/g, ' ');
+    const name = Util.str(d.name).replace(/\s+/g, ' '), relation = d.relation === undefined ? 'לא צוין' : Util.str(d.relation).replace(/\s+/g, ' ');
     if (name.length < 2 || name.length > 100) throw new AppError('VALIDATION', 'שם איש הקשר חובה (2–100 תווים).');
     if (relation.length < 2 || relation.length > 50) throw new AppError('VALIDATION', 'קרבה לחייל חובה (2–50 תווים).');
     const phone = EmergencyContact.normalizePhone_(d.phone); if (!phone) throw new AppError('VALIDATION', 'מספר טלפון לא תקין (7–15 ספרות, אפשר קידומת +).');
@@ -48,6 +64,7 @@ const EmergencyContact = {
     EmergencyContact.rows_(courseId, s.id, 'emergency_contact_').forEach(function (r) {
       const k = EmergencyContact.SHORT[r.field_key]; if (!k) return; out[k] = String(r.field_value === undefined || r.field_value === null ? '' : r.field_value); if (String(r.updated_at) > out.updated_at) out.updated_at = String(r.updated_at);
     });
+    out.profile = EmergencyContact.profileRead_(courseId,s.id);
     out.present = !!(out.name && out.relation && out.phone); out.phone_display = EmergencyContact.display(out.phone);
     Audit.log(ctx, { courseId: courseId, action: 'EMERGENCY_CONTACT_VIEW', table: 'SoldierPersonalDetails', recordId: s.id, after: { viewed: true } });
     return out;
@@ -56,12 +73,13 @@ const EmergencyContact = {
   set(ctx, courseId, soldierId, data) {
     Private.guard_(ctx, 'private.write', courseId); const pre = EmergencyContact.soldier_(ctx, courseId, soldierId);
     if (pre.record_status !== RECORD_STATUS.ACTIVE) throw new AppError('VALIDATION', Records.SOLDIER_UNAVAILABLE);
-    const c = EmergencyContact.clean_(data);
+    const c = EmergencyContact.clean_(data), profile = data.profile === undefined ? null : EmergencyContact.profileClean_(data.profile);
     return Locks.run(function () {
       Private.guard_(ctx, 'private.write', courseId); const s = EmergencyContact.soldier_(ctx, courseId, pre.id);
       const changed = EmergencyContact.apply_(ctx, courseId, s.id, c);
       if (changed) Audit.log(ctx, { courseId: courseId, action: 'EMERGENCY_CONTACT_SET', table: 'SoldierPersonalDetails', recordId: s.id, after: { name: 1, relation: 1, phone: 1 } });
-      return { saved: true, changed: changed };
+      const profileChanged=profile ? EmergencyContact.profileApply_(ctx,courseId,s.id,profile) : false;
+      return { saved: true, changed: changed || profileChanged };
     });
   },
   /** Writes the three canonical rows (insert or update). @return {boolean} whether anything changed. Caller holds the lock. */
