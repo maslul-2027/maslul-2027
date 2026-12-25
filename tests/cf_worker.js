@@ -249,6 +249,12 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     const before = (await A.c.api('marches.list', { courseId: cid, opts: {} })).data.length; const r = await A.c.api('marches.create', { courseId: cid, data: { request_id: 'cache-' + stamp, march_date: '2026-12-27', location: 'מסע-מטמון', km_no_stretcher: 4, km_stretcher: 0, scope_type: 'team', scope_id: t1.id, absent: [] } }); assert.ok(r.ok, JSON.stringify(r));
     const a3 = await q(A.c); assert.notEqual(a3._h.get('x-maslul-cache'), 'hit', 'a write to a table the dashboard read must invalidate the cache'); assert.equal((await A.c.api('marches.list', { courseId: cid, opts: {} })).data.length, before + 1);
     const c1 = await q(C.c); assert.notEqual(c1._h.get('x-maslul-cache'), 'hit', 'another user never gets A\'s cached result'); const v1 = await q(V.c); assert.ok(v1.ok); });
+  await T('VISUAL PROFILE API: exact requested group-only attendance shape, ordinary dashboard unchanged', async () => {
+    const plain=await admin.api('dash.overview',{courseId:cid,opts:{}});assert.ok(plain.ok);assert.equal(plain.data.attendance_domains,undefined);
+    const r=await admin.api('dash.overview',{courseId:cid,opts:{includeAttendanceProfile:true}});assert.ok(r.ok,JSON.stringify(r));
+    assert.deepEqual(Object.keys(r.data.attendance_domains).sort(),['exams','fitness','lessons','marches','navigation','shooting']);
+    Object.values(r.data.attendance_domains).forEach(v=>assert.ok(v===null||typeof v==='number'&&v>=0&&v<=100));
+  });
   await T('S16 data survives a fresh Worker instance (state lives in the database, not the isolate)', async () => {
     const before = JSON.stringify((await B.c.api('marches.list', { courseId: cid, opts: { marchId: mid, includeRoster: true } })).data[0].roster.map(x => [x.id, x.present]).sort());
     if (!HTTP) { (await imp('schema.js')).resetSchemaCache(); } const fresh = client(); assert.ok((await login(fresh, B)).ok); const after = JSON.stringify((await fresh.api('marches.list', { courseId: cid, opts: { marchId: mid, includeRoster: true } })).data[0].roster.map(x => [x.id, x.present]).sort()); assert.equal(after, before); });

@@ -29,7 +29,7 @@ const Dashboard = {
       marches: Analytics.groupMarches_(Snapshot.rows(ctx, 'MarchAttendance', courseId, flt), soldiers.length),
       qualifications: Qualifications.summary(ctx, courseId, flt), readiness: Readiness.groupSummary_(ctx, courseId, flt),
       alerts: Alerts.counts(ctx, courseId) };
-    o.attendance_domains = Dashboard.attendanceDomains_(ctx, courseId, flt, soldiers.length);
+    if (f.includeAttendanceProfile === true) o.attendance_domains = Dashboard.attendanceDomains_(ctx, courseId, flt, soldiers.length);
     o.levels = {}; const v = Dashboard.domainValues_(o);
     ['nav:navigation', 'fitness:fitness', 'exams:exams', 'attendance:attendance'].forEach(function (p) { const kv = p.split(':'); o.levels[kv[1]] = Settings.level(courseId, kv[0], v[kv[1]], today); });
     o.health = Dashboard.health_(courseId, v, today); o.completeness = Dashboard.completeness_(ctx, courseId, flt, soldiers);

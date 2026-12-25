@@ -396,7 +396,7 @@
   }
   var CI_ROUTES = ['nav.summary', 'nav.groups', 'fitness.summary', 'fitness.completion', 'mk.summary', 'exams.summary', 'attendance.summary', 'marches.summary', 'readiness.summary', 'alerts.counts', 'analytics.insights', 'dash.overview', 'dash.groups'];
   function inCourseLoad() {
-    var a = { courseId: S.course.id, opts: {} }; return Promise.all(CI_ROUTES.map(function (m) { return api(m, m === 'dash.groups' ? Object.assign({}, a, { by: 'department' }) : a, 'fresh').then(function (r) { return [m, r]; }, function (e) { return [m, { ok: false, message: String(e && e.message || e) }]; }); })).then(function (rr) { var R = {}; rr.forEach(function (x) { R[x[0]] = x[1]; }); return inCourseModel(R, { course: S.course && S.course.name }); });
+    var a = { courseId: S.course.id, opts: {} }; return Promise.all(CI_ROUTES.map(function (m) { return api(m, m === 'dash.groups' ? Object.assign({}, a, { by: 'department' }) : m === 'dash.overview' ? Object.assign({}, a, {opts:{includeAttendanceProfile:true}}) : a, 'fresh').then(function (r) { return [m, r]; }, function (e) { return [m, { ok: false, message: String(e && e.message || e) }]; }); })).then(function (rr) { var R = {}; rr.forEach(function (x) { R[x[0]] = x[1]; }); return inCourseModel(R, { course: S.course && S.course.name }); });
   }
   function inCoursePick(m, cat) { return cat === 'all' ? m.sections : m.sections.filter(function (s) { return s.key === cat; }); }
   function inCoursePdf(m, cat, logos) {
