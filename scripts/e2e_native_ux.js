@@ -117,7 +117,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = pat
     const post=await p.evaluate(()=> (JSON.parse(sessionStorage.getItem('maslul_calls')||'{}')['soldiers.create']||{}).ok||0);
     assert.equal(post,pre+1,'result visible only after server-engine commit');
     assert.equal(await p.locator('.shero h2').innerText(),'חניך UX סינתטי');
-    assert.match(await p.locator('dl.kv').innerText(),/8800771/);
+    assert.match(await p.locator('.kvcard > dl.kv').innerText(),/8800771/);
     assert.ok(await p.locator('[aria-live], [role=status], [role=alert]').count()>0);
     ok('committed soldier profile write with visible result and live regions');await p.context().close(); }
   // 7. AA contrast on every tab (computed colours vs effective background; large text 3:1)
