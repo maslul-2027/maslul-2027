@@ -20,11 +20,13 @@ const contactData = x => {
   const digits = raw.replace(/\D/g, ''); if (digits.length < 7 || digits.length > 15) throw invalid('מספר הטלפון של איש הקשר אינו תקין.');
   const result={ name, relation, phone: (raw.startsWith('+') ? '+' : '') + digits };
   if(x.profile!==undefined){
-    const spec=[["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["discharge_date","תאריך שחרור","date",10]];keys(x.profile,spec.map(f=>f[0]));result.profile={};
+    const spec=[["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["shirt_size","מידת חולצה","text",30],["discharge_date","תאריך שחרור","date",10]];keys(x.profile,spec.map(f=>f[0]));result.profile={};
     for(const f of spec){if(!Object.prototype.hasOwnProperty.call(x.profile,f[0]))continue;const v=text(x.profile[f[0]],f[1],0,f[3]);let n=v;
       if(v && f[2]==='date' && (!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v))throw invalid(f[1]+' אינו תקין.');
       if(v && f[2]==='tel'){if(!/^\+?[\d\s().-]+$/.test(v))throw invalid(f[1]+' אינו תקין.');const digits=v.replace(/\D/g,'');if(digits.length<7||digits.length>15)throw invalid(f[1]+' אינו תקין.');n=(v.startsWith('+')?'+':'')+digits;}
       if(v && f[0]==='national_id' && !/^\d{1,12}$/.test(v))throw invalid('תעודת זהות — ספרות בלבד.');
+      if(v && ['shirt_size','uniform_size'].includes(f[0]) && !['XS','S','M','L','XL','XXL','3XL','4XL','אחר'].includes(v))throw invalid(f[1]+' — בחרו מהרשימה.');
+      if(v && f[0]==='civil_license' && !['יש','אין','לא ידוע'].includes(v))throw invalid('בחרו תשובה לרישיון נהיגה מהרשימה.');
       result.profile[f[0]]=n;
     }
   }

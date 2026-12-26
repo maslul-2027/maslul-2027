@@ -461,7 +461,7 @@
         var p=c.professional||{}, inf=h('div',{class:'directory-results'},[['כש״ג — תוצאה אחרונה',p.fitness],['ניווט — תוצאה אחרונה',p.navigation],['קליעה — תוצאה אחרונה',p.marksmanship],['מבחן עיוני — מועד אחרון',p.exam]].map(function(x){var v=x[1];return h('div',{class:'card directory-result'},[h('span',{text:x[0]}),h('strong',{text:!v?'אין תוצאה':v.score===null?'חסרה תוצאה':String(v.score)}),h('small',{class:'muted',text:v&&v.date?inDate(v.date):'טרם הוזן דיווח'})]);}));
         mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לרשימה',onclick:function(){go('soldiers');}}),h('div',{class:'shero',id:'sHero'},[avatar(s.full_name,s.id,true),h('div',{class:'shero-t'},[h('h2',{text:s.full_name}),h('p',{text:[c.department_name,c.team_name].filter(Boolean).join(' · ')})]),status('צפייה בלבד')]),h('p',{class:'notice',id:'directoryReadOnly',text:'חניך בקורס שאינו בשיוך שלך. מוצגות תוצאות אחרונות שנרשמו; הזנה ופרטים פרטיים אינם זמינים כאן.'}),sectionHead('מצב מקצועי','תוצאות שהוזנו, ללא דירוג אישי'),inf],s.full_name);return;
       }
-      var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['פק״ל', s.pakal || '—'], ['תאריך גיוס', s.enlistment_date || '—']].forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
+      var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['תאריך גיוס', s.enlistment_date || '—']].forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
       var btns = h('div', { class: 'btns' });
       if (isAdmin()) {
       btns.append(h('button', { class: 'primary', type: 'button', disabled: cancelled, text: 'עריכה', onclick: function () { SoldierForm(s); } }));
@@ -513,7 +513,7 @@
   /* Emergency contact — top of the soldier card, admin only (the server's emergency.get is private.read; nothing here widens access). A valid number gets a real tel: link: the phone's dialer opens on tap and the person confirms the call — nothing ever dials by itself. */
   function telHref(raw) { var d = String(raw || '').replace(/[\s\-().]/g, ''); return /^\+?\d{8,15}$/.test(d) ? 'tel:' + d : null; }
   window.__telHref = telHref;   // test hook (pure function)
-  var intakeProfileFields=[["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","text",50],["uniform_size","מידת מדים","text",30],["discharge_date","תאריך שחרור","date",10]];
+  var intakeProfileFields=[["national_id","תעודת זהות","text",12],["birth_date","תאריך לידה","date",10],["phone","טלפון אישי","tel",30],["address","כתובת","text",200],["mother_name","שם האם","text",100],["mother_phone","טלפון האם","tel",30],["father_name","שם האב","text",100],["father_phone","טלפון האב","tel",30],["civil_license","רישיון נהיגה אזרחי","select",50,["יש","אין","לא ידוע"]],["uniform_size","מידת מדים","select",30,["XS","S","M","L","XL","XXL","3XL","4XL","אחר"]],["shirt_size","מידת חולצה","select",30,["XS","S","M","L","XL","XXL","3XL","4XL","אחר"]],["discharge_date","תאריך שחרור","date",10]];
   function emergencyBlock(s, host) {
     var cid = S.course.id;
     function load() { host.replaceChildren(h('div', { class: 'skeleton', style: 'height:56px' })); api('emergency.get', { courseId: cid, soldierId: s.id }).then(function (r) {
@@ -521,7 +521,7 @@
       var edit = function () {
         var nm=h('input',{id:'emN',value:d.name}), ph=h('input',{id:'emP',value:d.phone,inputmode:'tel',dir:'ltr'}), fields=[field('שם איש קשר לחירום',nm),field('מספר טלפון של איש קשר לחירום',ph)], inputs={};
         fields.push(h('h3',{text:'פרטים אישיים ומנהלתיים נוספים'}));
-        intakeProfileFields.forEach(function(f){var a=h('input',{id:'emProfile_'+f[0],type:f[2],maxlength:f[3],value:(d.profile||{})[f[0]]||'',autocomplete:'off'});inputs[f[0]]=a;fields.push(field(f[1],a));});
+        intakeProfileFields.forEach(function(f){var v=(d.profile||{})[f[0]]||'', a;if(f[2]==='select'){var opts=f[4].slice();if(v&&!opts.includes(v))opts.push(v);a=h('select',{id:'emProfile_'+f[0]},[h('option',{value:'',text:'לא נבחר'})].concat(opts.map(function(x){return h('option',{value:x,text:x===v&&!f[4].includes(x)?'ערך קודם: '+x:x});})));a.value=v;}else a=h('input',{id:'emProfile_'+f[0],type:f[2],maxlength:f[3],value:v,autocomplete:'off'});inputs[f[0]]=a;fields.push(field(f[1],a));});
         dialog('עריכת פרטים אישיים',fields,function(msg){var profile={};Object.keys(inputs).forEach(function(k){profile[k]=inputs[k].value.trim();});var contact={name:nm.value.trim(),phone:ph.value.trim(),profile:profile};if(d.relation)contact.relation=d.relation;
           return api('emergency.set',{courseId:cid,soldierId:s.id,contact:contact}).then(function(x){if(!x.ok){msg.textContent=msgOf(x);msg.className='msg err';return false;}toast('נשמר');load();});
         },'שמירה');
@@ -542,22 +542,21 @@
     if (!isAdmin()) { toast('עריכת פרטי לוחם — למנהל בלבד', 'err'); return Soldiers(); }
     var edit = !!s, f = h('form', { novalidate: 'true' }), msg = h('div', { role: 'alert' });
     var name = h('input', { id: 'fName', value: s ? s.full_name : '', autocomplete: 'off' }), pn = h('input', { id: 'fPn', inputmode: 'numeric', dir: 'ltr', value: s ? s.personal_number : '', maxlength: '12' }), gender = h('select', { id: 'fGender' }, [h('option', { value: 'M', text: 'זכר' }), h('option', { value: 'F', text: 'נקבה' })]);
-    if (s) gender.value = s.gender; var pakal = h('input', { id: 'fPakal', value: s ? s.pakal : '' }), reason = h('input', { id: 'fReason' });
-    var dep = h('select', { id: 'fDep' }, ((S.org || {}).departments || []).map(function (d) { return h('option', { value: d.id, text: d.name.replace(/\s*\(זמני\)/, '') }); })), team = h('select', { id: 'fTeam' });
-    function teams() { team.replaceChildren.apply(team, (S.org.teams || []).filter(function (t) { return t.department_id === dep.value; }).map(function (t) { return h('option', { value: t.id, text: t.name.replace(/\s*\(זמני\)/, '') }); })); } dep.addEventListener('change', teams); teams();
+    if (s) gender.value = s.gender; var reason = h('input', { id: 'fReason' });
+    var teamsList=((S.org||{}).teams||[]), team=h('select',{id:'fTeam'},teamsList.map(function(t){return h('option',{value:t.id,text:t.name.replace(/\s*\(זמני\)/,'')});}));
     var fN = field('שם מלא', name), fP = field('מספר אישי', pn, 'ספרות בלבד, עד 12'), fG = field('מגדר', gender);
     var enlist=h('input',{id:'fEnlist',type:'date',value:s?s.enlistment_date||'':''});
-    f.append(fN, fP, h('div', { class: 'row2' }, [fG, field('פק״ל', pakal)]), field('תאריך גיוס',enlist));
-    if (!edit) f.append(h('div', { class: 'row2' }, [field('מחלקה', dep), field('צוות', team)])); else f.append(field('סיבת העריכה', reason, 'חובה'));
+    f.append(fN, fP, fG, field('תאריך גיוס',enlist));
+    if (!edit) f.append(field('צוות', team)); else f.append(field('סיבת העריכה', reason, 'חובה'));
     var save = h('button', { class: 'primary', type: 'submit', text: 'שמירה' }), cancel = h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { edit ? go('soldier/' + s.id) : go('soldiers'); } });
     f.append(msg, h('div', { class: 'btns' }, [save, cancel]));
     f.addEventListener('submit', function (e) {
       e.preventDefault(); clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false;
       if (!name.value.trim()) { fieldErr(fN, 'שם מלא הוא שדה חובה.'); bad = true; } if (!/^\d{1,12}$/.test(pn.value.trim())) { fieldErr(fP, 'מספר אישי: ספרות בלבד (עד 12).'); bad = true; }
       if (edit && !reason.value.trim()) { fieldErr(reason.parentNode, 'יש לציין סיבה.'); bad = true; } if (bad) return; busy(save, true, 'שמירה');
-      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, pakal: pakal.value.trim(), enlistment_date:enlist.value }, p;
-      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender', 'pakal','enlistment_date'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
-      else { data.department_id = dep.value; data.team_id = team.value; p = api('soldiers.create', { courseId: S.course.id, data: data }); }
+      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, enlistment_date:enlist.value }, p;
+      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender','enlistment_date'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
+      else { var selectedTeam=teamsList.find(function(t){return t.id===team.value;});if(!selectedTeam){busy(save,false,'שמירה');msg.textContent='יש לבחור צוות קיים.';msg.className='msg err';return;}data.department_id = selectedTeam.department_id; data.team_id = selectedTeam.id; p = api('soldiers.create', { courseId: S.course.id, data: data }); }
       p.then(function (r) { busy(save, false, 'שמירה'); if (!r.ok) { msg.textContent = msgOf(r) + (r.code === 'CONFLICT' ? ' (חזרו לכרטיס לרענון)' : ''); msg.className = 'msg err'; return; } cache.soldiers = null; toast(edit ? 'נשמר' : 'החניך נוסף'); go('soldier/' + (r.data.id || s.id)); });
     });
     mount('soldiers', [h('button', { class: 'back', type: 'button', onclick: function () { cancel.click(); }, text: '→ חזרה' }), h('h1', { class: 'page', text: edit ? 'עריכת חניך' : 'הוספת חניך' }), f], edit ? 'עריכת חניך' : 'הוספת חניך');
@@ -689,11 +688,9 @@
   function IntakeAdmin() {
     if (!C.cf || !isAdmin()) { toast('קליטת חניכים בקישור — למנהל בלבד.', 'err'); return More(); }
     var cid=S.course.id, org=S.org||{}, offset=0, page=h('div',{'aria-live':'polite',id:'intakeRequests'}), linkBox=h('div',{'aria-live':'polite'});
-    var dep=h('select',{id:'intakeDep'},[h('option',{value:'',text:'בחרו מחלקה'})].concat((org.departments||[]).map(function(d){return h('option',{value:d.id,text:depName(d.id)});}))),
-      team=h('select',{id:'intakeTeam'}), days=h('select',{id:'intakeDays'},[1,3,7].map(function(n){return h('option',{value:n,text:n===1?'יום אחד':n+' ימים'});}));days.value='3';
-    function changeTeams(){team.replaceChildren(h('option',{value:'',text:'כל המחלקה — שיוך בעת אישור'}));(org.teams||[]).filter(function(t){return t.department_id===dep.value;}).forEach(function(t){team.append(h('option',{value:t.id,text:t.name}));});}
-    if((org.departments||[]).length===1)dep.value=org.departments[0].id;dep.addEventListener('change',changeTeams);changeTeams();
-    var issue=h('button',{type:'submit',class:'primary',id:'intakeIssue',text:'יצירת קישור קבוצתי'}), msg=h('div',{role:'alert'}), form=h('form',{class:'card',style:'display:block'},[(org.departments||[]).length===1?null:field('מחלקה',dep),field('מסגרת הקליטה',team),field('תוקף הקישור',days),msg,issue].filter(Boolean));
+    var deps=org.departments||[], teams=(org.teams||[]).filter(function(t){return deps.some(function(d){return d.id===t.department_id;});}), primary=deps.find(function(d){return teams.some(function(t){return t.department_id===d.id;});});
+    var team=h('select',{id:'intakeTeam'},[h('option',{value:'',text:deps.length>1&&primary?'כל '+depName(primary.id)+' — שיוך בעת אישור':'כל המחלקה — שיוך בעת אישור'})].concat(teams.map(function(t){return h('option',{value:t.id,text:t.name.replace(/\s*\(זמני\)/,'')});}))), days=h('select',{id:'intakeDays'},[1,3,7].map(function(n){return h('option',{value:n,text:n===1?'יום אחד':n+' ימים'});}));days.value='3';
+    var issue=h('button',{type:'submit',class:'primary',id:'intakeIssue',text:'יצירת קישור קבוצתי'}), msg=h('div',{role:'alert'}), form=h('form',{class:'card',style:'display:block'},[field('מסגרת הקליטה',team),field('תוקף הקישור',days),msg,issue]);
     var get=function(path,args){return C.gw('GET','/admin/intake/'+path+'?'+Object.keys(args).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(args[k]);}).join('&'));};
     var post=function(path,body){return C.gw('POST','/admin/intake/'+path,body);};
     function scope(r){var t=(org.teams||[]).find(function(t){return t.id===r.teamId;});return [depName(r.departmentId),t?t.name:'כל המחלקה'].filter(Boolean).join(' · ');}
@@ -701,9 +698,9 @@
     function error(el,r){el.textContent=msgOf(r);el.className='msg err';}
     form.addEventListener('submit',function(e){
       e.preventDefault();if(issue.disabled)return;msg.textContent='';msg.className='';
-      if(!dep.value){error(msg,{message:'בחרו מחלקה.'});return;}
+      var selected=teams.find(function(t){return t.id===team.value;}), departmentId=selected?selected.department_id:(!team.value&&primary?primary.id:'');if(!departmentId){error(msg,{message:'אין מסגרת קליטה פעילה.'});return;}
       busy(issue,true,'יצירת קישור קבוצתי');linkBox.replaceChildren();
-      post('create',{courseId:cid,departmentId:dep.value,teamId:team.value,days:Number(days.value),mode:'group'}).then(function(r){
+      post('create',{courseId:cid,departmentId:departmentId,teamId:team.value,days:Number(days.value),mode:'group'}).then(function(r){
         busy(issue,false,'יצירת קישור קבוצתי');if(!r.ok){error(msg,r);load();return;}
         var url=location.origin+'/intake-form.html#'+r.token, inp=h('input',{id:'intakeLink',readonly:true,value:url,dir:'ltr','aria-label':'קישור קבוצתי למילוי'});
         var copy=h('button',{class:'primary',type:'button',text:'העתקת קישור',onclick:function(){
@@ -716,7 +713,7 @@
     function review(item){
       get('detail',{courseId:cid,id:item.id}).then(function(r){
         if(!r.ok){toast(msgOf(r),'err');load();return;}var d=r.item.data;
-        var content=[h('p',{class:'muted',text:scope(item)}),field('שם מלא',h('input',{readonly:true,value:d.full_name})),field('מספר אישי',h('input',{readonly:true,value:d.personal_number,dir:'ltr'})),h('p',{text:'מגדר: '+(d.gender==='M'?'זכר':'נקבה')}),h('p',{text:'תאריך גיוס: '+(d.enlistment_date||'לא הוזן')}),h('p',{text:'פק״ל: '+(d.pakal||'לא הוזן')})];
+        var content=[h('p',{class:'muted',text:scope(item)}),field('שם מלא',h('input',{readonly:true,value:d.full_name})),field('מספר אישי',h('input',{readonly:true,value:d.personal_number,dir:'ltr'})),h('p',{text:'מגדר: '+(d.gender==='M'?'זכר':'נקבה')}),h('p',{text:'תאריך גיוס: '+(d.enlistment_date||'לא הוזן')})];
         if(d.contact){content.push(h('h3',{text:'איש קשר לחירום'}),h('p',{text:d.contact.name}),h('p',{text:d.contact.phone,dir:'ltr'}));var profile=d.contact.profile||{};intakeProfileFields.forEach(function(f){if(profile[f[0]])content.push(h('p',{text:f[1]+': '+profile[f[0]]}));});}
         var assign=null;if(!item.teamId){assign=h('select',{id:'intakeReviewTeam'},[h('option',{value:'',text:'בחרו שיוך אישי'})].concat((org.teams||[]).filter(function(t){return t.department_id===item.departmentId;}).map(function(t){return h('option',{value:t.id,text:t.name});})));content.push(field('שיוך אישי לצוות המפקד',assign));}
         content.push(h('p',{class:'hint',text:'אישור ייצור כרטיס חניך חדש במסגרת שנבחרה. אם המספר האישי קיים כבר, הפעולה תיחסם.'}));

@@ -361,13 +361,14 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.equal((await A.c('POST','/admin/intake/create',issue))._status,403);
     const check=f=>f('POST','/intake/check',{token:a.token});
     const send=(f,data,extra)=>f('POST','/intake/submit',{token:a.token,synthetic:true,data},extra);
-    const p1={full_name:'חניך קבוצתי סינתטי א',personal_number:'991234567893',gender:'M',enlistment_date:'2026-09-01',pakal:'בדיקה א',contact:{name:'איש קשר דוגמה',phone:'0000000000',profile:{birth_date:'2000-01-01',national_id:'000000001',phone:'0000000002',address:'כתובת דוגמה סינתטית',uniform_size:'M'}}};
+    const p1={full_name:'חניך קבוצתי סינתטי א',personal_number:'991234567893',gender:'M',enlistment_date:'2026-09-01',pakal:'בדיקה א',contact:{name:'איש קשר דוגמה',phone:'0000000000',profile:{birth_date:'2000-01-01',national_id:'000000001',phone:'0000000002',address:'כתובת דוגמה סינתטית',uniform_size:'M',shirt_size:'L',civil_license:'יש'}}};
     const p2={full_name:'חניך קבוצתי סינתטי ב',personal_number:'991234567894',gender:'F',enlistment_date:'2026-09-02',pakal:'בדיקה ב',contact:{name:'איש קשר נוסף מומצא',relation:'לא צוין',phone:'0000000001'}};
     const p3={...p2,full_name:'בקשה לדחייה סינתטית',personal_number:'991234567895'};
     assert.ok((await check(f1)).ok);
     for(let i=0;i<31;i++) assert.ok((await check(f1)).ok,'valid group link supports shared-network bursts without legacy 30-request limit');
     assert.equal((await send(f1,{...p1,team_id:t2.id}))._status,400);
     assert.equal((await send(f1,{...p1,contact:null}))._status,400);
+    for(const [key,value] of [['shirt_size','invalid'],['uniform_size','invalid'],['civil_license','invalid']])assert.equal((await send(f1,{...p1,contact:{...p1.contact,profile:{...p1.contact.profile,[key]:value}}}))._status,400,key);
     assert.equal((await send(f1,{...p1,contact:{name:'בדיקה',phone:'123'}}))._status,400);
     assert.equal((await send(f1,p1,{origin:'https://evil.example'}))._status,403);
     const pre=(await admin.api('soldiers.list',{courseId:cid})).data.length;
@@ -409,8 +410,8 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     assert.ok(!JSON.stringify(all).includes(p1.contact.profile.address),'private profile not present in roster');
     const scoped=await A.c.api('soldiers.card',{id:approved.soldierId});assert.ok(!JSON.stringify(scoped).includes(p1.contact.profile.address),'profile never in commander card');
     assert.equal((await A.c.api('emergency.set',{courseId:cid,soldierId:approved.soldierId,contact:{name:'Synthetic denied',phone:'0000000000',profile:{uniform_size:'L'}}})).ok,false);
-    const edit=await fresh.api('emergency.set',{courseId:cid,soldierId:approved.soldierId,contact:{name:p1.contact.name,phone:p1.contact.phone,profile:{uniform_size:'L'}}});assert.ok(edit.ok,JSON.stringify(edit));
-    const updated=await fresh.api('emergency.get',{courseId:cid,soldierId:approved.soldierId});assert.deepEqual(updated.data.profile,{...p1.contact.profile,uniform_size:'L'});
+    const edit=await fresh.api('emergency.set',{courseId:cid,soldierId:approved.soldierId,contact:{name:p1.contact.name,phone:p1.contact.phone,profile:{uniform_size:'L',shirt_size:'XL'}}});assert.ok(edit.ok,JSON.stringify(edit));
+    const updated=await fresh.api('emergency.get',{courseId:cid,soldierId:approved.soldierId});assert.deepEqual(updated.data.profile,{...p1.contact.profile,uniform_size:'L',shirt_size:'XL'});
     assert.equal((await fresh.api('emergency.set',{courseId:cid,soldierId:approved.soldierId,contact:{name:p1.contact.name,phone:p1.contact.phone,profile:{birth_date:'2026-02-30'}}})).ok,false);
     assert.equal((await A.c.api('emergency.get',{courseId:cid,soldierId:approved.soldierId})).ok,false);
   });
