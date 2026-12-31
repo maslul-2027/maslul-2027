@@ -192,7 +192,7 @@ module.exports=async function ownerAcceptance(browser,admin,base,out,helpers){
       const saved=ok(await api(p,'exams.attempts',{courseId:cid,opts:{}}),'canonical results');
       exactIds(saved.map(r=>r.soldier_id),g.ids,'canonical result IDs');
       assert.ok(saved.every(r=>r.exam_id===exam&&r.attempt==='A'&&r.attempt_date===date&&Number(r.score)===g.score));
-      await route(p,'insight/period');await p.waitForSelector('#periodFrom');await p.fill('#periodFrom',from);await p.fill('#periodTo',to);await p.selectOption('#periodBy','team');await p.click('#periodClearAll');await p.check('#period_exams');await p.click('#periodLoad');
+      await route(p,'insight/period');await p.waitForSelector('#periodFrom');await p.fill('#periodFrom',from);await p.fill('#periodTo',to);assert.equal(await p.locator('#periodBy').count(),0,'single-department commander has fixed team comparison');assert.equal(await p.getByText('השוואה לפי צוותים',{exact:true}).count(),1);await p.click('#periodClearAll');await p.check('#period_exams');await p.click('#periodLoad');
       const trend=p.locator('[data-period-trend="exams"]'),cmp=p.locator('[data-period-comparison="exams"]');
       await trend.locator('summary').waitFor();assert.deepEqual(await rows(p,trend),[['2095-05',String(g.score),'5','5']]);
       assert.deepEqual(await rows(p,cmp),[[g.team.name,String(g.score),'5']]);
@@ -208,7 +208,7 @@ module.exports=async function ownerAcceptance(browser,admin,base,out,helpers){
     // report UI, and downloads the actually authorized and audited PDF.
     await route(admin,'insight/period');await admin.waitForSelector('#periodFrom');
     assert.equal(await admin.evaluate(()=>window.__app.state.course.id),cid);
-    await admin.fill('#periodFrom',from);await admin.fill('#periodTo',to);await admin.selectOption('#periodBy','team');await admin.click('#periodClearAll');await admin.check('#period_exams');await admin.click('#periodLoad');await admin.waitForSelector('#periodPdf',{timeout:30000});
+    await admin.fill('#periodFrom',from);await admin.fill('#periodTo',to);assert.equal(await admin.locator('#periodBy').count(),0,'single-department admin has fixed team comparison');assert.equal(await admin.getByText('השוואה לפי צוותים',{exact:true}).count(),1);await admin.click('#periodClearAll');await admin.check('#period_exams');await admin.click('#periodLoad');await admin.waitForSelector('#periodPdf',{timeout:30000});
     const cmp=admin.locator('[data-period-comparison="exams"]'),trend=admin.locator('[data-period-trend="exams"]');
     assert.deepEqual((await rows(admin,cmp)).sort(),groups.map(g=>[g.team.name,String(g.score),'5']).sort());
     assert.deepEqual(await rows(admin,trend),[['2095-05','71.5','20','20']]);
