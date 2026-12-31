@@ -1,0 +1,34 @@
+name: Synthetic offline backup checks (no cloud access)
+on:
+  pull_request:
+    branches: [cloudflare/free-shared-test]
+    paths:
+      - 'ops/seal_synthetic_backup.py'
+      - 'ops/test_seal_synthetic_backup.py'
+      - 'ops/synthetic_offline_backup_drill.py'
+      - '.github/workflows/ops-synthetic-backup-check.yml'
+  push:
+    branches: [cloudflare/free-shared-test]
+    paths:
+      - 'ops/seal_synthetic_backup.py'
+      - 'ops/test_seal_synthetic_backup.py'
+      - 'ops/synthetic_offline_backup_drill.py'
+      - '.github/workflows/ops-synthetic-backup-check.yml'
+permissions:
+  contents: read
+jobs:
+  fictional-offline-rehearsals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Local tool versions (no secrets)
+        run: |
+          python3 --version
+          openssl version
+      - name: Original offline encryption/restore rehearsal
+        run: python3 ops/synthetic_offline_backup_drill.py
+      - name: Guarded envelope command tests
+        run: python3 ops/test_seal_synthetic_backup.py
