@@ -12,6 +12,8 @@ UPDATE intake_groups SET state='revoked',reviewed_at=CAST(strftime('%s','now') A
 -- Unconfirmed work must not be resurrected by rollback.
 CREATE TABLE IF NOT EXISTS entry_drafts (user_id TEXT NOT NULL, course_id TEXT NOT NULL, domain TEXT NOT NULL, revision TEXT NOT NULL, box TEXT NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(user_id,course_id,domain));
 DELETE FROM entry_drafts;
+-- Enrollment links are single-use too; never resurrect previously used/revoked invitations.
+UPDATE enroll SET used = 1 WHERE used = 0;
 UPDATE sessions SET revoked = 1;
 DELETE FROM cache;
 DELETE FROM rate;
