@@ -1,7 +1,7 @@
 // MASLUL shared TEST — Cloudflare Worker (Free plan). SYNTHETIC DATA ONLY. Identity and scope come ONLY from the server-side session (HttpOnly cookie);
 // role / courseIds / userId in a request body are ignored. The REAL engine (176 routes) re-enforces role/course/team scope and MIN_GROUP on every call.
 import { authFor, AuthError, ROLES, needAdmin, CFG } from './auth.js';
-import { ensureSchema } from './schema.js';
+import { ensureSchema, SCHEMA_VERSION } from './schema.js';
 import { transaction, callEngine, entryFormRoster, courseList, engineEmail, seedHints, ensureUser, hintFor } from './host.js';
 import { classify } from './route_table.generated.js';
 import { SEED_CHUNKS, SEED_TABLES } from './seed.generated.js';
@@ -109,6 +109,30 @@ async function route(request, env, now) {
     if (write && ctx.role === 'viewer') auth.authorize(ctx, 'write', { courseId: String(args.courseId || '') });
     if (ctx.role !== 'admin' && args.courseId !== undefined && !ctx.courseIds.includes(String(args.courseId))) auth.authorize(ctx, 'read', { courseId: String(args.courseId) });
     if (FILE_ROUTES.has(method)) { if (ctx.role !== 'admin') throw new AuthError('FORBIDDEN', 'פעולה למנהל בלבד.'); return json(501, { ok: false, code: 'NOT_CONNECTED', message: 'גיבוי/שחזור וייצוא מלא דורשים אחסון קבצים שאינו מחובר בסביבת הבדיקה החינמית.' }); }   // would snapshot every table only to fail: refuse before spending CPU
+    // Shared TEST has D1, not Google Drive. This is an authenticated runtime diagnostic, not an InfoSec or full backup attestation.
+    if (method === 'preflight.run' || method === 'preflight.last') {
+      needAdmin(ctx);
+      if (method === 'preflight.last') {
+        const last = await db.prepare("SELECT data FROM audit WHERE ev='cf_preflight_run' ORDER BY id DESC LIMIT 1").first();
+        if (!last) return ok({data:null});
+        try { return ok({data:JSON.parse(last.data).result}); } catch (_) { throw new AuthError('INVALID','לא ניתן לקרוא את תוצאת הבדיקה האחרונה. הריצו בדיקה מחדש.'); }
+      }
+      const schema = await db.prepare('SELECT v FROM schema_version WHERE id=1').first();
+      const schemaOK = !!schema && Number.isInteger(schema.v) && schema.v >= SCHEMA_VERSION;
+      const checks = [
+        {id:'cf.db',target:'חיבור למסד D1',status:'PASS',detail:'קריאה ממסד הנתונים בוצעה בהצלחה.'},
+        {id:'cf.schema',target:'גרסת סכמת הנתונים',status:schemaOK?'PASS':'FAIL',detail:schemaOK?'גרסת הסכמה תואמת למערכת.':'גרסת הסכמה חסרה או ישנה.'},
+        {id:'cf.admin',target:'כניסה והרשאת מנהל',status:'PASS',detail:'השרת אימת סשן והרשאת מנהל לבקשה זו בלבד.'},
+        {id:'cf.test',target:'מצב TEST סינתטי',status:env.INTAKE_SYNTHETIC_TEST==='1'?'PASS':'FAIL',detail:env.INTAKE_SYNTHETIC_TEST==='1'?'דגל סביבת TEST פעיל. אין אישור לנתוני אמת.':'דגל TEST הסינתטי אינו פעיל.'},
+        {id:'cf.recovery',target:'שחזור לנקודת זמן (Cloudflare)',status:'NOT_VERIFIED',detail:'מחייב בדיקת מפעיל בענן. בדיקה זו אינה משחזרת או מאמתת גיבוי של המסד הפעיל.'},
+        {id:'cf.backup',target:'גיבוי עצמאי וייצוא מלא',status:'BLOCKED',detail:'אחסון קבצים עצמאי אינו מחובר; דוחות מצרפיים אינם גיבוי.'},
+        {id:'cf.approval',target:'אישור אבטחת מידע לשימוש אמיתי',status:'NOT_VERIFIED',detail:'נדרש אישור ארגוני נפרד; אין להזין נתוני אמת.'}
+      ];
+      const counts={PASS:0,FAIL:0,NOT_VERIFIED:0,BLOCKED:0}; checks.forEach(c=>counts[c.status]++);
+      const result={overall:counts.FAIL?'FAIL':(counts.NOT_VERIFIED||counts.BLOCKED?'INCOMPLETE':'PASS'),counts,checks,at:new Date(now?now():Date.now()).toISOString(),note:'בדיקה לקריאה בלבד של מצב המערכת; נשמר רישום ביקורת בלבד.'};
+      await auth.audit('cf_preflight_run',{actor:ctx.userId,result}).run();
+      return ok({data:result});
+    }
     const em = await engineEmail(ctx.userId), tn = now ? now() : Date.now(); let ckey = '', cvers = '', ctabs = [];
     if (kind === 'read' && CACHEABLE.test(method) && hintFor(method).length) {
       ctabs = Array.from(new Set(hintFor(method).concat(['Users', 'Courses', 'CommanderAssignments']))).sort(); ckey = await sha256Hex(['v1', env.FITNESS_SYNTHETIC_DRAFT === '1' ? 'fitness-test-draft-v103' : 'normal', method, JSON.stringify(args), ctx.userId, ctx.role, ctx.courseIds.join(','), new Date(tn).toISOString().slice(0, 10)].join('|'));
