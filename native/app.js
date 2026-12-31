@@ -462,6 +462,7 @@
         mount('soldiers',[h('button',{class:'back',type:'button',text:'→ חזרה לרשימה',onclick:function(){go('soldiers');}}),h('div',{class:'shero',id:'sHero'},[avatar(s.full_name,s.id,true),h('div',{class:'shero-t'},[h('h2',{text:s.full_name}),h('p',{text:[c.department_name,c.team_name].filter(Boolean).join(' · ')})]),status('צפייה בלבד')]),h('p',{class:'notice',id:'directoryReadOnly',text:'חניך בקורס שאינו בשיוך שלך. מוצגות תוצאות אחרונות שנרשמו; הזנה ופרטים פרטיים אינם זמינים כאן.'}),sectionHead('מצב מקצועי','תוצאות שהוזנו, ללא דירוג אישי'),inf],s.full_name);return;
       }
       var kv = h('dl', { class: 'kv' }); [['מספר אישי', s.personal_number], ['קורס', c.course.name], ['מחלקה', (c.department_name || '').replace(/\s*\(זמני\)/, '')], ['צוות', (c.team_name || '').replace(/\s*\(זמני\)/, '')], ['מגדר', s.gender === 'F' ? 'נקבה' : 'זכר'], ['תאריך גיוס', s.enlistment_date || '—']].forEach(function (p) { kv.append(h('div', { class: 'kvi' }, [h('dt', { text: p[0] }), h('dd', { text: p[1] || '—', dir: p[0] === 'מספר אישי' ? 'ltr' : null })])); });
+      if (isAdmin()) kv.append(h('div', { class: 'kvi', id: 'sSocio' }, [h('dt', { text: 'שליש סוציומטרי (מנהל בלבד)' }), h('dd', { text: s.sociometric_third || '—' })]));
       var btns = h('div', { class: 'btns' });
       if (isAdmin()) {
       btns.append(h('button', { class: 'primary', type: 'button', disabled: cancelled, text: 'עריכה', onclick: function () { SoldierForm(s); } }));
@@ -546,7 +547,8 @@
     var teamsList=((S.org||{}).teams||[]), team=h('select',{id:'fTeam'},teamsList.map(function(t){return h('option',{value:t.id,text:t.name.replace(/\s*\(זמני\)/,'')});}));
     var fN = field('שם מלא', name), fP = field('מספר אישי', pn, 'ספרות בלבד, עד 12'), fG = field('מגדר', gender);
     var enlist=h('input',{id:'fEnlist',type:'date',value:s?s.enlistment_date||'':''});
-    f.append(fN, fP, fG, field('תאריך גיוס',enlist));
+    var socio=h('input',{id:'fSocio',maxlength:'20',autocomplete:'off',value:s?s.sociometric_third||'':''});
+    f.append(fN, fP, fG, field('תאריך גיוס',enlist), field('שליש סוציומטרי (מנהל בלבד)',socio,'לא חובה'));
     if (!edit) f.append(field('צוות', team)); else f.append(field('סיבת העריכה', reason, 'חובה'));
     var save = h('button', { class: 'primary', type: 'submit', text: 'שמירה' }), cancel = h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { edit ? go('soldier/' + s.id) : go('soldiers'); } });
     f.append(msg, h('div', { class: 'btns' }, [save, cancel]));
@@ -554,8 +556,8 @@
       e.preventDefault(); clearErr(f); msg.className = ''; msg.textContent = ''; var bad = false;
       if (!name.value.trim()) { fieldErr(fN, 'שם מלא הוא שדה חובה.'); bad = true; } if (!/^\d{1,12}$/.test(pn.value.trim())) { fieldErr(fP, 'מספר אישי: ספרות בלבד (עד 12).'); bad = true; }
       if (edit && !reason.value.trim()) { fieldErr(reason.parentNode, 'יש לציין סיבה.'); bad = true; } if (bad) return; busy(save, true, 'שמירה');
-      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, enlistment_date:enlist.value }, p;
-      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender','enlistment_date'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
+      var data = { full_name: name.value.trim(), personal_number: pn.value.trim(), gender: gender.value, enlistment_date:enlist.value, sociometric_third:socio.value.trim() }, p;
+      if (edit) { var patch = {}; ['full_name', 'personal_number', 'gender','enlistment_date','sociometric_third'].forEach(function (k) { if (String(data[k]) !== String(s[k] || '')) patch[k] = data[k]; }); p = api('soldiers.update', { id: s.id, patch: patch, expected_updated_at: s.updated_at, reason: reason.value.trim() }); }
       else { var selectedTeam=teamsList.find(function(t){return t.id===team.value;});if(!selectedTeam){busy(save,false,'שמירה');msg.textContent='יש לבחור צוות קיים.';msg.className='msg err';return;}data.department_id = selectedTeam.department_id; data.team_id = selectedTeam.id; p = api('soldiers.create', { courseId: S.course.id, data: data }); }
       p.then(function (r) { busy(save, false, 'שמירה'); if (!r.ok) { msg.textContent = msgOf(r) + (r.code === 'CONFLICT' ? ' (חזרו לכרטיס לרענון)' : ''); msg.className = 'msg err'; return; } cache.soldiers = null; toast(edit ? 'נשמר' : 'החניך נוסף'); go('soldier/' + (r.data.id || s.id)); });
     });
