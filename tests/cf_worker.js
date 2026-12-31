@@ -670,11 +670,19 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
     await T('S21 recovery runbook: after a (simulated) Time Travel restore, ops/post_restore.sql revokes every session and clears the cache; users log in again; audit records the operator action', async () => {
       const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok);
       assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);const restoreGroup=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(restoreGroup.ok);
+      const restoreUser = client(), restoreEmail = 'restore.invited@example.test';
+      assert.ok((await restoreUser('POST','/auth/register',{fullName:'בדיקת שחזור סינתטית',email:restoreEmail})).ok);
+      const restorePending = (await admin('GET','/admin/pending')).pending.find(x => x.email === restoreEmail); assert.ok(restorePending);
+      const restoreEnroll = await admin('POST','/admin/approve',{requestId:restorePending.id,grant:{role:'viewer',courseIds:[cid],unitIds:[]}}); assert.ok(restoreEnroll.ok);
+      assert.ok((await restoreUser('POST','/auth/enroll/start',{token:restoreEnroll.enrollToken})).ok, 'the pre-restore enrollment link is valid');
       const sql = fs.readFileSync(path.join(__dirname, '..', 'cloudflare', 'free-shared-test', 'ops', 'post_restore.sql'), 'utf8').split('\n').filter(x => !/^\s*--/.test(x)).join('\n').split(';').map(x => x.trim()).filter(Boolean);
       assert.ok(sql.length >= 4); for (const st of sql) await db.prepare(st).run();
       assert.equal((await l.api('courses.list'))._status, 401, 'a session that existed before the restore must not survive it'); assert.equal((await admin.api('courses.list'))._status, 401, 'admin session too');
       const again = client(); assert.ok((await login(again, B)).ok, 'login works again after the runbook'); assert.ok((await again.api('courses.list')).ok);
       assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');assert.equal((await client()('POST','/intake/check',{token:restoreGroup.token})).code,'BAD_TOKEN');
+      assert.equal((await restoreUser('POST','/auth/enroll/start',{token:restoreEnroll.enrollToken})).code,'BAD_TOKEN','old enrollment link cannot return after restore');
+      assert.equal((await restoreUser('POST','/auth/enroll/confirm',{token:restoreEnroll.enrollToken,pin:'7391'})).code,'BAD_TOKEN','old enrollment link cannot activate a user');
+      assert.equal(await db.prepare('SELECT count(*) n FROM enroll WHERE used=0').first('n'),0,'all restored enrollment tokens are invalidated');
       const ev = await db.prepare("SELECT count(*) n FROM audit WHERE ev = 'operator_post_restore'").first('n'); assert.equal(ev, 1); });
     await T('S22 first deploy BEFORE the Worker secrets exist: /auth/status answers (configured:false), every other door fails closed (503), the deploy smoke test reports NOT READY (not "finished"); with the secrets it reports READY; an open data route makes it fail', async () => {
       const L = require('../scripts/cf_local_server.js'), cp = require('child_process'), smoke = u => new Promise(res => { cp.execFile(process.execPath, [path.join(__dirname, '..', 'scripts', 'cf_ci_smoke.js'), u], { encoding: 'utf8', env: Object.assign({}, process.env, { SMOKE_RETRIES: '2', SMOKE_WAIT_MS: '50' }) }, (err, stdout) => res({ status: err ? err.code : 0, stdout })); });
