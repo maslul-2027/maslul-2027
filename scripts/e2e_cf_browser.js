@@ -184,6 +184,15 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     await P1.selectOption('#periodBy','department');assert.equal(await P1.locator('#periodPdf').count(),0,'changed filters immediately invalidate old export');assert.equal(await P1.locator('[data-period-trend]').count(),0);await P1.click('#periodLoad');await P1.waitForSelector('#periodPdf',{timeout:30000});assert.ok((await P1.locator('[data-period-comparison="marches"]').innerText()).includes('מחלקה'));await P1.setViewportSize({width:390,height:844});await P1.fill('#periodTo','2093-03-30');assert.equal(await P1.locator('#periodPdf').count(),0,'date edit invalidates old export immediately');
   });
   await T('B9e OWNER acceptance: shared intake, four independently scoped commanders, canonical group entry, report and audited PDF',async()=>{await require('./lib/cf_owner_acceptance_browser.js')(browser,P1,BASE,OUT,{fill,ready,doLogin,enrollPage,stamp});});
+  await T('B9f Cloudflare preflight displays persisted checks after a real click and reload, never calls unavailable backup a success',async()=>{
+    await P1.goto(BASE+'/#/d/backup'); await P1.getByRole('button',{name:'בדיקת מוכנות (Preflight)',exact:true}).waitFor({state:'visible',timeout:30000});
+    await P1.getByRole('button',{name:'בדיקת מוכנות (Preflight)',exact:true}).click();
+    await P1.getByText('חיבור למסד D1',{exact:true}).waitFor({state:'visible',timeout:30000});
+    assert.ok(await P1.getByText('סיכום: INCOMPLETE',{exact:true}).isVisible());
+    assert.ok(await P1.getByText('גיבוי עצמאי וייצוא מלא',{exact:true}).isVisible());
+    await P1.reload(); await P1.getByText('חיבור למסד D1',{exact:true}).waitFor({state:'visible',timeout:30000});
+    assert.ok(await P1.getByText('סיכום: INCOMPLETE',{exact:true}).isVisible());
+  });
   await T('B10 no page errors were thrown in either phone', async () => { assert.deepEqual(errs, [], JSON.stringify(errs).slice(0, 600)); });
   await browser.close(); if (local) await local.close(); console.log('CF BROWSER E2E (Chromium, mobile viewports, isolated contexts) TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('HARNESS ERROR', e); process.exit(2); });

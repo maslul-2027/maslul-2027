@@ -76,6 +76,19 @@ function unb32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, 
     C = await addPerson('C', 'מפקד צוות 2 (זר)', 'c-' + stamp + '@example.test', { role: 'commander', courseIds: [cid], unitIds: [], scope: { type: 'team', id: t2.id } });
     V = await addPerson('V', 'צופה', 'v-' + stamp + '@example.test', { role: 'viewer', courseIds: [cid], unitIds: [] }); assert.notEqual(A.c.jar.c, B.c.jar.c);
     const who = await A.c.api('whoAmI'); assert.ok(who.ok, JSON.stringify(who)); assert.equal(who.data.role, 'commander'); });
+  await T('S6b Cloudflare preflight: admin gets actual D1 and session checks, missing backup remains blocked, saved full result and no unauthorized access', async () => {
+    assert.equal((await anon.api('preflight.last'))._status,401);
+    for(const person of [A,B,C,V]) { assert.equal((await person.c.api('preflight.run'))._status,403); assert.equal((await person.c.api('preflight.last'))._status,403); }
+    const prior=await admin.api('preflight.last'); assert.ok(prior.ok); assert.equal(prior.data,null);
+    const run=await admin.api('preflight.run'); assert.ok(run.ok); assert.equal(run.data.overall,'INCOMPLETE');
+    assert.deepEqual(run.data.counts,{PASS:4,FAIL:0,NOT_VERIFIED:2,BLOCKED:1});
+    assert.equal(run.data.checks.find(c=>c.id==='cf.backup').status,'BLOCKED');
+    assert.equal(run.data.checks.find(c=>c.id==='cf.recovery').status,'NOT_VERIFIED');
+    assert.equal(run.data.checks.find(c=>c.id==='cf.db').status,'PASS');
+    const other=client(); assert.ok((await other('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);
+    const last=await other.api('preflight.last'); assert.ok(last.ok); assert.deepEqual(last.data,run.data);
+    const denied=await admin('POST','/api',{method:'preflight.run',args:{}},{'x-csrf-token':'wrong'});assert.equal(denied._status,403);
+  });
   await T('S7 scope is server-side: team-1 commanders see only team-1 soldiers; the foreign team sees none of them; no count leaks', async () => {
     const all = (await admin.api('soldiers.list', { courseId: cid, opts: {} })).data, mine = all.filter(x => x.team_id === t1.id).map(x => x.id).sort(), other = all.filter(x => x.team_id === t2.id).map(x => x.id).sort();
     const a = await A.c.api('soldiers.list', { courseId: cid, opts: {} }), b = await B.c.api('soldiers.list', { courseId: cid, opts: {} }), c = await C.c.api('soldiers.list', { courseId: cid, opts: {} });
