@@ -47,6 +47,31 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     await P2.evaluate(()=>location.hash='#/home');await P2.waitForSelector('.daily-work');assert.equal(await P2.locator('#dailyWeatherCity').count(),0);assert.equal(await P2.locator('.daily-question,.daily-options,.daily-answer').count(),0);assert.equal(await P2.getByText('שאלת היום',{exact:true}).count(),0);assert.ok(await P2.locator('.daily-work-link').count()>0);
     assert.ok(await P2.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile daily strip');await P2.evaluate(()=>location.hash='#/soldiers');await P2.waitForSelector('#directoryAll');void na;
     const adm = await P2.evaluate(() => window.appClient.gw('GET', '/admin/users')); assert.equal(adm.ok, false); assert.equal(adm._status === undefined ? 403 : 403, 403); await P2.screenshot({ path: path.join(OUT, '06_commander_soldiers.png') }); });
+  await T('B6b admin-only sociometric card: editable, persisted after reload, invisible to assigned commander and denied on server', async () => {
+    await ready(P1); await ready(P2);
+    const assigned = await P2.evaluate(async () => (await window.appClient.api('soldiers.list',{courseId:window.__app.state.course.id,opts:{}})).data.find(x=>x.active));
+    assert.ok(assigned && assigned.id);
+    const id = assigned.id;
+    const read = p => p.evaluate(id => window.appClient.api('soldiers.card',{id}), id);
+    const original = await read(P1); assert.ok(original.ok); const previous = original.data.soldier.sociometric_third || '';
+    const marker = previous === 'QA synthetic A' ? 'QA synthetic B' : 'QA synthetic A';
+    await P1.goto(BASE+'/#/soldier/'+id); await P1.waitForSelector('#sSocio');
+    const set = async value => {
+      await P1.getByRole('button',{name:'עריכה',exact:true}).click(); await P1.waitForSelector('#fSocio');
+      assert.equal(await P1.locator('#fSocio').getAttribute('maxlength'),'20');
+      await fill(P1,'#fSocio',value); await fill(P1,'#fReason','synthetic QA');
+      await P1.getByRole('button',{name:'שמירה',exact:true}).click(); await P1.waitForSelector('#sSocio');
+      await P1.waitForFunction(value=>document.querySelector('#sSocio dd')?.textContent===(value||'—'),value);
+    };
+    await set(marker); await P1.reload(); await P1.waitForSelector('#sSocio'); assert.equal(await P1.locator('#sSocio dd').textContent(),marker);
+    const stored=await read(P1); assert.ok(stored.ok); assert.equal(stored.data.soldier.sociometric_third,marker);
+    await P2.goto(BASE+'/#/soldier/'+id); await P2.waitForSelector('#sHero');
+    assert.equal(await P2.locator('#sSocio,#fSocio').count(),0); assert.equal(await P2.getByText(marker,{exact:true}).count(),0);
+    const cmd=await read(P2); assert.ok(cmd.ok); assert.ok(!('sociometric_third' in cmd.data.soldier));
+    const denied=await P2.evaluate(id=>window.appClient.api('soldiers.update',{id,patch:{sociometric_third:'forbidden'},reason:'synthetic QA'}),id); assert.equal(denied.ok,false);
+    await set(previous); assert.equal((await read(P1)).data.soldier.sociometric_third||'',previous);
+    await P2.goto(BASE+'/#/soldiers'); await P2.waitForSelector('#directoryAll');
+  });
   await T('B7 shared data: a march saved on phone 2 is read by the admin on phone 1 (same database, separate sessions); after a reload both still see it', async () => {
     await ready(P1); await ready(P2);
     const mk = await P2.evaluate(async () => { const cid = window.__app.state.course.id, org = (await window.appClient.api('courses.org', { courseId: cid })).data, mine = (await window.appClient.api('assignments.mine', { courseId: cid })).data, tid = (mine.team_ids || [])[0] || org.teams[0].id, sol = (await window.appClient.api('soldiers.list', { courseId: cid, opts: {} })).data.slice(0, 2);
