@@ -311,7 +311,7 @@
     function score(x){return x&&!x.suppressed?ciNumber(x.mean):null;}
     var exams=o.exams&&o.exams.exams||[], means=exams.map(function(e){return e&&!e.suppressed?ciNumber(e.mean_effective):null;});
     var exam=means.length&&means.every(function(v){return v!==null;})?ciNumber(inMean(means)):null, ad=o.attendance_domains||{};
-    return { strengths:[['מבחנים',exam],['כש״ג',score(o.fitness)],['קליעה רגילה',score(o.marksmanship&&o.marksmanship.regular)],['ניווט',score(o.navigation)]],
+    return { strengths:[['מבחנים',exam],['כושר',score(o.fitness_index)],['קליעה רגילה',score(o.marksmanship&&o.marksmanship.regular)],['ניווט',score(o.navigation)]],
       attendance:[['מבחנים',ciNumber(ad.exams)],['כש״ג',ciNumber(ad.fitness)],['קליעה',ciNumber(ad.shooting)],['ניווט',ciNumber(ad.navigation)],['מסעות',ciNumber(ad.marches)],['שיעורים',ciNumber(ad.lessons)]] };
   }
   function ciRadar(title, axes, id, note, percent){
@@ -529,7 +529,7 @@
       body.replaceChildren(); var m = model; window.__insight.course = m;
       body.append(h('p', { class: 'muted', id: 'ciStamp', text: 'נקרא מהשרת ' + new Date(m.generatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · סיכומים קבוצתיים מוגנים (N≥' + IN_MIN_N + ') · ' + (m.course || '') }));
       if(cat==='all') body.append(h('div',{class:'ci-radar-grid-wrap'},[
-        ciRadar('פרופיל הישגים',m.profiles.strengths,'ciStrengthRadar','ממוצעי ציונים בסולם 0–100; מבחנים: ממוצע שווה של ממוצעי המבחנים. קליעה: רגילה בלבד. אין ציון משוקלל',false),
+        ciRadar('פרופיל הישגים',m.profiles.strengths,'ciStrengthRadar','ממוצעי ציונים בסולם 0–100; מבחנים: ממוצע שווה של ממוצעי המבחנים. קליעה: רגילה בלבד. כושר: 50% כש״ג ו־50% בוחן מסלול, לפי הציון הגבוה ביותר בכל בוחן לחניך. נדרשים שני ציונים',false),
         ciRadar('תמונת נוכחות לפי תחום',m.profiles.attendance,'ciAttendanceRadar','אחוז נוכחים מתוך רישומי נוכחות מפורשים; מסעות מתוך רישומי השתתפות',true)
       ]));
       var select=h('select',{id:'ciDomainSelect','aria-label':'בחירת תחום לתובנות'},CI_CATS.map(function(c){return h('option',{value:c[0],text:c[1]});}));
