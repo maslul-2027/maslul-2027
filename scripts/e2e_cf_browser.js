@@ -46,7 +46,17 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     await P2.locator('#people .srow[data-assigned=false]').first().click();await P2.waitForSelector('#directoryReadOnly');assert.equal(await P2.locator('#priv,#emBox,#progBox').count(),0);
     await P2.evaluate(()=>location.hash='#/home');await P2.waitForSelector('.daily-work');assert.equal(await P2.locator('#dailyWeatherCity').count(),0);assert.equal(await P2.locator('.daily-question,.daily-options,.daily-answer').count(),0);assert.equal(await P2.getByText('שאלת היום',{exact:true}).count(),0);assert.ok(await P2.locator('.daily-work-link').count()>0);
     assert.ok(await P2.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile daily strip');await P2.evaluate(()=>location.hash='#/soldiers');await P2.waitForSelector('#directoryAll');void na;
-    const adm = await P2.evaluate(() => window.appClient.gw('GET', '/admin/users')); assert.equal(adm.ok, false); assert.equal(adm._status === undefined ? 403 : 403, 403); await P2.screenshot({ path: path.join(OUT, '06_commander_soldiers.png') }); });
+    // Verify the real HTTP status and exact authorization code, not a constant expression.
+    const adminRead = await P1.evaluate(async () => { const r = await fetch('/admin/users', { credentials: 'same-origin' }); const j = await r.json(); return { status: r.status, ok: j.ok, users: Array.isArray(j.users) }; });
+    assert.deepEqual(adminRead, { status: 200, ok: true, users: true });
+    const denied = await P2.evaluate(async () => { const r = await fetch('/admin/users', { credentials: 'same-origin' }); const j = await r.json(); return { status: r.status, ok: j.ok, code: j.code, hasUsers: Object.prototype.hasOwnProperty.call(j, 'users') }; });
+    assert.deepEqual(denied, { status: 403, ok: false, code: 'FORBIDDEN', hasUsers: false });
+    const adm = await P2.evaluate(() => window.appClient.gw('GET', '/admin/users')); assert.equal(adm.ok, false); assert.equal(adm.code, 'FORBIDDEN');
+    const anonymous = await browser.newContext();
+    try {
+      const r = await anonymous.request.get(BASE + '/admin/users'); const j = await r.json();
+      assert.equal(r.status(), 401); assert.equal(j.ok, false); assert.equal(j.code, 'UNAUTHENTICATED'); assert.equal(Object.prototype.hasOwnProperty.call(j, 'users'), false);
+    } finally { await anonymous.close(); } await P2.screenshot({ path: path.join(OUT, '06_commander_soldiers.png') }); });
   await T('B7 shared data: a march saved on phone 2 is read by the admin on phone 1 (same database, separate sessions); after a reload both still see it', async () => {
     await ready(P1); await ready(P2);
     const mk = await P2.evaluate(async () => { const cid = window.__app.state.course.id, org = (await window.appClient.api('courses.org', { courseId: cid })).data, mine = (await window.appClient.api('assignments.mine', { courseId: cid })).data, tid = (mine.team_ids || [])[0] || org.teams[0].id, sol = (await window.appClient.api('soldiers.list', { courseId: cid, opts: {} })).data.slice(0, 2);
