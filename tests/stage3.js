@@ -359,5 +359,28 @@ t('unit','fitness index uses each soldier best in both types, excludes missing p
   assert.strictEqual(JSON.stringify(X.Fitness.groupIndex_(a,b,5)).includes('s0'),false);
 });
 
+t('integration','course overview uses paired best scores and suppresses an incomplete cohort without changing legacy KSG',()=>{
+  const w=setup(),{X,admin,c1,cT,cC}=w, type=X.Fitness.typesList(admin,c1).find(r=>!r.is_opening).id, ids=['a','a2','b','c','d'];
+  const manual=[];
+  for(const [i,k] of ids.entries()){
+    const soldier_id=w.S[k].id;
+    for(const weighted_score of [30,80+i*2]){
+      const r=X.Records.create(admin,'FitnessTests',c1,{request_id:X.Util.uuid(),soldier_id,test_date:'2026-03-01',test_type_id:type,pullups:10}).record;
+      X.Db.update('FitnessTests',r.id,{weighted_score}); // synthetic scoring fixture, not a new professional formula
+    }
+    for(const score of [40,90-i*2]) manual.push(X.Records.create(admin,'MaslulFitnessTests',c1,{request_id:X.Util.uuid(),soldier_id,test_date:'2026-03-02',duration:'12:30',score}).record);
+  }
+  const view=()=>X.Dashboard.overview(admin,c1,{});
+  assert.strictEqual(view().fitness_index.mean,85);
+  assert.strictEqual(X.Dashboard.overview(cC,c1,{}).fitness_index.mean,85);
+  assert.strictEqual(X.Dashboard.overview(cT,c1,{}).suppressed,true);
+  const legacy=view().fitness.mean;assert.notStrictEqual(legacy,85);
+  X.Records.cancel(admin,'MaslulFitnessTests',manual[0].id,'synthetic cancellation');
+  assert.strictEqual(view().fitness_index.mean,85);
+  X.Records.cancel(admin,'MaslulFitnessTests',manual[1].id,'synthetic cancellation');
+  assert.strictEqual(view().fitness_index.mean,null);assert.strictEqual(view().fitness_index.suppressed,true);
+  assert.strictEqual(view().fitness.mean,legacy,'manual tests never modify KSG');
+});
+
 console.log('\nBY TYPE:', JSON.stringify(counts), 'TOTAL pass=' + (counts.unit + counts.integration + counts.hardening) + ' fail=' + fail);
 if (fail) { console.log('FAILED:', failures.join(' | ')); process.exit(1); }
