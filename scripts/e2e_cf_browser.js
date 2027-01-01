@@ -215,6 +215,22 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     }
     await P1.setViewportSize({width:390,height:844});
   });
+  await T('B9h manual Maslul fitness group entry restores its own draft and verifies time and score from the server',async()=>{
+    await ready(P1);const cid=await P1.evaluate(()=>window.__app.state.course.id),date='2099-05-08';
+    const person=(await P1.evaluate(c=>window.appClient.api('soldiers.list',{courseId:c}),cid)).data.find(x=>x.active);
+    await P1.goto(BASE+'/#/d/fitness');await P1.getByRole('button',{name:/בוחן מסלול — הזנה קבוצתית/}).click();
+    await P1.waitForFunction(()=>document.querySelector('#beDraftStatus')?.textContent.includes('טיוטות נשמרות אוטומטית'));
+    await P1.fill('#be_test_date',date);
+    const duration='#be_'+person.id+'_duration',score='#be_'+person.id+'_score';
+    await P1.fill(duration,'12:30');await P1.fill(score,'86');
+    await P1.waitForFunction(()=>document.querySelector('#beDraftStatus')?.textContent.includes('טיוטה נשמרה בשרת'));
+    await P1.reload();await P1.waitForFunction(()=>document.querySelector('#beDraftStatus')?.textContent.includes('טיוטה שוחזרה'));
+    assert.equal(await P1.inputValue(duration),'12:30');assert.equal(await P1.inputValue(score),'86');
+    await P1.click('#beSave');await P1.waitForSelector('#beResult.msg.ok',{timeout:30000});
+    const after=await P1.evaluate(c=>window.appClient.api('fitness.list',{courseId:c,opts:{test_kind:'maslul_manual'}}),cid);
+    const row=after.data.find(x=>x.test_date===date&&x.soldier_id===person.id);assert.ok(row);assert.equal(row.duration,'12:30');assert.equal(row.score,86);
+    await P1.goto(BASE+'/#/d/fitness');await P1.waitForFunction(()=>document.body.textContent.includes('12:30')&&document.body.textContent.includes('86'));
+  });
   await T('B10 no page errors were thrown in either phone', async () => { assert.deepEqual(errs, [], JSON.stringify(errs).slice(0, 600)); });
   await browser.close(); if (local) await local.close(); console.log('CF BROWSER E2E (Chromium, mobile viewports, isolated contexts) TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('HARNESS ERROR', e); process.exit(2); });
