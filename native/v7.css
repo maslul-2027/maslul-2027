@@ -458,7 +458,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
 #view .ci-radar-grid-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px;margin:12px 0}
 #view .ci-radar-card{min-width:0;margin:0;padding:16px;border:1px solid #e2e4e7;border-radius:18px;background:#fff}
 #view .ci-radar-card h2{margin:0;font-size:1.17rem;color:#202a31}
-#view .ci-radar{width:100%;height:auto;max-height:280px;display:block;margin:auto;overflow:visible}
+#view .ci-radar{width:100%;height:auto;max-height:280px;display:block;margin:0 auto 12px;overflow:hidden}
 #view .ci-radar-grid{fill:none;stroke:#dbe0e5;stroke-width:1}
 #view .ci-radar-fill{fill:#8d213d25;stroke:#8d213d;stroke-width:2;stroke-linejoin:round}
 #view .ci-radar-dot{fill:#8d213d;stroke:#fff;stroke-width:1.5}

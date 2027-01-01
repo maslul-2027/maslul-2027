@@ -315,9 +315,9 @@
       attendance:[['מבחנים',ciNumber(ad.exams)],['כש״ג',ciNumber(ad.fitness)],['קליעה',ciNumber(ad.shooting)],['ניווט',ciNumber(ad.navigation)],['מסעות',ciNumber(ad.marches)],['שיעורים',ciNumber(ad.lessons)]] };
   }
   function ciRadar(title, axes, id, note, percent){
-    var n=axes.length,cx=150,cy=122,r=84,coordinates=function(i,v){var a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];};
+    var n=axes.length,cx=170,cy=142,r=84,coordinates=function(i,v){var a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*r*v/100,cy+Math.sin(a)*r*v/100];};
     function points(v){return axes.map(function(_,i){return coordinates(i,v).join(',');}).join(' ');}
-    var graph=sv('svg',{viewBox:'0 0 300 244',class:'ci-radar',role:'img','aria-label':title+' — '+axes.map(function(x){return x[0]+': '+(x[1]===null?'לא זמין':x[1]+(percent?'%':''));}).join(', ')});
+    var graph=sv('svg',{viewBox:'0 0 340 284',class:'ci-radar',role:'img','aria-label':title+' — '+axes.map(function(x){return x[0]+': '+(x[1]===null?'לא זמין':x[1]+(percent?'%':''));}).join(', ')});
     [25,50,75,100].forEach(function(v){graph.append(sv('polygon',{points:points(v),class:'ci-radar-grid'}));});
     axes.forEach(function(x,i){var edge=coordinates(i,100);graph.append(sv('line',{x1:cx,y1:cy,x2:edge[0],y2:edge[1],class:'ci-radar-grid'}));});
     if(axes.every(function(x){return x[1]!==null;}))graph.append(sv('polygon',{points:axes.map(function(x,i){return coordinates(i,x[1]).join(',');}).join(' '),class:'ci-radar-fill'}));
