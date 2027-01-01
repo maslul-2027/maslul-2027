@@ -199,6 +199,22 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     await P1.reload(); await P1.getByText('חיבור למסד D1',{exact:true}).waitFor({state:'visible',timeout:30000});
     assert.ok(await P1.getByText('סיכום: INCOMPLETE',{exact:true}).isVisible());
   });
+  await T('B9g radar labels stay inside chart and clear of value cards at phone widths',async()=>{
+    await P1.goto(BASE+'/#/insight/course');
+    await P1.waitForSelector('#ciStrengthRadar .ci-radar-label',{timeout:30000});
+    await P1.waitForSelector('#ciAttendanceRadar .ci-radar-label',{timeout:30000});
+    await P1.evaluate(()=>document.fonts.ready);
+    for(const width of [320,390,414,768]){
+      await P1.setViewportSize({width,height:844});
+      const evidence=await P1.evaluate(()=>['ciStrengthRadar','ciAttendanceRadar'].map(id=>{
+        const card=document.getElementById(id),b=card.querySelector('svg').getBoundingClientRect(),v=card.querySelector('.ci-radar-values').getBoundingClientRect();
+        return Array.from(card.querySelectorAll('text.ci-radar-label')).map(x=>{const t=x.getBoundingClientRect();return {label:x.textContent,inside:t.top>=b.top-0.5&&t.bottom<=b.bottom+0.5&&t.left>=b.left-0.5&&t.right<=b.right+0.5,clear:t.bottom<=v.top-4};});
+      }));
+      assert.ok(evidence.flat().every(x=>x.inside&&x.clear),JSON.stringify({width,evidence}));
+      assert.ok(await P1.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'radar width '+width);
+    }
+    await P1.setViewportSize({width:390,height:844});
+  });
   await T('B10 no page errors were thrown in either phone', async () => { assert.deepEqual(errs, [], JSON.stringify(errs).slice(0, 600)); });
   await browser.close(); if (local) await local.close(); console.log('CF BROWSER E2E (Chromium, mobile viewports, isolated contexts) TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('HARNESS ERROR', e); process.exit(2); });
