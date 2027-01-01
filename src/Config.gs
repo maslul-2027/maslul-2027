@@ -5,7 +5,7 @@
 
 const APP = {
   VERSION: '1.0.6-b7b8-r3-product-dev6.2-uxqa1',
-  SCHEMA_VERSION: 4,
+  SCHEMA_VERSION: 5,
   TZ: 'Asia/Jerusalem',
   PROP: {
     MAIN_DB: 'MAIN_SPREADSHEET_ID',
