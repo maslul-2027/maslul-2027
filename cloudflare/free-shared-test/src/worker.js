@@ -12,7 +12,10 @@ import { publicIntake, adminIntake } from './intake.js';
 import { entryDraft } from './drafts.js';
 import { publicWeather } from './weather.js';
 import { eq, sha256Hex } from './util.js';
-seedHints(ROUTE_TABLES);
+// The survey exercises default KSG requests, not the alternate manual Maslul
+// selector; include its table up front so version-keyed reads cannot be stale.
+const manualFitnessHints = Object.fromEntries(['fitness.list','fitness.create','soldiers.card','dash.overview','dash.home','dash.compareCourses','dash.strengthsGaps'].map(m=>[m,Array.from(new Set([...(ROUTE_TABLES[m]||[]),'MaslulFitnessTests']))]));
+seedHints({...ROUTE_TABLES,...manualFitnessHints});
 warmup();   // compile the hot engine paths during start-up, not inside the first user request (see warm.js)
 const COOKIE = '__Host-maslul_sid';
 const FILE_ROUTES = new Set(['backup.create', 'backup.restore', 'backup.recover', 'reports.fullExport']);
