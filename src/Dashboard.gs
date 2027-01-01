@@ -22,6 +22,7 @@ const Dashboard = {
       soldiers: soldiers.length, active_soldiers: soldiers.filter(function (s) { return Util.isTrue(s.active); }).length,
       // D2 sub-cohort rule: every domain figure goes through Analytics.group*_ (cohort-gated, no per-soldier element, suppressed metrics carry { suppressed:true, reason } and null values)
       fitness: Analytics.groupFitness_(Snapshot.rows(ctx, 'FitnessTests', courseId, flt), soldiers.length),
+      fitness_index: Fitness.groupIndex_(Snapshot.rows(ctx,'FitnessTests',courseId,flt),Snapshot.rows(ctx,'MaslulFitnessTests',courseId,flt),soldiers.length),
       marksmanship: Analytics.groupMarksmanship_(Snapshot.rows(ctx, 'MarksmanshipTests', courseId, flt), soldiers.length),
       navigation: Analytics.groupNavigation_(Snapshot.navigationRows(ctx, courseId, flt), soldiers.length),
       exams: Analytics.groupExams_(courseId, Snapshot.rows(ctx, 'TheoreticalExamAttempts', courseId, flt), Snapshot.rows(ctx, 'ExamMeetings', courseId, flt), soldiers.length),

@@ -6,7 +6,8 @@
   var EH_ITEMS = [
     /* group entry — many soldiers, one screen */
     { id: 'nav-g', kind: 'g', dom: 'nav', re: /קבוצתית/, icon: '🧭', name: 'ניווט', desc: 'ציונים לכמה חניכים ברצף' },
-    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /קבוצתית/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
+    { id: 'maslul-fit-g', kind: 'g', dom: 'fitness', re: /בוחן מסלול — הזנה קבוצתית/, icon: '🏃', name: 'בוחן מסלול', desc: 'הזנת זמן וציון לכל המשתתפים' },
+    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /הזנה קבוצתית — כש״ג/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
     { id: 'exam-g', kind: 'g', dom: 'exams', re: /קבוצתית/, icon: '📝', name: 'מבחנים עיוניים', desc: 'מועד א׳ / ב׳ / ג׳' },
     { id: 'mk-g', kind: 'g', dom: 'mk', re: /אירוע קליעה חדש/, icon: '🎯', name: 'קליעה', desc: 'פתיחת אירוע והזנת ציונים' },
     { id: 'qual-g', kind: 'g', dom: 'qual', re: /קבוצתי/, icon: '🎖', name: 'עדכון הסמכות', desc: 'עדכון הסמכה לכמה חניכים' },
@@ -14,7 +15,8 @@
     { id: 'mar-g', kind: 'g', dom: 'marches', event: true, re: /מסע חדש/, name: 'מסע חדש', desc: 'פתיחת מסע ורשימת משתתפים' },
     /* personal entry — one soldier / one event */
     { id: 'att-p', kind: 'p', dom: 'attendance', list: true, name: 'נוכחות — תיקון אישי', desc: 'בחרו אירוע קיים ומשתתף לעדכון' },
-    { id: 'fit-p', kind: 'p', dom: 'fitness', re: /בודד/, icon: '🏃', name: 'כש״ג', desc: 'מבחן אחד לחניך' },
+    { id: 'maslul-fit-p', kind: 'p', dom: 'fitness', re: /בוחן מסלול/, icon: '🏃', name: 'בוחן מסלול', desc: 'זמן וציון ידני' },
+    { id: 'fit-p', kind: 'p', dom: 'fitness', re: /הזנת כש״ג — חניך בודד/, icon: '🏃', name: 'כש״ג', desc: 'מבחן אחד לחניך' },
     { id: 'nav-p', kind: 'p', dom: 'nav', re: /בודדת/, icon: '🧭', name: 'ניווט', desc: 'תוצאה אחת לחניך' },
     { id: 'exam-p', kind: 'p', dom: 'exams', re: /הזנת מועד/, icon: '📝', name: 'מבחן עיוני', desc: 'מועד אחד לחניך' },
     { id: 'mar-p', kind: 'p', dom: 'marches', list: true, name: 'מסעות — עדכון משתתף', desc: 'בחרו מסע קיים ועדכנו השתתפות' },

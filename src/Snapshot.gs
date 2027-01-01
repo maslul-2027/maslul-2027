@@ -34,7 +34,7 @@ const Snapshot = {
   },
 
   /** Column that carries the date of each soldier-bound result table (for from/to filters and trends). */
-  DATE_COL: { NavigationTests: 'test_date', FitnessTests: 'test_date', MarksmanshipTests: 'test_date', TheoreticalExamAttempts: 'attempt_date',
+  DATE_COL: { NavigationTests: 'test_date', FitnessTests: 'test_date', MaslulFitnessTests: 'test_date', MarksmanshipTests: 'test_date', TheoreticalExamAttempts: 'attempt_date',
     ExamMeetings: 'meeting_date', SoldierEvents: 'event_date', ReadinessRecords: 'start_date', QualificationAssignments: 'completion_date' },
 
   /**

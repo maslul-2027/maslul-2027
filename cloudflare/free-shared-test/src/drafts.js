@@ -5,9 +5,10 @@ import { transaction, callEngine, engineEmail, entryFormScopes } from './host.js
 import { guardStatement, isConflict } from './store.js';
 import { seal, open, randToken } from './util.js';
 const TTL=24*60*60*1000;
-const DOMAINS=new Set(['nav','fitness','exams','readiness']);
+const DOMAINS=new Set(['nav','fitness','maslul-fitness','exams','readiness']);
 const FORM_DOMAINS=new Set(['attendance/new','marches/new']);
 const PERSONAL_FIELDS={
+  'maslul-fitness/personal':['test_date','duration','score','notes'],
   'fitness/personal':['test_type_id','test_date','pullups','parallel_bars','trap_bar','run150x2','run3km','notes'],
   'nav/personal':['navigation_type_id','test_date','distance_km','plan_score','debrief_score','points_completed','points_total','notes'],
   'exams/personal':['exam_id','attempt','attempt_date','score'],

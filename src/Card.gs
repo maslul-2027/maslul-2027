@@ -8,6 +8,7 @@ const Card = {
   build(ctx, id) {
     const base = Soldiers.card(ctx, id), sid = base.soldier.id, courseId = base.soldier.course_id || Db.get('Soldiers', sid).course_id;
     base.fitness = Fitness.summary(ctx, courseId, sid); base.fitness.history = Fitness.list(ctx, courseId, { soldierId: sid }).slice(0, 50);
+    base.maslul_fitness = Fitness.manualList(ctx,courseId,{soldierId:sid}).slice(0,50);
     base.marksmanship = Marksmanship.summary(ctx, courseId, sid); base.marksmanship.history = Marksmanship.list(ctx, courseId, { soldierId: sid }).slice(0, 50);
     base.exams = Exams.summary(ctx, courseId, sid); base.exams.history = Exams.attemptsList(ctx, courseId, { soldierId: sid }).slice(0, 50);
     base.attendance = Attendance.summary(ctx, courseId, sid, {}); base.attendance.log = Attendance.soldierLog(ctx, courseId, sid).slice(0, 100);
@@ -25,6 +26,7 @@ const Card = {
     const T = [], add = function (date, type, title, detail, id) { if (date) T.push({ date: date, type: type, title: title, detail: detail === undefined || detail === null ? '' : String(detail), record_id: id || '' }); };
     (c.navigation.records || []).forEach(function (r) { add(r.test_date, 'navigation', 'ניווט — ' + (r.type_name || ''), r.final_display, r.id); });
     c.fitness.history.forEach(function (r) { add(r.test_date, 'fitness', 'כש״ג', r.weighted_display, r.id); });
+    (c.maslul_fitness||[]).forEach(function(r){add(r.test_date,'fitness','בוחן מסלול',r.duration+' · '+r.score,r.id);});
     c.marksmanship.history.forEach(function (r) { add(r.test_date, 'marksmanship', r.event_name ? 'קליעה — ' + r.event_name : 'קליעה (רשומה קודמת)', r.examiner_score !== null && r.examiner_score !== undefined ? r.examiner_score : r.ylm_score, r.id); });
     c.exams.history.forEach(function (r) { add(r.attempt_date, 'exam', 'מבחן ' + r.exam_name + ' — מועד ' + r.attempt, r.score, r.id); });
     c.attendance.log.forEach(function (r) { if (!r.present || r.early_exit) add(r.date || r.event_date, 'attendance', r.present ? 'יציאה מוקדמת' : 'היעדרות', r.activity_type_name || '', r.id); });

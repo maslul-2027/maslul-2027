@@ -2072,8 +2072,8 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
     attendance: { title: 'נוכחות ואירועים', lists: [{ h: 'אירועי נוכחות', m: 'attendance.events', a: CID, row: function (e) { return [(e.type_name || 'אירוע') + ' · ' + fmtD(e.event_date), 'נוכחים ' + (e.present === null || e.present === undefined ? 'מדוכא' : e.present) + ' · חסרים ' + (e.absent === null || e.absent === undefined ? 'מדוכא' : e.absent) + ' · סה״כ ' + (e.total || 0) + ' · לחצו לעריכת משתתפים']; }, click: function (e, reload) { participantEditor('attendance', e, reload); } }],
       forms: [{ t: 'אירוע נוכחות חדש', m: 'attendance.create', pre: ['acttypes.list'], fields: function (P) { return [{ n: 'event_date', l: 'תאריך', t: 'date', req: 1 }, { n: 'activity_type_id', l: 'סוג פעילות', t: 'select', req: 1, o: (P['acttypes.list'] || []).filter(function (t) { return t.active; }).map(function (t) { return [t.id, t.name]; }) }, { n: 'absent', l: 'חסרים', t: 'multisoldier' }]; }, build: function (x, requestId) { return { request_id: requestId, event_date: x.event_date, activity_type_id: x.activity_type_id, scope_type: myScope().t, scope_id: myScope().id, absent: (x.absent || []).map(function (id) { return { soldier_id: id }; }) }; } },
         { t: 'סוג פעילות חדש', admin: 1, m: 'acttypes.create', fields: function () { return [{ n: 'name', l: 'שם', req: 1 }]; }, build: function (x) { return { courseId: S.course.id, name: x.name }; }, raw: 1 }] },
-    fitness: { title: 'כשירות גופנית', lists: [{ h: 'תוצאות', m: 'fitness.list', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + fmtD(r.test_date) + (r.type_name ? ' · ' + r.type_name : ''), fitScoreText(r)]; } }],
-      forms: [{ t: 'הזנה קבוצתית — כש״ג', m: 'fitness.create', screen: function () { BulkEntry(BULK.fitness); } }, { t: 'הזנת כש״ג — חניך בודד', m: 'fitness.create', pre: ['fitness.types'], live: fitLive, fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'test_type_id', l: 'סוג מבחן', t: 'select', req: 1, o: regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }) }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1 }].concat(fitnessPersonalFields(), [{ n: 'notes', l: 'הערות' }]); } }] },
+    fitness: { title: 'כושר', lists: [{ h: 'תוצאות כש״ג', m: 'fitness.list', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + fmtD(r.test_date) + (r.type_name ? ' · ' + r.type_name : ''), fitScoreText(r)]; } }, {h:'תוצאות בוחן מסלול',m:'fitness.list',a:function(){return {courseId:S.course.id,opts:{test_kind:'maslul_manual'}};},row:function(r){return [(r.soldier_name||sname(r.soldier_id))+' · '+fmtD(r.test_date),'זמן: '+r.duration+' · ציון: '+r.score];},click:function(r,reload){recordSheet('MaslulFitnessTests',r,reload);}}],
+      forms: [{ t: 'הזנה קבוצתית — כש״ג', m: 'fitness.create', screen: function () { BulkEntry(BULK.fitness); } }, { t: 'הזנת כש״ג — חניך בודד', m: 'fitness.create', pre: ['fitness.types'], live: fitLive, fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'test_type_id', l: 'סוג מבחן', t: 'select', req: 1, o: regularFitnessTypes(P['fitness.types']).map(function (t) { return [t.id, t.name]; }) }, { n: 'test_date', l: 'תאריך', t: 'date', req: 1 }].concat(fitnessPersonalFields(), [{ n: 'notes', l: 'הערות' }]); } }, {t:'בוחן מסלול — חניך בודד',m:'fitness.create',manual:true,fields:function(){return [{n:'soldier_id',l:'חניך',t:'soldier',req:1},{n:'test_date',l:'תאריך',t:'date',req:1},{n:'duration',l:'זמן (דקות:שניות)',ph:'12:30',req:1},{n:'score',l:'ציון ידני (0–100)',t:'number',req:1},{n:'notes',l:'הערות'}];},build:function(x,req){return Object.assign({request_id:req,test_kind:'maslul_manual'},x);}}, {t:'בוחן מסלול — הזנה קבוצתית',m:'fitness.create',screen:function(){BulkEntry(BULK.maslulFitness);}}] },
     exams: { title: 'מבחנים עיוניים', lists: [{ h: 'ניסיונות', m: 'exams.attempts', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + (r.exam_name || ''), 'מועד ' + r.attempt + ' · ' + fmtD(r.attempt_date) + ' · ציון ' + r.score]; } }, { h: 'שיחות/ועדות נדרשות', m: 'exams.meetings', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + (r.exam_name || ''), 'בוצע: ' + YES(r.done)]; } }],
       forms: [{ t: 'הזנה קבוצתית — ציוני מבחן (ברירת מחדל)', m: 'exams.attempt', screen: function () { BulkEntry(BULK.exams); } }, { t: 'הגדרת מבחן', admin: 1, m: 'exams.defCreate', fields: function () { return [{ n: 'name', l: 'שם המבחן', req: 1 }]; } }, { t: 'הזנת מועד (א׳/ב׳/ג׳)', m: 'exams.attempt', pre: ['exams.defs'], fields: function (P) { return [{ n: 'soldier_id', l: 'חייל', t: 'soldier', req: 1 }, { n: 'exam_id', l: 'מבחן', t: 'select', req: 1, o: (P['exams.defs'] || []).map(function (d) { return [d.id, d.name]; }) }, { n: 'attempt', l: 'מועד', t: 'select', req: 1, o: [['A', 'א׳'], ['B', 'ב׳'], ['C', 'ג׳']] }, { n: 'attempt_date', l: 'תאריך', t: 'date', req: 1 }, { n: 'score', l: 'ציון', t: 'number', req: 1 }]; }, build: function (x) { return Object.assign({ request_id: rid() }, x); } }] },
     nav: { title: 'ניווט', lists: [{ h: 'תוצאות', m: 'nav.list', a: CID, row: function (r) { return [(r.soldier_name || sname(r.soldier_id)) + ' · ' + fmtD(r.test_date), 'ציון סופי: ' + (r.final_score === null || r.final_score === undefined ? '—' : Math.round(r.final_score * 10) / 10)]; } }],
@@ -2262,7 +2262,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
       var useDraft=eventDraft||personalDraft, saveLabel=useDraft?'אישור ושמירה סופית':'שמירה';
       var save = h('button', { class: 'primary', type: 'submit', text: saveLabel }); f.append(msg, h('div', { class: 'btns' }, [save, h('button', { class: 'secondary', type: 'button', text: 'ביטול', onclick: function () { go('d/' + id); } })]));
       var dfCid=S.course.id,dfReady=!useDraft,dfBlocked=false,dfFlight=false,dfFinal=false,dfConfirmed=false,dfRevision='',dfSaved='',dfTimer=null,dfStatus,dfDiscard;
-      var dfCall=function(mode,data){return C.gw('POST','/api/draft/'+mode,Object.assign({courseId:dfCid,domain:id+(personalDraft?'/personal':'/new')},data||{}));};
+      var dfCall=function(mode,data){return C.gw('POST','/api/draft/'+mode,Object.assign({courseId:dfCid,domain:(spec.manual?'maslul-fitness':id)+(personalDraft?'/personal':'/new')},data||{}));};
       function dfSnapshot(){
         if(personalDraft){var sid=ins.soldier_id.value,vals={};fields.forEach(function(fd){if(fd.n!=='soldier_id'&&!wraps[fd.n].hidden)vals[fd.n]=String(ins[fd.n].value||'');});return {shared:{request_id:req,confirmed:dfConfirmed?'1':'0'},reason:'',rows:sid?[{id:sid,base:'',vals:vals}]:[]};}
         var sp=selectedScope(), sh={request_id:req,scope_type:sp.t,scope_id:sp.id,confirmed:dfConfirmed?'1':'0'};fields.forEach(function(fd){if(fd.n!=='absent'&&fd.n!=='scope')sh[fd.n]=String(ins[fd.n].value||'');});return {shared:sh,reason:'',rows:eligibleChecks().map(function(ch){return {id:ch.value,base:'',vals:{absent:ch.checked?'1':'0'}};})};}
@@ -2346,7 +2346,7 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
     Object.keys(ins).forEach(function (k) { ins[k].addEventListener('input', later); ins[k].addEventListener('change', later); }); run();
   }
   var TBL = { fitness: 'FitnessTests', nav: 'NavigationTests', mk: 'MarksmanshipTests', exams: 'TheoreticalExamAttempts', marches: 'Marches', readiness: 'ReadinessRecords', events: 'SoldierEvents' };
-  var FIELD_LBL = { test_date: 'תאריך', notes: 'הערות', score: 'ציון', attempt_date: 'תאריך', distance_km: 'מרחק (ק״מ)', plan_score: 'ציון תכנון', debrief_score: 'ציון תחקיר', points_completed: 'נקודות שנדקרו', points_total: 'סך נקודות', weapon_type: 'נשק', distance_m: 'מרחק (מ׳)', examiner_score: 'ציון מטווח', ylm_score: 'ציון מטווח קודם', march_date: 'תאריך', location: 'מקום', km_no_stretcher: 'ק״מ ללא אלונקה', km_stretcher: 'ק״מ עם אלונקה', description: 'תיאור', restrictions: 'מגבלות', status: 'סטטוס', pullups: 'מתח', parallel_bars: 'מקבילים', trap_bar: 'Trap Bar', run150x2: 'ריצת 300 מ׳', run3km: 'ריצת 3 ק״מ' };
+  var FIELD_LBL = { duration:'זמן (דקות:שניות)', test_date: 'תאריך', notes: 'הערות', score: 'ציון', attempt_date: 'תאריך', distance_km: 'מרחק (ק״מ)', plan_score: 'ציון תכנון', debrief_score: 'ציון תחקיר', points_completed: 'נקודות שנדקרו', points_total: 'סך נקודות', weapon_type: 'נשק', distance_m: 'מרחק (מ׳)', examiner_score: 'ציון מטווח', ylm_score: 'ציון מטווח קודם', march_date: 'תאריך', location: 'מקום', km_no_stretcher: 'ק״מ ללא אלונקה', km_stretcher: 'ק״מ עם אלונקה', description: 'תיאור', restrictions: 'מגבלות', status: 'סטטוס', pullups: 'מתח', parallel_bars: 'מקבילים', trap_bar: 'Trap Bar', run150x2: 'ריצת 300 מ׳', run3km: 'ריצת 3 ק״מ' };
   var SKIP_F = /^(id|course_id|soldier_id|record_status|created_at|created_by|updated_at|updated_by|version|request_id|cancel_reason|cancelled_at|cancelled_by|exam_id|test_type_id|navigation_type_id|scoring_version_id|final_score|attempt)$/;
   function recordSheet(table, row, reload) {
     var body = h('div', {}), hist = h('div', { 'aria-live': 'polite' }), notes = h('div', { 'aria-live': 'polite' }), nt = h('textarea', { id: 'snT', maxlength: '500' });
@@ -3202,6 +3202,14 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
     recVals: function (r) { var v = {}; FIT_COLS.forEach(function (c) { v[c.n] = r.raw && r.raw[c.n] !== undefined && r.raw[c.n] !== null ? r.raw[c.n] : ''; }); return v; },
     createArgs: function (s, v, o, req) { var d = { request_id: req, soldier_id: s.id, test_type_id: o.test_type_id, test_date: o.test_date, notes: '' }; FIT_COLS.forEach(function (c) { if (v[c.n] !== null && v[c.n] !== undefined) d[c.n] = v[c.n]; }); return { courseId: S.course.id, data: d }; }
   };
+  BULK.maslulFitness = {
+    domain:'fitness',draftDomain:'maslul-fitness',back:'d/fitness',title:'בוחן מסלול — הזנה קבוצתית',description:'הזינו זמן בדקות:שניות וציון ידני לכל חניך. אין חישוב אוטומטי בשלב זה.',table:'MaslulFitnessTests',createM:'fitness.create',pre:[],
+    shared:[{n:'test_date',l:'תאריך',t:'date',req:1,def:'today'}],cols:[{n:'duration',l:'זמן (דק׳:שנ׳)',t:'time',req:1},{n:'score',l:'ציון ידני',t:'number',min:0,max:100,req:1}],sharedEdit:[],
+    rowErr:function(v){var t=v('duration');return t&&/^0+:00$/.test(t)?'זמן חייב להיות גדול מאפס':'';},
+    savedLabel:function(r){return 'זמן '+r.duration+' · ציון '+r.score;},existingKey:function(o){return /^\d{4}-\d{2}-\d{2}$/.test(o.test_date)?o.test_date:'';},
+    existing:function(o,fresh){return api('fitness.list',{courseId:S.course.id,opts:{test_kind:'maslul_manual'}},fresh?'fresh':undefined).then(function(r){if(r.ok)r={ok:true,data:(r.data||[]).filter(function(x){return x.test_date===o.test_date;})};return r;});},
+    recVals:function(r){return {duration:r.duration,score:r.score};},createArgs:function(s,v,o,req){return {courseId:S.course.id,data:{request_id:req,test_kind:'maslul_manual',soldier_id:s.id,test_date:o.test_date,duration:v.duration,score:v.score}};}
+  };
   /* ---- theoretical exams: one moed (A/B/C) of one exam for the whole group; the server keeps the A→B→C order rules and opens the required meeting itself ---- */
   BULK.exams = {
     domain: 'exams', back: 'd/exams', title: 'הזנה קבוצתית — ציוני מבחן', table: 'TheoreticalExamAttempts', createM: 'exams.attempt', pre: ['exams.defs'],
@@ -3526,7 +3534,8 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
   var EH_ITEMS = [
     /* group entry — many soldiers, one screen */
     { id: 'nav-g', kind: 'g', dom: 'nav', re: /קבוצתית/, icon: '🧭', name: 'ניווט', desc: 'ציונים לכמה חניכים ברצף' },
-    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /קבוצתית/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
+    { id: 'maslul-fit-g', kind: 'g', dom: 'fitness', re: /בוחן מסלול — הזנה קבוצתית/, icon: '🏃', name: 'בוחן מסלול', desc: 'הזנת זמן וציון לכל המשתתפים' },
+    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /הזנה קבוצתית — כש״ג/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
     { id: 'exam-g', kind: 'g', dom: 'exams', re: /קבוצתית/, icon: '📝', name: 'מבחנים עיוניים', desc: 'מועד א׳ / ב׳ / ג׳' },
     { id: 'mk-g', kind: 'g', dom: 'mk', re: /אירוע קליעה חדש/, icon: '🎯', name: 'קליעה', desc: 'פתיחת אירוע והזנת ציונים' },
     { id: 'qual-g', kind: 'g', dom: 'qual', re: /קבוצתי/, icon: '🎖', name: 'עדכון הסמכות', desc: 'עדכון הסמכה לכמה חניכים' },
@@ -3534,7 +3543,8 @@ body,button,input,select,textarea{font-family:Arial,Alef,system-ui,sans-serif}
     { id: 'mar-g', kind: 'g', dom: 'marches', event: true, re: /מסע חדש/, name: 'מסע חדש', desc: 'פתיחת מסע ורשימת משתתפים' },
     /* personal entry — one soldier / one event */
     { id: 'att-p', kind: 'p', dom: 'attendance', list: true, name: 'נוכחות — תיקון אישי', desc: 'בחרו אירוע קיים ומשתתף לעדכון' },
-    { id: 'fit-p', kind: 'p', dom: 'fitness', re: /בודד/, icon: '🏃', name: 'כש״ג', desc: 'מבחן אחד לחניך' },
+    { id: 'maslul-fit-p', kind: 'p', dom: 'fitness', re: /בוחן מסלול/, icon: '🏃', name: 'בוחן מסלול', desc: 'זמן וציון ידני' },
+    { id: 'fit-p', kind: 'p', dom: 'fitness', re: /הזנת כש״ג — חניך בודד/, icon: '🏃', name: 'כש״ג', desc: 'מבחן אחד לחניך' },
     { id: 'nav-p', kind: 'p', dom: 'nav', re: /בודדת/, icon: '🧭', name: 'ניווט', desc: 'תוצאה אחת לחניך' },
     { id: 'exam-p', kind: 'p', dom: 'exams', re: /הזנת מועד/, icon: '📝', name: 'מבחן עיוני', desc: 'מועד אחד לחניך' },
     { id: 'mar-p', kind: 'p', dom: 'marches', list: true, name: 'מסעות — עדכון משתתף', desc: 'בחרו מסע קיים ועדכנו השתתפות' },
@@ -4200,7 +4210,7 @@ var RK = (function () {
     function score(x){return x&&!x.suppressed?ciNumber(x.mean):null;}
     var exams=o.exams&&o.exams.exams||[], means=exams.map(function(e){return e&&!e.suppressed?ciNumber(e.mean_effective):null;});
     var exam=means.length&&means.every(function(v){return v!==null;})?ciNumber(inMean(means)):null, ad=o.attendance_domains||{};
-    return { strengths:[['מבחנים',exam],['כש״ג',score(o.fitness)],['קליעה רגילה',score(o.marksmanship&&o.marksmanship.regular)],['ניווט',score(o.navigation)]],
+    return { strengths:[['מבחנים',exam],['כושר',score(o.fitness_index)],['קליעה רגילה',score(o.marksmanship&&o.marksmanship.regular)],['ניווט',score(o.navigation)]],
       attendance:[['מבחנים',ciNumber(ad.exams)],['כש״ג',ciNumber(ad.fitness)],['קליעה',ciNumber(ad.shooting)],['ניווט',ciNumber(ad.navigation)],['מסעות',ciNumber(ad.marches)],['שיעורים',ciNumber(ad.lessons)]] };
   }
   function ciRadar(title, axes, id, note, percent){
@@ -4418,7 +4428,7 @@ var RK = (function () {
       body.replaceChildren(); var m = model; window.__insight.course = m;
       body.append(h('p', { class: 'muted', id: 'ciStamp', text: 'נקרא מהשרת ' + new Date(m.generatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · סיכומים קבוצתיים מוגנים (N≥' + IN_MIN_N + ') · ' + (m.course || '') }));
       if(cat==='all') body.append(h('div',{class:'ci-radar-grid-wrap'},[
-        ciRadar('פרופיל הישגים',m.profiles.strengths,'ciStrengthRadar','ממוצעי ציונים בסולם 0–100; מבחנים: ממוצע שווה של ממוצעי המבחנים. קליעה: רגילה בלבד. אין ציון משוקלל',false),
+        ciRadar('פרופיל הישגים',m.profiles.strengths,'ciStrengthRadar','ממוצעי ציונים בסולם 0–100; מבחנים: ממוצע שווה של ממוצעי המבחנים. קליעה: רגילה בלבד. כושר: 50% כש״ג ו־50% בוחן מסלול, לפי הציון הגבוה ביותר בכל בוחן לחניך. נדרשים שני ציונים',false),
         ciRadar('תמונת נוכחות לפי תחום',m.profiles.attendance,'ciAttendanceRadar','אחוז נוכחים מתוך רישומי נוכחות מפורשים; מסעות מתוך רישומי השתתפות',true)
       ]));
       var select=h('select',{id:'ciDomainSelect','aria-label':'בחירת תחום לתובנות'},CI_CATS.map(function(c){return h('option',{value:c[0],text:c[1]});}));
