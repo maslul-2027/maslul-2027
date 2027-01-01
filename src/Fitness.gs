@@ -310,6 +310,43 @@ const Fitness = {
     return { component_scores: comps, weighted: w.score, missing: w.missing, version_id: usable ? usable.id : '' };
   },
 
+  /** Separate manual result: no automatic scoring until an owner-approved table exists. */
+  manualRecordType: {
+    editable: ['soldier_id','test_date','duration','score','notes'],
+    prepare(courseId, data) {
+      const sid = Util.str(data.soldier_id), soldier = Db.get('Soldiers', sid);
+      if (!soldier || soldier.course_id !== courseId || soldier.record_status !== RECORD_STATUS.ACTIVE || !Util.isTrue(soldier.active)) throw new AppError('VALIDATION', Records.SOLDIER_UNAVAILABLE);
+      const duration = typeof data.duration === 'string' ? data.duration.trim() : '', match = /^(\d{1,5}):([0-5]\d)$/.exec(duration);
+      if (!match || Number(match[1])*60+Number(match[2]) <= 0) throw new AppError('VALIDATION','הזינו זמן בדקות ושניות, למשל 12:30.');
+      const score = (typeof data.score === 'number' || typeof data.score === 'string' && /^\d+(?:\.\d+)?$/.test(data.score.trim())) ? Number(data.score) : NaN;
+      if (!Number.isFinite(score) || score < 0 || score > 100) throw new AppError('VALIDATION','יש להזין ציון בין 0 ל-100.');
+      const notes = Util.str(data.notes); if (notes.length > 1000) throw new AppError('VALIDATION','הערות ארוכות מדי.');
+      return {soldier_id:sid,test_date:Util.isoDate(Util.cellToIsoDate(data.test_date),'תאריך מבחן'),duration:String(Number(match[1]))+':'+match[2],score:score,notes:notes};
+    }
+  },
+  manualList(ctx, courseId, opts) {
+    opts=opts||{};
+    const rows=Records.list(ctx,'MaslulFitnessTests',courseId,{soldierId:opts.soldierId,includeCancelled:opts.includeCancelled===true});
+    const soldiers=Object.create(null); Db.where('Soldiers',s=>s.course_id===courseId).forEach(s=>{soldiers[s.id]=s;});
+    return rows.filter(r=>{const s=soldiers[r.soldier_id];return !(opts.teamId&&(!s||s.team_id!==opts.teamId))&&!(opts.departmentId&&(!s||s.department_id!==opts.departmentId));})
+      .map(r=>({id:r.id,soldier_id:r.soldier_id,soldier_name:soldiers[r.soldier_id]?soldiers[r.soldier_id].full_name:'',test_date:Util.cellToIsoDate(r.test_date),duration:r.duration,score:Number(r.score),notes:r.notes||'',record_status:r.record_status,own:String(r.created_by).toLowerCase()===ctx.email}))
+      .sort((a,b)=>b.test_date.localeCompare(a.test_date));
+  },
+  /** Owner 2027-01-01: best valid score of each test PER soldier, then 50/50. Group-only return. No incomplete pair or small complement is exposed. */
+  groupIndex_(ksg, maslul, N) {
+    function best(rows,key) {
+      const out=Object.create(null);
+      rows.forEach(r=>{if(!Calc.hasScore(r[key]))return;const v=Number(r[key]);if(!Number.isFinite(v)||v<0||v>100)return;if(out[r.soldier_id]===undefined||v>out[r.soldier_id])out[r.soldier_id]=v;});
+      return out;
+    }
+    const a=best(ksg,'weighted_score'),b=best(maslul,'score');
+    const paired=Object.keys(a).filter(id=>b[id]!==undefined);
+    if(!paired.length)return {mean:null,mean_display:null};
+    if(paired.length<Analytics.MIN_GROUP||!Analytics.splitOk_(paired.length,N-paired.length))return {mean:null,mean_display:null,suppressed:true,reason:Analytics.cohortReason_()};
+    const mean=paired.reduce((sum,id)=>sum+(a[id]+b[id])/2,0)/paired.length;
+    return {mean:mean,mean_display:Util.display1(mean)};
+  },
+
   recordType: {
     editable: ['soldier_id', 'test_date', 'test_type_id', 'pullups', 'parallel_bars', 'trap_bar', 'run150x2', 'run3km', 'notes'],
     /** v product-dev5 (F-1): snapshot source = row columns + the five components read from raw_values_json (missing component -> '', never 0). */
