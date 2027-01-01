@@ -7,7 +7,7 @@
  */
 const Records = {
   typeFor_(table) {
-    const types = { NavigationTests: Navigation.recordType, FitnessTests: Fitness.recordType, MarksmanshipTests: Marksmanship.recordType,
+    const types = { NavigationTests: Navigation.recordType, FitnessTests: Fitness.recordType, MaslulFitnessTests: Fitness.manualRecordType, MarksmanshipTests: Marksmanship.recordType,
       TheoreticalExamAttempts: Exams.attemptType, ExamMeetings: Exams.meetingType, SoldierEvents: SoldierEvents.recordType,
       ReadinessRecords: Readiness.recordType, AttendanceEvents: Attendance.eventType, Marches: Marches.recordType,
       AttendanceRecords: Attendance.recordType, MarchAttendance: Marches.attendanceType };
