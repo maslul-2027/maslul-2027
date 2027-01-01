@@ -241,6 +241,57 @@ const totp = (secret, step) => { const b = Buffer.alloc(8); b.writeBigUInt64BE(B
     const row=after.data.find(x=>x.test_date===date&&x.soldier_id===person.id);assert.ok(row);assert.equal(row.duration,'12:30');assert.equal(row.score,86);
     await P1.goto(BASE+'/#/d/fitness');await P1.waitForFunction(()=>document.body.textContent.includes('12:30')&&document.body.textContent.includes('86'));
   });
+  await T('B9i paired fitness: hide a small cohort, compute best of each test, render verified score at phone widths after reload',async()=>{
+    await ready(P1);const cid=await P1.evaluate(()=>window.__app.state.course.id);
+    const api=(m,a)=>P1.evaluate(([m,a])=>window.appClient.api(m,a,'fresh'),[m,a]);
+    const valid=r=>{assert.ok(r.ok,JSON.stringify(r).slice(0,300));return r.data;};
+    const roster=valid(await api('soldiers.list',{courseId:cid,opts:{}})).filter(s=>s.active&&s.record_status!=='cancelled');
+    assert.ok(roster.length>=10);
+    const existing=valid(await api('fitness.list',{courseId:cid,opts:{test_kind:'maslul_manual'}}));
+    const first=roster.find(s=>existing.some(r=>r.soldier_id===s.id&&r.test_date==='2099-05-08'));
+    assert.ok(first,'B9h persisted record');const cohort=roster.filter(s=>s.team_id===first.team_id).slice(0,5);
+    assert.equal(cohort.length,5);
+    const type=valid(await api('fitness.types',{courseId:cid})).find(t=>t.selectable&&!t.is_opening);assert.ok(type);
+    const overview=()=>api('dash.overview',{courseId:cid,opts:{includeAttendanceProfile:true}}).then(valid);
+    const saveRegular=async(s,i,date,trap)=>{
+      const request_id='paired-r-'+stamp+'-'+i+'-'+date;
+      valid(await api('fitness.create',{courseId:cid,data:{request_id,soldier_id:s.id,test_type_id:type.id,test_date:date,pullups:12,parallel_bars:15,trap_bar:trap,run150x2:'00:50',run3km:'13:00'},idem_:request_id}));
+    };
+    const saveManual=async(s,i,date,score)=>{
+      const request_id='paired-m-'+stamp+'-'+i+'-'+date;
+      valid(await api('fitness.create',{courseId:cid,data:{request_id,soldier_id:s.id,test_kind:'maslul_manual',test_date:date,duration:'12:30',score},idem_:request_id}));
+    };
+    for(const [i,s] of cohort.entries()){
+      await saveRegular(s,i,'2099-05-09',8);
+      await saveManual(s,i,'2099-05-09',90+i);
+      if(i===0){
+        const small=(await overview()).fitness_index;
+        assert.equal(small.mean,null);assert.equal(small.suppressed,true,'one paired result cannot be published');
+      }
+      // A newer lower result must not replace the best of either test.
+      await saveRegular(s,i,'2099-05-10',6);
+      await saveManual(s,i,'2099-05-10',60+i);
+    }
+    const regular=valid(await api('fitness.list',{courseId:cid,opts:{}}));
+    const manual=valid(await api('fitness.list',{courseId:cid,opts:{test_kind:'maslul_manual'}}));
+    const scores=(rows,key,s)=>rows.filter(r=>r.soldier_id===s.id&&r.record_status!=='cancelled'&&r[key]!==null&&r[key]!==''&&Number.isFinite(Number(r[key]))).map(r=>Number(r[key]));
+    const paired=roster.map(s=>[scores(regular,'weighted_score',s),scores(manual,'score',s)]).filter(([r,m])=>r.length&&m.length);
+    assert.equal(paired.length,5,'only the five synthetic paired trainees contribute');
+    assert.ok(paired.every(([r,m])=>r.length>=2&&m.length>=2&&Math.max(...m)>=90),'independent attempts persisted');
+    const expected=paired.reduce((sum,[r,m])=>sum+(Math.max(...r)+Math.max(...m))/2,0)/paired.length;
+    const actual=(await overview()).fitness_index;assert.ok(Math.abs(actual.mean-expected)<1e-9);assert.deepEqual(Object.keys(actual).sort(),['mean','mean_display']);
+    await P1.goto(BASE+'/#/insight/course');
+    const value=P1.locator('#ciStrengthRadar .ci-radar-value').filter({hasText:'כושר'}).locator('strong');
+    await value.waitFor({state:'visible',timeout:30000});
+    const rounded=String(Math.round(expected*10)/10);assert.equal(await value.innerText(),rounded);
+    for(const width of [320,390,414,768]){
+      await P1.setViewportSize({width,height:844});
+      assert.ok(await P1.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'paired fitness chart width '+width);
+      assert.equal(await value.innerText(),rounded);
+    }
+    await P1.setViewportSize({width:390,height:844});await P1.reload();await value.waitFor({state:'visible',timeout:30000});
+    assert.equal(await value.innerText(),rounded,'score survives reload');
+  });
   await T('B10 no page errors were thrown in either phone', async () => { assert.deepEqual(errs, [], JSON.stringify(errs).slice(0, 600)); });
   await browser.close(); if (local) await local.close(); console.log('CF BROWSER E2E (Chromium, mobile viewports, isolated contexts) TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('HARNESS ERROR', e); process.exit(2); });
