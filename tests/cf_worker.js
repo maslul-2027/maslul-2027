@@ -697,23 +697,53 @@ await T('S24 PIN-only pilot login: exactly 4 digits; weak PINs refused WITHOUT c
       assert.ok(stats.maxStatements <= 25, 'max statements in one request = ' + stats.maxStatements); const top = Object.entries(stats.perRoute).sort((a, b) => b[1].maxRowsRead - a[1].maxRowsRead).slice(0, 6); console.log('     budget: max statements/request =', stats.maxStatements, ' max rows read =', stats.maxRowsRead, ' max rows written =', stats.maxRowsWritten); top.forEach(([k, v]) => console.log('     ', k.padEnd(28), JSON.stringify(v))); });
     await T('S20 expiry: idle (60 min) and absolute (12 h) session limits are enforced on the server', async () => {
       const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok); clock += 61 * 60e3; assert.equal((await l.api('courses.list'))._status, 401, 'idle timeout'); assert.ok((await login(l, B)).ok); const t0 = clock; let denied = false; for (let i = 0; i < 20 && !denied; i++) { clock += 50 * 60e3; denied = (await l.api('courses.list'))._status === 401; if (!denied) assert.ok(clock - t0 < 12 * 3600e3, 'still valid past 12 h'); } assert.ok(denied && clock - t0 >= 12 * 3600e3 - 1, 'absolute 12 h limit enforced (elapsed ' + Math.round((clock - t0) / 60e3) + ' min)'); });
-    await T('S21 recovery runbook: after a (simulated) Time Travel restore, ops/post_restore.sql revokes every session and clears the cache; users log in again; audit records the operator action', async () => {
-      const l = client(); assert.ok((await login(l, B)).ok); assert.ok((await l.api('courses.list')).ok);
-      assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);const restoreGroup=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(restoreGroup.ok);
-      const restoreUser = client(), restoreEmail = 'restore.invited@example.test';
-      assert.ok((await restoreUser('POST','/auth/register',{fullName:'בדיקת שחזור סינתטית',email:restoreEmail})).ok);
-      const restorePending = (await admin('GET','/admin/pending')).pending.find(x => x.email === restoreEmail); assert.ok(restorePending);
-      const restoreEnroll = await admin('POST','/admin/approve',{requestId:restorePending.id,grant:{role:'viewer',courseIds:[cid],unitIds:[]}}); assert.ok(restoreEnroll.ok);
-      assert.ok((await restoreUser('POST','/auth/enroll/start',{token:restoreEnroll.enrollToken})).ok, 'the pre-restore enrollment link is valid');
-      const sql = fs.readFileSync(path.join(__dirname, '..', 'cloudflare', 'free-shared-test', 'ops', 'post_restore.sql'), 'utf8').split('\n').filter(x => !/^\s*--/.test(x)).join('\n').split(';').map(x => x.trim()).filter(Boolean);
-      assert.ok(sql.length >= 4); for (const st of sql) await db.prepare(st).run();
-      assert.equal((await l.api('courses.list'))._status, 401, 'a session that existed before the restore must not survive it'); assert.equal((await admin.api('courses.list'))._status, 401, 'admin session too');
-      const again = client(); assert.ok((await login(again, B)).ok, 'login works again after the runbook'); assert.ok((await again.api('courses.list')).ok);
-      assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');assert.equal((await client()('POST','/intake/check',{token:restoreGroup.token})).code,'BAD_TOKEN');
-      assert.equal((await restoreUser('POST','/auth/enroll/start',{token:restoreEnroll.enrollToken})).code,'BAD_TOKEN','old enrollment link cannot return after restore');
-      assert.equal((await restoreUser('POST','/auth/enroll/confirm',{token:restoreEnroll.enrollToken,pin:'7391'})).code,'BAD_TOKEN','old enrollment link cannot activate a user');
-      assert.equal(await db.prepare('SELECT count(*) n FROM enroll WHERE used=0').first('n'),0,'all restored enrollment tokens are invalidated');
-      const ev = await db.prepare("SELECT count(*) n FROM audit WHERE ev = 'operator_post_restore'").first('n'); assert.equal(ev, 1); });
+    await T('S21 recovery drill: snapshot a real SQLite database, write after snapshot, open restored copy, invalidate old credentials and prove scoped read-back', async () => {
+      const os=require('os'), {D1}=require('./lib/d1_shim.js'), dir=fs.mkdtempSync(path.join(os.tmpdir(),'maslul-synthetic-restore-')), snapshot=path.join(dir,'snapshot.sqlite'), original=db;
+      let restored;
+      try {
+        const l=client(); assert.ok((await login(l,B)).ok); assert.ok((await l.api('courses.list')).ok);
+        assert.ok((await admin('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);
+        const restoreInvite=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1});assert.ok(restoreInvite.ok);
+        const restoreGroup=await admin('POST','/admin/intake/create',{courseId:cid,departmentId:t1.department_id,teamId:t1.id,days:1,mode:'group'});assert.ok(restoreGroup.ok);
+        const restoreUser=client(),restoreEmail='restore.invited@example.test';
+        assert.ok((await restoreUser('POST','/auth/register',{fullName:'בדיקת שחזור סינתטית',email:restoreEmail})).ok);
+        const restorePending=(await admin('GET','/admin/pending')).pending.find(x=>x.email===restoreEmail);assert.ok(restorePending);
+        const restoreEnroll=await admin('POST','/admin/approve',{requestId:restorePending.id,grant:{role:'viewer',courseIds:[cid],unitIds:[]}});assert.ok(restoreEnroll.ok);
+        assert.ok((await restoreUser('POST','/auth/enroll/start',{token:restoreEnroll.enrollToken})).ok);
+        const ids = async (c) => {const r=await c.api('soldiers.list',{courseId:cid,opts:{}});assert.ok(r.ok);return r.data.map(x=>x.id).sort();};
+        const marchIds=async c=>{const r=await c.api('marches.list',{courseId:cid,opts:{}});assert.ok(r.ok);return r.data.map(x=>x.id).sort();};
+        const beforeAdmin=await ids(admin),beforeTeam=await ids(l),beforeMarches=await marchIds(admin);
+        assert.ok(beforeTeam.length>0&&beforeTeam.length<beforeAdmin.length&&beforeMarches.length>0);
+        const known=await admin.api('marches.list',{courseId:cid,opts:{marchId:mid,includeRoster:true}});assert.ok(known.ok&&known.data[0].roster.length);
+        const rosterBefore=known.data[0].roster.map(x=>[x.id,x.present]).sort();
+        original.db.prepare('VACUUM INTO ?').run(snapshot); // SQLite-native consistent copy; no Cloudflare connection
+        assert.ok(fs.statSync(snapshot).size>0);
+        const late=await admin.api('marches.create',{courseId:cid,data:{request_id:'post-snapshot-'+stamp,march_date:'2093-01-02',location:'Synthetic after snapshot',km_no_stretcher:1,km_stretcher:0,scope_type:'team',scope_id:t1.id,absent:[]}});
+        assert.ok(late.ok,JSON.stringify(late));assert.ok((await marchIds(admin)).includes(late.data.march.id));
+        restored=new D1(snapshot);assert.equal(restored.db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+        db=restored;env.DB=restored;(await imp('schema.js')).resetSchemaCache();
+        const sql=fs.readFileSync(path.join(__dirname,'..','cloudflare','free-shared-test','ops','post_restore.sql'),'utf8').split('\n').filter(x=>!/^\s*--/.test(x)).join('\n').split(';').map(x=>x.trim()).filter(Boolean);
+        assert.ok(sql.length>=4);await restored.batch(sql.map(st=>restored.prepare(st)));
+        assert.equal((await l.api('courses.list'))._status,401,'old commander session must not survive restored copy');
+        assert.equal((await admin.api('courses.list'))._status,401,'old admin session must not survive restored copy');
+        const again=client(),adminAgain=client();
+        assert.ok((await login(again,B)).ok);assert.ok((await adminAgain('POST','/auth/login',{email:'admin@example.test',pin:adminAcc})).ok);
+        assert.deepEqual(await ids(again),beforeTeam,'same scoped roster after restore');assert.deepEqual(await ids(adminAgain),beforeAdmin,'same complete roster after restore');
+        assert.equal((await again('GET','/admin/users'))._status,403,'restored commander remains scoped');
+        assert.deepEqual(await marchIds(adminAgain),beforeMarches,'post-snapshot write absent, original records preserved');
+        const restoredMarch=await adminAgain.api('marches.list',{courseId:cid,opts:{marchId:mid,includeRoster:true}});assert.ok(restoredMarch.ok);assert.deepEqual(restoredMarch.data[0].roster.map(x=>[x.id,x.present]).sort(),rosterBefore);
+        assert.equal((await client()('POST','/intake/check',{token:restoreInvite.token})).code,'BAD_TOKEN');
+        assert.equal((await client()('POST','/intake/check',{token:restoreGroup.token})).code,'BAD_TOKEN');
+        assert.equal((await restoreUser('POST','/auth/enroll/start',{token:restoreEnroll.enrollToken})).code,'BAD_TOKEN');
+        assert.equal((await restoreUser('POST','/auth/enroll/confirm',{token:restoreEnroll.enrollToken,pin:'7391'})).code,'BAD_TOKEN');
+        assert.equal(await restored.prepare('SELECT count(*) n FROM enroll WHERE used=0').first('n'),0);
+        assert.equal(await restored.prepare("SELECT count(*) n FROM audit WHERE ev = 'operator_post_restore'").first('n'),1);
+      } finally {
+        db=original;env.DB=original;(await imp('schema.js')).resetSchemaCache();
+        if(restored)restored.db.close();
+        fs.rmSync(dir,{recursive:true,force:true}); // only this test's synthetic scratch copy
+      }
+    });
     await T('S22 first deploy BEFORE the Worker secrets exist: /auth/status answers (configured:false), every other door fails closed (503), the deploy smoke test reports NOT READY (not "finished"); with the secrets it reports READY; an open data route makes it fail', async () => {
       const L = require('../scripts/cf_local_server.js'), cp = require('child_process'), smoke = u => new Promise(res => { cp.execFile(process.execPath, [path.join(__dirname, '..', 'scripts', 'cf_ci_smoke.js'), u], { encoding: 'utf8', env: Object.assign({}, process.env, { SMOKE_RETRIES: '2', SMOKE_WAIT_MS: '50' }) }, (err, stdout) => res({ status: err ? err.code : 0, stdout })); });
       const none = await L.start({ appSecret: '', bootstrapToken: '' }); try {
