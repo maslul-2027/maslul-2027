@@ -303,6 +303,14 @@
     recVals: function (r) { var v = {}; FIT_COLS.forEach(function (c) { v[c.n] = r.raw && r.raw[c.n] !== undefined && r.raw[c.n] !== null ? r.raw[c.n] : ''; }); return v; },
     createArgs: function (s, v, o, req) { var d = { request_id: req, soldier_id: s.id, test_type_id: o.test_type_id, test_date: o.test_date, notes: '' }; FIT_COLS.forEach(function (c) { if (v[c.n] !== null && v[c.n] !== undefined) d[c.n] = v[c.n]; }); return { courseId: S.course.id, data: d }; }
   };
+  BULK.maslulFitness = {
+    domain:'fitness',draftDomain:'maslul-fitness',back:'d/fitness',title:'בוחן מסלול — הזנה קבוצתית',description:'הזינו זמן בדקות:שניות וציון ידני לכל חניך. אין חישוב אוטומטי בשלב זה.',table:'MaslulFitnessTests',createM:'fitness.create',pre:[],
+    shared:[{n:'test_date',l:'תאריך',t:'date',req:1,def:'today'}],cols:[{n:'duration',l:'זמן (דק׳:שנ׳)',t:'time',req:1},{n:'score',l:'ציון ידני',t:'number',min:0,max:100,req:1}],sharedEdit:[],
+    rowErr:function(v){var t=v('duration');return t&&/^0+:00$/.test(t)?'זמן חייב להיות גדול מאפס':'';},
+    savedLabel:function(r){return 'זמן '+r.duration+' · ציון '+r.score;},existingKey:function(o){return /^\d{4}-\d{2}-\d{2}$/.test(o.test_date)?o.test_date:'';},
+    existing:function(o,fresh){return api('fitness.list',{courseId:S.course.id,opts:{test_kind:'maslul_manual'}},fresh?'fresh':undefined).then(function(r){if(r.ok)r={ok:true,data:(r.data||[]).filter(function(x){return x.test_date===o.test_date;})};return r;});},
+    recVals:function(r){return {duration:r.duration,score:r.score};},createArgs:function(s,v,o,req){return {courseId:S.course.id,data:{request_id:req,test_kind:'maslul_manual',soldier_id:s.id,test_date:o.test_date,duration:v.duration,score:v.score}};}
+  };
   /* ---- theoretical exams: one moed (A/B/C) of one exam for the whole group; the server keeps the A→B→C order rules and opens the required meeting itself ---- */
   BULK.exams = {
     domain: 'exams', back: 'd/exams', title: 'הזנה קבוצתית — ציוני מבחן', table: 'TheoreticalExamAttempts', createM: 'exams.attempt', pre: ['exams.defs'],
