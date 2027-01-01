@@ -6,7 +6,8 @@
   var EH_ITEMS = [
     /* group entry — many soldiers, one screen */
     { id: 'nav-g', kind: 'g', dom: 'nav', re: /קבוצתית/, icon: '🧭', name: 'ניווט', desc: 'ציונים לכמה חניכים ברצף' },
-    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /קבוצתית/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
+    { id: 'maslul-fit-g', kind: 'g', dom: 'fitness', re: /בוחן מסלול — הזנה קבוצתית/, icon: '🏃', name: 'בוחן מסלול', desc: 'הזנת זמן וציון לכל המשתתפים' },
+    { id: 'fit-g', kind: 'g', dom: 'fitness', re: /הזנה קבוצתית — כש״ג/, icon: '🏃', name: 'כש״ג', desc: 'הזנת תוצאות לכל המשתתפים' },
     { id: 'exam-g', kind: 'g', dom: 'exams', re: /קבוצתית/, icon: '📝', name: 'מבחנים עיוניים', desc: 'מועד א׳ / ב׳ / ג׳' },
     { id: 'mk-g', kind: 'g', dom: 'mk', re: /אירוע קליעה חדש/, icon: '🎯', name: 'קליעה', desc: 'פתיחת אירוע והזנת ציונים' },
     { id: 'qual-g', kind: 'g', dom: 'qual', re: /קבוצתי/, icon: '🎖', name: 'עדכון הסמכות', desc: 'עדכון הסמכה לכמה חניכים' },
