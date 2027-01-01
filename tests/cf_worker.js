@@ -161,6 +161,23 @@ function unb32(s) { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, 
     } finally { if (!HTTP) delete env.FITNESS_SYNTHETIC_DRAFT; }
     if (!HTTP) assert.equal((await preview(A, students[0].id)).data.state, 'no_approved_table');
   });
+  await T('S7 manual Maslul fitness uses persisted independent records, scoped reads and idempotent writes',async()=>{
+    const students=(await A.c.api('soldiers.list',{courseId:cid,opts:{}})).data, outsiders=(await C.c.api('soldiers.list',{courseId:cid,opts:{}})).data;
+    assert.ok(students.length&&outsiders.length);
+    const data={request_id:'maslul-manual-'+stamp,soldier_id:students[0].id,test_kind:'maslul_manual',test_date:'2099-04-05',duration:'12:30',score:87};
+    const args={courseId:cid,data,idem_:'maslul-manual-'+stamp};
+    const saved=await A.c.api('fitness.create',args);assert.ok(saved.ok,JSON.stringify(saved));assert.equal(saved.data.record.score,87);
+    assert.ok((await A.c.api('fitness.create',args)).ok);
+    const read=who=>who.c.api('fitness.list',{courseId:cid,opts:{test_kind:'maslul_manual'}});
+    const r=await read(B);assert.ok(r.ok);const rows=r.data.filter(x=>x.id===saved.data.record.id);assert.equal(rows.length,1);assert.equal(rows[0].duration,'12:30');
+    assert.ok(!(await read(C)).data.some(x=>x.id===saved.data.record.id));
+    assert.ok(!(await B.c.api('fitness.list',{courseId:cid,opts:{}})).data.some(x=>x.id===saved.data.record.id));
+    assert.equal((await V.c.api('fitness.create',{courseId:cid,data:{...data,request_id:'v-'+stamp}})).ok,false);
+    assert.equal((await A.c.api('fitness.create',{courseId:cid,data:{...data,soldier_id:outsiders[0].id,request_id:'cross-'+stamp}})).ok,false);
+    assert.equal((await A.c.api('fitness.create',{courseId:cid,data:{...data,score:101,request_id:'bad-'+stamp}})).ok,false);
+    const edit=await admin.api('record.edit',{table:'MaslulFitnessTests',id:saved.data.record.id,patch:{score:91},reason:'synthetic correction'});assert.ok(edit.ok,JSON.stringify(edit));
+    assert.equal((await read(B)).data.find(x=>x.id===saved.data.record.id).score,91);
+  });
   let mid, tm;
   await T('S8 march: phone A saves a march with two missing; phone B (other session, same team) reads the SAME roster; foreign team and viewer-writes denied', async () => {
     const all = (await admin.api('soldiers.list', { courseId: cid, opts: {} })).data; tm = all.filter(x => x.team_id === t1.id).slice(0, 4).map(x => x.id);
