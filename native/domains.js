@@ -231,7 +231,10 @@
             if (!inScope) ch.checked = false;
             if (inScope) eligible++;
             if (inScope && ch.checked) absent++;
-            ch.parentNode.hidden = !inScope || !!term && String(s.full_name || '').toLowerCase().indexOf(term) === -1;
+            // Inline display:flex otherwise overrides the browser's default [hidden] styling.
+            var hidden = !inScope || !!term && String(s.full_name || '').toLowerCase().indexOf(term) === -1;
+            ch.parentNode.hidden = hidden;
+            ch.parentNode.style.display = hidden ? 'none' : 'flex';
           });
           missCount.textContent = 'חסרים ' + absent + ' מתוך ' + eligible + ' · כל מי שלא סומן יירשם כנוכח';
         };
