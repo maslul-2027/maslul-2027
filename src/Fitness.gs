@@ -321,7 +321,7 @@ const Fitness = {
       const score = (typeof data.score === 'number' || typeof data.score === 'string' && /^\d+(?:\.\d+)?$/.test(data.score.trim())) ? Number(data.score) : NaN;
       if (!Number.isFinite(score) || score < 0 || score > 100) throw new AppError('VALIDATION','יש להזין ציון בין 0 ל-100.');
       const notes = Util.str(data.notes); if (notes.length > 1000) throw new AppError('VALIDATION','הערות ארוכות מדי.');
-      return {soldier_id:sid,test_date:Util.isoDate(Util.cellToIsoDate(data.test_date),'תאריך מבחן'),duration:String(Number(match[1]))+':'+match[2],score:score,notes:notes};
+      return {soldier_id:sid,test_date:Util.isoDate(Util.cellToIsoDate(data.test_date),'תאריך מבחן'),duration:duration,score:score,notes:notes};
     }
   },
   manualList(ctx, courseId, opts) {
@@ -329,7 +329,7 @@ const Fitness = {
     const rows=Records.list(ctx,'MaslulFitnessTests',courseId,{soldierId:opts.soldierId,includeCancelled:opts.includeCancelled===true});
     const soldiers=Object.create(null); Db.where('Soldiers',s=>s.course_id===courseId).forEach(s=>{soldiers[s.id]=s;});
     return rows.filter(r=>{const s=soldiers[r.soldier_id];return !(opts.teamId&&(!s||s.team_id!==opts.teamId))&&!(opts.departmentId&&(!s||s.department_id!==opts.departmentId));})
-      .map(r=>({id:r.id,soldier_id:r.soldier_id,soldier_name:soldiers[r.soldier_id]?soldiers[r.soldier_id].full_name:'',test_date:Util.cellToIsoDate(r.test_date),duration:r.duration,score:Number(r.score),notes:r.notes||'',record_status:r.record_status,own:String(r.created_by).toLowerCase()===ctx.email}))
+      .map(r=>({id:r.id,soldier_id:r.soldier_id,soldier_name:soldiers[r.soldier_id]?soldiers[r.soldier_id].full_name:'',test_date:Util.cellToIsoDate(r.test_date),duration:r.duration,score:Number(r.score),notes:r.notes||'',record_status:r.record_status,version:r.version,updated_at:r.updated_at,own:String(r.created_by).toLowerCase()===ctx.email}))
       .sort((a,b)=>b.test_date.localeCompare(a.test_date));
   },
   /** Owner 2027-01-01: best valid score of each test PER soldier, then 50/50. Group-only return. No incomplete pair or small complement is exposed. */
