@@ -49,6 +49,7 @@ const T = async (n, f) => { try { await f(); pass++; R.push(['PASS', n]); consol
       }
     }
     const a = await admin.api('reports.exportAuthorize', body), done = { courseId: cid, req: { ticket: a.data.ticket, sha256: 'a'.repeat(64), bytes: 4000, pages: 2 } }; assert.ok((await admin.api('reports.exportComplete', done)).ok); assert.equal((await admin.api('reports.exportComplete', done)).ok, false, 'a used ticket cannot be replayed');
+  });
   await T('scope + cross-course: foreign commander gets zero of team-1 soldiers; a made-up course id is refused', async () => {
     const mine = (await people.cmdA.c.api('soldiers.list', { courseId: cid, opts: {} })).data.map(s => s.id), other = (await people.cmdC.c.api('soldiers.list', { courseId: cid, opts: {} })).data.map(s => s.id); assert.ok(mine.length > 0 && other.length > 0); assert.deepEqual(mine.filter(id => other.includes(id)), []); const x = await people.cmdA.c.api('soldiers.list', { courseId: 'no-such-course', opts: {} }); assert.equal(x.ok, false); });
   fs.writeFileSync(path.join(OUT, 'export_flow_results.json'), JSON.stringify(R, null, 1)); console.log('QA-EXPORT-FLOW pass=' + pass + ' fail=' + fail); await br.close(); await local.close(); process.exit(fail ? 1 : 0);
