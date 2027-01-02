@@ -74,8 +74,34 @@ const xlsxOf = () => EF.xlsxFromModel({ sheets: [{ name: 'דף', header: ['א', 
   await T('file names: path tricks and bidi/control characters are neutralised in the stored name; the download header never carries user text', async () => {
     const r = await up(A, '../../etc/pass‮wd\u0000.pdf', pdfOk); assert.ok(r.ok, JSON.stringify(r)); const row = s.gw.state.engine.Documents.find(d => d.id === r.data.id); assert.ok(!/[\\/‮\u0000]/.test(row.file_name), row.file_name); const d = await dl(A, r.data.id); assert.ok(!/etc|pass|‮/.test(d.headers['content-disposition'])); });
   await T('storage quota: an upload that would exceed the per-installation document quota is refused', async () => { const row = s.gw.state.engine.Documents[0], keep = row.size_bytes; row.size_bytes = 300 * 1024 * 1024; const r = await up(A, 'q.pdf', pdfOk); row.size_bytes = keep; assert.equal(r.ok, false); assert.ok(/מכסת/.test(r.message), r.message); });
-  await T('encrypted at rest: no PDF/PNG/JPEG/ZIP magic, no Hebrew text, random ids, 0600; audit records uploads and downloads (and denials)', async () => {
-    const names = fs.readdirSync(FD).filter(f => /\.enc$/.test(f)); assert.ok(names.length >= 6); for (const f of names) { assert.ok(/^f_[0-9a-f]{32}\.enc$/.test(f)); const b = fs.readFileSync(path.join(FD, f)); assert.ok(!b.includes('%PDF') && !b.includes('PK\u0003\u0004') && !b.includes(Buffer.from([0x89, 0x50, 0x4e, 0x47])) && !b.includes(Buffer.from([0xff, 0xd8, 0xff])) && !b.includes(Buffer.from('מסמך')), f); if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(FD, f)).mode & 0o777, 0o600); }
+  await T('encrypted at rest: independently authenticate every file with AES-GCM; exact document bytes, wrong key and tamper rejected, random ids, 0600; audit', async () => {
+    // A short magic substring can occur anywhere in uniformly random ciphertext.
+    // Prove authenticated encryption directly, using the ephemeral SYNTHETIC test key
+    // and an independent crypto reader, rather than scanning ciphertext for magic.
+    const key = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(JSON.parse(fs.readFileSync(path.join(DIR, 'secrets.json'), 'utf8')).storeKey, 'hex'), Buffer.from('maslul-file-store-v1'), Buffer.from('files'), 32));
+    const decode = (raw, id, k) => {
+      const d = crypto.createDecipheriv('aes-256-gcm', k, raw.subarray(0, 12));
+      d.setAAD(Buffer.from(id)); d.setAuthTag(raw.subarray(12, 28));
+      return Buffer.concat([d.update(raw.subarray(28)), d.final()]);
+    };
+    const expected = new Map(Object.entries(D).map(([kind, docId]) => [s.gw.state.engine.Documents.find(row => row.id === docId).drive_file_id, kind === 'cmd' ? orig.pdf : orig[kind]]));
+    const names = fs.readdirSync(FD).filter(f => /\.enc$/.test(f));
+    assert.ok(names.length >= 6);
+    for (const f of names) {
+      assert.match(f, /^f_[0-9a-f]{32}\.enc$/);
+      const id = f.slice(0, -4), raw = fs.readFileSync(path.join(FD, f)), plain = decode(raw, id, key), ml = plain.readUInt32BE(0);
+      assert.ok(ml > 0 && 4 + ml < plain.length);
+      const meta = JSON.parse(plain.subarray(4, 4 + ml).toString('utf8')), bytes = plain.subarray(4 + ml);
+      assert.equal(meta.size, bytes.length); assert.ok(!raw.includes(plain), 'complete plaintext must not appear on disk');
+      if (expected.has(id)) { assert.equal(sha(bytes), expected.get(id)); expected.delete(id); }
+      const wrong = Buffer.from(key); wrong[0] ^= 1;
+      assert.throws(() => decode(raw, id, wrong), 'wrong key');
+      const tampered = Buffer.from(raw); tampered[tampered.length - 1] ^= 1;
+      assert.throws(() => decode(tampered, id, key), 'tampered ciphertext');
+      assert.throws(() => decode(raw, id + 'x', key), 'wrong associated file id');
+      if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(FD, f)).mode & 0o777, 0o600);
+    }
+    assert.equal(expected.size, 0, 'every original document authenticated and byte-identical');
     const aud = (await A('GET', '/audit')).json.audit; assert.ok(aud.some(e => e.ev === 'document_download') && aud.some(e => e.ev === 'document_download_denied')); assert.ok(JSON.stringify(s.gw.state.engine.AuditLog).includes('DOC_UPLOAD')); assert.ok(JSON.stringify(s.gw.state.engine.AuditLog).includes('DOC_READ')); });
   await T('documents are part of backups: back up, DELETE a stored document file, restore → the document is back byte-identical (plan shows the missing file)', async () => {
     const b = await A.api('backup.create', { kind: 'manual' }); assert.ok(b.ok, JSON.stringify(b)); const row = s.gw.state.engine.Documents.find(d => d.id === D.docx); const lost = path.join(FD, row.drive_file_id + '.enc'); fs.unlinkSync(lost); assert.equal((await dl(A, D.docx)).status, 404);

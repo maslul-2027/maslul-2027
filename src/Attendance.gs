@@ -102,7 +102,7 @@ const Attendance = {
     const sol = Mods.soldierMap_(courseId), vis = Soldiers.visibleFn_(ctx, courseId);
     return Db.where('AttendanceRecords', function (r) { return r.event_id === e.id && (ctx.role === ROLES.ADMIN || (r.record_status === RECORD_STATUS.ACTIVE && !!sol[r.soldier_id] && vis(sol[r.soldier_id]))); })
       .map(function (r) { const s = sol[r.soldier_id]; return { id: r.id, soldier_id: r.soldier_id, soldier_name: s ? s.full_name : '', present: Util.isTrue(r.present), early_exit: Util.isTrue(r.early_exit),
-        absence_approved: Util.isTrue(r.absence_approved), notes: r.notes || '', own: String(r.created_by).toLowerCase() === ctx.email }; })
+        absence_approved: Util.isTrue(r.absence_approved), record_status: r.record_status, notes: r.notes || '', own: String(r.created_by).toLowerCase() === ctx.email }; })
       .sort(function (a, b) { return String(a.soldier_name).localeCompare(String(b.soldier_name), 'he'); });
   },
 

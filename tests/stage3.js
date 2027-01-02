@@ -330,5 +330,57 @@ t('integration', 'v0.4.1 #3: assignment cannot be created or re-activated for a 
   assert.deepStrictEqual(names(X.Soldiers.list(S.cT, S.c1, {})), ['אלף', 'אלף-שני']);
 });
 
+t('integration','manual Maslul fitness stores time + score, validates, is idempotent and scoped, and edits are audited',()=>{
+  const S=setup(),{X,admin,c1,cT}=S;
+  const data={request_id:'manual-maslul-1',soldier_id:S.S.a.id,test_date:'2026-03-01',duration:'12:30',score:0,test_kind:'maslul_manual'};
+  const saved=X.Records.create(cT,'MaslulFitnessTests',c1,data);
+  assert.strictEqual(saved.record.score,0);assert.strictEqual(saved.record.duration,'12:30');
+  assert.strictEqual(X.Records.create(cT,'MaslulFitnessTests',c1,data).duplicate,true);
+  assert.strictEqual(X.Fitness.manualList(cT,c1,{}).length,1);
+  assert.strictEqual(X.Fitness.manualList(S.none,c1,{}).length,0);
+  assert.strictEqual(X.Fitness.list(admin,c1,{}).length,0);
+  assert.strictEqual(code(()=>X.Records.create(cT,'MaslulFitnessTests',c1,Object.assign({},data,{request_id:'foreign',soldier_id:S.S.b.id}))), 'VALIDATION');
+  for(const patch of [{duration:'9:60'},{duration:'0:00'},{score:101},{score:''},{score:true}]){
+    assert.strictEqual(code(()=>X.Records.create(admin,'MaslulFitnessTests',c1,Object.assign({},data,patch,{request_id:X.Util.uuid()}))), 'VALIDATION');
+  }
+  X.Records.adminEdit(admin,'MaslulFitnessTests',saved.record.id,{score:85,duration:'11:59'},'synthetic correction');
+  const row=X.Fitness.manualList(admin,c1,{})[0];assert.strictEqual(row.score,85);assert.strictEqual(row.duration,'11:59');
+  X.Records.cancel(admin,'MaslulFitnessTests',saved.record.id,'synthetic test');assert.strictEqual(X.Fitness.manualList(admin,c1,{}).length,0);
+});
+t('unit','fitness index uses each soldier best in both types, excludes missing pairs, preserves zero, and protects small complements',()=>{
+  const {X}=setup(),a=[],b=[];
+  for(let i=0;i<5;i++){a.push({soldier_id:'s'+i,weighted_score:20},{soldier_id:'s'+i,weighted_score:60});b.push({soldier_id:'s'+i,score:50},{soldier_id:'s'+i,score:80});}
+  assert.strictEqual(X.Fitness.groupIndex_(a,b,5).mean,70);
+  assert.strictEqual(X.Fitness.groupIndex_(a,b.slice(0,8),5).mean,null);
+  assert.strictEqual(X.Fitness.groupIndex_(a,b,6).mean,null);
+  assert.strictEqual(X.Fitness.groupIndex_(a,b,10).mean,70);
+  assert.strictEqual(X.Fitness.groupIndex_(a,[],5).mean,null);
+  assert.strictEqual(X.Fitness.groupIndex_(a,b.map(x=>({soldier_id:x.soldier_id,score:0})),5).mean,30);
+  assert.strictEqual(JSON.stringify(X.Fitness.groupIndex_(a,b,5)).includes('s0'),false);
+});
+
+t('integration','course overview uses paired best scores and suppresses an incomplete cohort without changing legacy KSG',()=>{
+  const w=setup(),{X,admin,c1,cT,cC}=w, type=X.Fitness.typesList(admin,c1).find(r=>!r.is_opening).id, ids=['a','a2','b','c','d'];
+  const manual=[];
+  for(const [i,k] of ids.entries()){
+    const soldier_id=w.S[k].id;
+    for(const weighted_score of [30,80+i*2]){
+      const r=X.Records.create(admin,'FitnessTests',c1,{request_id:X.Util.uuid(),soldier_id,test_date:'2026-03-01',test_type_id:type,pullups:10}).record;
+      X.Db.update('FitnessTests',r.id,{weighted_score}); // synthetic scoring fixture, not a new professional formula
+    }
+    for(const score of [40,90-i*2]) manual.push(X.Records.create(admin,'MaslulFitnessTests',c1,{request_id:X.Util.uuid(),soldier_id,test_date:'2026-03-02',duration:'12:30',score}).record);
+  }
+  const view=()=>X.Dashboard.overview(admin,c1,{});
+  assert.strictEqual(view().fitness_index.mean,85);
+  assert.strictEqual(X.Dashboard.overview(cC,c1,{}).fitness_index.mean,85);
+  assert.strictEqual(X.Dashboard.overview(cT,c1,{}).suppressed,true);
+  const legacy=view().fitness.mean;assert.notStrictEqual(legacy,85);
+  X.Records.cancel(admin,'MaslulFitnessTests',manual[0].id,'synthetic cancellation');
+  assert.strictEqual(view().fitness_index.mean,85);
+  X.Records.cancel(admin,'MaslulFitnessTests',manual[1].id,'synthetic cancellation');
+  assert.strictEqual(view().fitness_index.mean,null);assert.strictEqual(view().fitness_index.suppressed,true);
+  assert.strictEqual(view().fitness.mean,legacy,'manual tests never modify KSG');
+});
+
 console.log('\nBY TYPE:', JSON.stringify(counts), 'TOTAL pass=' + (counts.unit + counts.integration + counts.hardening) + ' fail=' + fail);
 if (fail) { console.log('FAILED:', failures.join(' | ')); process.exit(1); }

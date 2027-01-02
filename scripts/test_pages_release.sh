@@ -11,7 +11,7 @@ if bash scripts/assert_main_ancestor.sh "main" 2>/dev/null; then echo "FAIL a br
 if bash scripts/assert_main_ancestor.sh "0000000000000000000000000000000000000000" 2>/dev/null; then echo "FAIL unknown sha accepted"; exit 1; else echo "PASS unknown sha rejected"; fi
 git worktree remove --force "$tmp"
 # staging never publishes anything outside the allow-list, even if the preview dir contains extra/forbidden files
-d="$(mktemp -d)"; cp preview/* "$d"/; mkdir -p "$d/server_public"; echo x > "$d/server_public/client.js"; echo x > "$d/shot.png"
+d="$(mktemp -d)"; cp -R preview/. "$d"/; mkdir -p "$d/server_public"; echo x > "$d/server_public/client.js"; echo x > "$d/shot.png"
 out="$(mktemp -d)"; node scripts/stage_pages_site.js "$d" "$out/site" "$main_sha" 1 >/dev/null; node scripts/scan_pages_artifact.js "$out/site" >/dev/null && ! ls "$out/site" | grep -E "server_public|shot.png" && echo "PASS staging copies only the allow-list"
 node scripts/stage_pages_site.js preview "$out/real" "$main_sha" 1 >/dev/null && node scripts/scan_pages_artifact.js "$out/real" && grep -q "$main_sha" "$out/real/build-info.json" && echo "PASS real preview staged, scanned, SHA-stamped"
 echo "PAGES RELEASE GATE TESTS OK"

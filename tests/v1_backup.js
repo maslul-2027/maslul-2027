@@ -51,4 +51,12 @@ t('hardening', 'backup preflight and restore verification safely handle prototyp
   } finally { X.Db.replaceAll('Soldiers', live); }
 });
 
+t('integration','schema 5 protects manual fitness rows; legacy schema 4 backup can be verified, current backup missing the table cannot',()=>{
+  const {X,code}=setup();
+  const snap=JSON.parse(JSON.stringify(X.Backup.snapshot_()));assert.strictEqual(snap.schema_version,5);assert.ok(Array.isArray(snap.tables.MaslulFitnessTests));
+  delete snap.tables.MaslulFitnessTests;
+  assert.strictEqual(code(()=>X.Backup.preflight_(snap,'synthetic current incomplete')),'PREFLIGHT_FAILED');
+  snap.schema_version=4;assert.ok(X.Backup.preflight_(snap,'synthetic older backup').tables>0);
+});
+
 done();

@@ -288,7 +288,7 @@ t('integration', 'archived course: creating / editing / status changes are block
 t('integration', 'module data is part of backup/restore tables and the new tables are created by ensureTable (backward compatible: old courses and sheets keep working with zero meetings)', () => {
   const w = W(); const { X, admin } = w; ['MeetingMinutes', 'MeetingTasks', 'MeetingTaskEvents'].forEach(tb => { assert.ok(X.TABLES[tb] && X.TABLES[tb].store === 'main' && X.TABLES[tb].cols.includes('id'), tb); assert.ok(!X.Backup.EXCLUDED.includes(tb), tb + ' is backed up'); });
   const empty = W(); assert.deepStrictEqual(empty.ok(empty.as(empty.cC, 'meetings.list', { courseId: empty.c1 })), []); assert.deepStrictEqual(empty.visibleTasks(empty.cC).counts, { total: 0, open: 0, in_progress: 0, waiting: 0, completed: 0, overdue: 0 });
-  const m = w.saveOk(admin, w.mt({ tasks: [w.task()] })); const snap = X.Backup.snapshot_(); assert.strictEqual(snap.tables.MeetingTasks.length, 1); assert.strictEqual(snap.schema_version, 3);
+  const m = w.saveOk(admin, w.mt({ tasks: [w.task()] })); const snap = X.Backup.snapshot_(); assert.strictEqual(snap.tables.MeetingTasks.length, 1); assert.strictEqual(snap.schema_version, X.APP.SCHEMA_VERSION);
 });
 t('unit', 'dynamic content is data, not markup: Hebrew / special characters / HTML-looking text round-trip unchanged and are never interpreted server-side', () => {
   const w = W(); const evil = '<img src=x onerror=alert(1)> "quote" \'single\' & </script> ‏עברית‎ \n שורה'; const m = w.saveOk(w.cT, w.mt({ subject: evil, summary: evil, tasks: [w.task({ title: evil, notes: evil })] })).meeting;

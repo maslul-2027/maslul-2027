@@ -41,12 +41,14 @@ const Courses = {
     const name = Util.str(p && p.name);
     if (!name || name.length > 80) throw new AppError('VALIDATION', 'שם קורס חובה (עד 80 תווים).');
     const start = Util.isoDate(p.start_date, 'תאריך תחילת קורס');
+    if(p.structure!==undefined&&p.structure!=='one_department_four'&&p.structure!=='legacy')throw new AppError('VALIDATION','מבנה קורס לא תקין.');
+    const structure=p.structure==='one_department_four'?[{name:'מחלקה',teams:['צוות מפקד 1','צוות מפקד 2','צוות מפקד 3','צוות מפקד 4']}]:DEFAULT_ORG;
     return Locks.run(function () {
       const id = Util.uuid();
       const src = p.clone_from ? Courses.mustGet_(p.clone_from) : null;
       if (src && !Policy.inScope(ctx, src.id)) throw new AppError('FORBIDDEN', 'אין הרשאה לקורס המקור.');
       Db.insert('Courses', { id: id, name: name, start_date: start, status: COURSE_STATUS.ACTIVE, created_at: Util.nowIso(), created_by: ctx.email, cloned_from: src ? src.id : '' });
-      if (src) Courses.cloneStructure_(ctx, src.id, id, p.clone_permissions === true); else { Courses.seedOrg_(ctx, id, DEFAULT_ORG); Fitness.seedTypes_(ctx, id); }
+      if (src) Courses.cloneStructure_(ctx, src.id, id, p.clone_permissions === true); else { Courses.seedOrg_(ctx, id, structure); Fitness.seedTypes_(ctx, id); }
       Audit.log(ctx, { courseId: id, action: src ? 'COURSE_CLONE' : 'COURSE_CREATE', table: 'Courses', recordId: id, after: { name: name, start_date: start, cloned_from: src ? src.id : null, clone_permissions: !!(src && p.clone_permissions === true) } });
       return { id: id };
     });

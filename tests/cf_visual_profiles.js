@@ -1,0 +1,11 @@
+const assert=require('assert/strict'),{load}=require('./harness'),X=load();
+const names=['מבחנים','כש״ג','קליעה','ניווטים','שיעורים'];const types=names.map((name,i)=>({id:'t'+i,course_id:'test',name}));
+const rows=(type,absent)=>Array.from({length:10},(_,i)=>({soldier_id:'synthetic-'+i,present:i>=absent,_parent:{activity_type_id:type}}));
+X.Db.where=(table,predicate)=>table==='ActivityTypes'?types.filter(predicate):[];
+let attend=names.flatMap((_,i)=>rows('t'+i,5));let march=rows('march',0);
+X.Snapshot.rows=(_,table)=>table==='AttendanceRecords'?attend:march;
+const run=()=>JSON.parse(JSON.stringify(X.Dashboard.attendanceDomains_({},'test',{},10)));
+assert.deepEqual(run(),{exams:50,fitness:50,shooting:50,navigation:50,lessons:50,marches:100});
+attend=rows('t0',1).concat(rows('t1',5));assert.deepEqual(run(),{exams:null,fitness:null,shooting:null,navigation:null,lessons:null,marches:100});
+attend=rows('t1',0);march=[];assert.deepEqual(run(),{exams:null,fitness:100,shooting:null,navigation:null,lessons:null,marches:null});
+console.log('PASS synthetic attendance axes, complementary suppression, unknown and missing categories');

@@ -7,7 +7,7 @@
  */
 const Records = {
   typeFor_(table) {
-    const types = { NavigationTests: Navigation.recordType, FitnessTests: Fitness.recordType, MarksmanshipTests: Marksmanship.recordType,
+    const types = { NavigationTests: Navigation.recordType, FitnessTests: Fitness.recordType, MaslulFitnessTests: Fitness.manualRecordType, MarksmanshipTests: Marksmanship.recordType,
       TheoreticalExamAttempts: Exams.attemptType, ExamMeetings: Exams.meetingType, SoldierEvents: SoldierEvents.recordType,
       ReadinessRecords: Readiness.recordType, AttendanceEvents: Attendance.eventType, Marches: Marches.recordType,
       AttendanceRecords: Attendance.recordType, MarchAttendance: Marches.attendanceType };
@@ -156,6 +156,7 @@ const Records = {
       const cur = Records.load_(ctx, table, id);
       Records.guardCourse_(ctx, 'result.restore', cur.course_id);
       if (cur.record_status === RECORD_STATUS.ACTIVE) return { record: cur, changed: false };   // same record, no duplicate
+      if (table === 'MarksmanshipTests' && cur.event_id && Db.where(table, function (r) { return r.id !== cur.id && r.event_id === cur.event_id && r.soldier_id === cur.soldier_id && r.record_status === RECORD_STATUS.ACTIVE; }).length) throw new AppError('VALIDATION', 'כבר קיים ציון לחניך באירוע הזה.');
       const upd = { record_status: RECORD_STATUS.ACTIVE, cancelled_at: '', cancelled_by: '', cancel_reason: '',
         version: Number(cur.version || 1) + 1, updated_at: Util.nowIso(), updated_by: ctx.email };
       Db.update(table, id, upd);

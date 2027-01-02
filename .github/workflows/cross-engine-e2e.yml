@@ -31,6 +31,8 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: ${{ matrix.engine }} E2E (must run — NOT_RUN is a failure in CI)
         run: node scripts/e2e_cross_engine.js ${{ matrix.engine }} preview artifacts/cross_engine_${{ matrix.engine }}
+      - name: Native date field and safe-area geometry (synthetic fixture)
+        run: node scripts/test_form_geometry.js ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
