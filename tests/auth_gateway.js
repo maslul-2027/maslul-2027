@@ -88,8 +88,52 @@ t('backup', 'encrypted backup/restore round trip; restore revokes all sessions a
   const k2 = crypto.randomBytes(32), forged = path.join(dir, 'forged.bin'); const inner = JSON.stringify({ kind: 'maslul-backup', v: 1, created: 'x', sha: 'deadbeef', payload: JSON.stringify(st) }); const iv = crypto.randomBytes(12), ci = crypto.createCipheriv('aes-256-gcm', KEY, iv), ct = Buffer.concat([ci.update(inner, 'utf8'), ci.final()]); fs.writeFileSync(forged, Buffer.concat([Buffer.from('MSL1'), iv, ci.getAuthTag(), ct])); assert.throws(() => S.restore(forged), e => e.code === 'CORRUPT', 'checksum mismatch'); void k2;
   assert.strictEqual((await call(w.gw, 'GET', '/records/' + rid, { sid: c.sid })).body.record.data, 'אחרי גיבוי', 'live state untouched by failed restores'); });
 t('audit', 'audit hash chain: every action is chained; editing, deleting or reordering an entry on disk is detected on load (AUDIT_TAMPERED); no PIN/hash/token/cookie in state audit', async () => {
-  const w = await world(); const c = await onboard(w, 'מפקד', '0503333333', '7391', { role: 'commander', courseIds: ['c1'] }); await mkRec(w, 'c1', ''); await call(w.gw, 'POST', '/auth/login', { body: { phone: '0503333333', pin: '1357' }, addr: 'x' });
-  const A = w.gw.state.audit; assert.ok(A.length >= 5 && A.every(e => e.h && e.prev)); assert.strictEqual(store.chainAudit(A), A[A.length - 1].h); const dump = JSON.stringify(A); ['7391', '4729', c.sid, c.csrf].forEach(x => assert.ok(!dump.includes(x)));
+  // Regression: a legitimate UUID can contain a four-digit PIN by chance.
+  // Force that coincidence for the first synthetic UUID, then restore the RNG.
+  const realUUID = crypto.randomUUID;
+  let worldPromise;
+  try {
+    crypto.randomUUID = () => { crypto.randomUUID = realUUID; return '47290000-0000-4000-8000-000000000001'; };
+    worldPromise = world();
+  } finally { crypto.randomUUID = realUUID; }
+  const w = await worldPromise;
+  const c = await onboard(w, 'מפקד', '0503333333', '7391', { role: 'commander', courseIds: ['c1'] });
+  const rid = await mkRec(w, 'c1', ''); await call(w.gw, 'POST', '/auth/login', { body: { phone: '0503333333', pin: '1357' }, addr: 'x' });
+  const A = w.gw.state.audit;
+  assert.ok(A.length >= 5 && A.every(e => /^[a-f0-9]{64}$/.test(e.h) && /^[a-f0-9]{64}$/.test(e.prev)));
+  assert.strictEqual(store.chainAudit(A), A[A.length - 1].h);
+  const admin = w.gw.state.users.find(u => u.phone === '0501111111').id;
+  const commander = w.gw.state.users.find(u => u.phone === '0503333333').id;
+  assert.ok(admin.startsWith('4729'), 'regression uses a PIN substring inside a real identifier');
+  for (const id of [admin, commander, rid]) assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+  const at = new Date(clock).toISOString();
+  const expected = [
+    { at, ev: 'seed_admin', user: admin },
+    { at, ev: 'login_ok', user: admin },
+    { at, ev: 'register' },
+    { at, ev: 'approve', by: admin, user: commander, role: 'commander' },
+    { at, ev: 'login_ok', user: commander },
+    { at, ev: 'record_create', user: admin, rec: rid },
+    { at, ev: 'login_fail', user: commander }
+  ];
+  // Every semantic field is checked exactly, including event order and IDs.
+  // Chain digests are verified separately above. No arbitrary fields are ignored.
+  const checkPrivacy = entries => assert.deepStrictEqual(entries.map(({h, prev, ...e}) => e), expected);
+  checkPrivacy(A);
+  const dump = JSON.stringify(A);
+  const secrets = [w.adm.sid, w.adm.csrf, c.sid, c.csrf,
+    ...w.gw.state.users.flatMap(u => [u.pin_hash, u.salt]),
+    ...w.gw.state.sessions.map(s => s.h)];
+  for (const value of secrets) {
+    assert.ok(typeof value === 'string' && value.length >= 16, 'expected a long credential value');
+    assert.ok(!dump.includes(value), 'credential must not appear in audit');
+  }
+  // Negative controls: neither a PIN field nor a PIN substituted into an allowed
+  // semantic field may pass the stricter schema comparison.
+  for (const change of [a => { a[0].pin = '4729'; }, a => { a[0].user = '4729'; }, a => { a[0].user += ':4729'; }]) {
+    const changed = JSON.parse(JSON.stringify(A)); change(changed);
+    assert.throws(() => checkPrivacy(changed), assert.AssertionError);
+  }
   const S = store.open({ file: fileOf(), key: KEY }); const mutate = (name, f) => { const st = JSON.parse(JSON.stringify(w.gw.state)); f(st.audit); const bad = path.join(dir, name); const iv = crypto.randomBytes(12), ci = crypto.createCipheriv('aes-256-gcm', KEY, iv), ct = Buffer.concat([ci.update(JSON.stringify(st), 'utf8'), ci.final()]); fs.writeFileSync(bad, Buffer.concat([Buffer.from('MSL1'), iv, ci.getAuthTag(), ct])); assert.throws(() => store.open({ file: bad, key: KEY }).load(), e => e.code === 'AUDIT_TAMPERED', name); };
   mutate('a1.bin', a => { a[2].user = 'someone-else'; }); mutate('a2.bin', a => { a.splice(3, 1); }); mutate('a3.bin', a => { const x = a[1]; a[1] = a[2]; a[2] = x; }); void S; });
 t('http', 'over a real HTTP socket presented as TLS at the test boundary: login cookie round trip, CSRF header, errors never leak stacks', async () => {
@@ -109,3 +153,4 @@ t('tls', 'HTTPS fails closed: plaintext socket stays 426 with spoofed X-Forwarde
   for (const bad of [['*'], ['0.0.0.0'], ['::'], ['10.0.0.0/8'], ['proxy.example.com'], [''], [null]]) assert.throws(() => boot(fileOf(), { trustedProxies: bad }), /INVALID_TRUSTED_PROXY/, JSON.stringify(bad)); });
 (async () => { for (const [k, nme, f] of T) { try { await f(); pass++; console.log('PASS [' + k + '] ' + nme); } catch (e) { fail++; console.log('FAIL [' + k + '] ' + nme + '\n   ' + String(e.message).split('\n').slice(0, 3).join(' | ')); } }
   fs.rmSync(dir, { recursive: true, force: true }); console.log('\nAUTH GATEWAY TOTAL pass=' + pass + ' fail=' + fail); process.exit(fail ? 1 : 0); })();
+
