@@ -109,8 +109,17 @@ async function route(request, env, now) {
     }
     if (kind === 'blocked') { await auth.audit('api_policy_blocked', { user: ctx.userId, method }).run(); throw new AuthError('POLICY_BLOCKED', 'הפעולה חסומה לפי מדיניות הבעלים (תצוגה קבוצתית בלבד / ללא הרצת מיגרציה).'); }
     if (kind !== 'read' && kind !== 'write') { await auth.audit('api_unknown_route', { user: ctx.userId, method }).run(); throw new AuthError('FORBIDDEN', 'פעולה לא מוכרת.'); }
-    if (write && ctx.role === 'viewer') auth.authorize(ctx, 'write', { courseId: String(args.courseId || '') });
-    if (ctx.role !== 'admin' && args.courseId !== undefined && !ctx.courseIds.includes(String(args.courseId))) auth.authorize(ctx, 'read', { courseId: String(args.courseId) });
+    // Report authorizations refused before the engine cannot create an application AuditLog row.
+    // Record only the authenticated actor and fixed reason in the admin-only gateway audit; never request data.
+    try {
+      if (write && ctx.role === 'viewer') auth.authorize(ctx, 'write', { courseId: String(args.courseId || '') });
+      if (ctx.role !== 'admin' && args.courseId !== undefined && !ctx.courseIds.includes(String(args.courseId))) auth.authorize(ctx, 'read', { courseId: String(args.courseId) });
+    } catch (e) {
+      if (method === 'reports.exportAuthorize' && e instanceof AuthError && e.code === 'FORBIDDEN') {
+        await auth.audit('report_export_denied', { user: ctx.userId, role: ctx.role, reason: ctx.role === 'viewer' ? 'read_only' : 'course_scope' }).run();
+      }
+      throw e;
+    }
     if (FILE_ROUTES.has(method)) { if (ctx.role !== 'admin') throw new AuthError('FORBIDDEN', 'פעולה למנהל בלבד.'); return json(501, { ok: false, code: 'NOT_CONNECTED', message: 'גיבוי/שחזור וייצוא מלא דורשים אחסון קבצים שאינו מחובר בסביבת הבדיקה החינמית.' }); }   // would snapshot every table only to fail: refuse before spending CPU
     // Shared TEST has D1, not Google Drive. This is an authenticated runtime diagnostic, not an InfoSec or full backup attestation.
     if (method === 'preflight.run' || method === 'preflight.last') {
