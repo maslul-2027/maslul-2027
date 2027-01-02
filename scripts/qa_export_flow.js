@@ -28,11 +28,27 @@ const T = async (n, f) => { try { await f(); pass++; R.push(['PASS', n]); consol
     for (const role of ['cmdA', 'cmdC', 'viewer']) await T(dom + ': ' + role + ' sees the report but has NO file buttons (server also refuses)', async () => {
       const { ctx, p } = await open(role); await p.evaluate(h => { location.hash = h; }, hash); await p.waitForTimeout(2500); assert.equal(await p.locator(pdf + ',' + xlsx).count(), 0, 'no export buttons for ' + role); await p.screenshot({ path: path.join(OUT, dom + '_' + role + '_390.png') }); await ctx.close(); });
   }
-  await T('audit trail: every admin export has a COMPLETED row; every refused role attempt (API) is audited as DENIED; replay of a used ticket is refused', async () => {
+  await T('audit trail: every admin export has a COMPLETED row; every refused role attempt (API) is audited exactly once (application or gateway); replay of a used ticket is refused', async () => {
     const au = await admin.api('audit.list', { courseId: cid }); assert.ok(au.ok); const acts = au.data.filter(x => /^REPORT_EXPORT_/.test(x.action)).map(x => x.action); assert.ok(acts.filter(a => /COMPLETED/.test(a)).length >= 10, 'completed exports audited: ' + acts.join(','));
-    const body = { courseId: cid, req: { kind: 'navigation', format: 'pdf', scope: { type: 'course' } } }; for (const k of ['cmdA', 'cmdC', 'viewer']) { const r = await people[k].c.api('reports.exportAuthorize', body); assert.equal(r.ok, false); assert.equal(r.code, 'FORBIDDEN'); }
+    const body = { courseId: cid, req: { kind: 'navigation', format: 'pdf', scope: { type: 'course' } } };
+    const denied = async () => (await admin.api('audit.list', { courseId: cid })).data.filter(x => x.action === 'REPORT_EXPORT_DENIED').length;
+    const gateway = async () => (await admin('GET', '/audit')).audit.filter(x => x.ev === 'report_export_denied');
+    for (const k of ['cmdA', 'cmdC', 'viewer', 'outside-course']) {
+      const appBefore = await denied(), gwBefore = await gateway();
+      const r = await people[k === 'outside-course' ? 'cmdA' : k].c.api('reports.exportAuthorize', k === 'outside-course' ? { ...body, courseId: 'synthetic-other-course' } : body);
+      assert.equal(r.ok, false); assert.equal(r.code, 'FORBIDDEN');
+      const appDelta = (await denied()) - appBefore, gwAfter = await gateway(), gwDelta = gwAfter.length - gwBefore.length;
+      const preEngine = k === 'viewer' || k === 'outside-course';
+      assert.equal(appDelta, preEngine ? 0 : 1, k + ': application denial audit');
+      assert.equal(gwDelta, preEngine ? 1 : 0, k + ': gateway denial audit');
+      if (preEngine) {
+        const entry = gwAfter[gwAfter.length - 1];
+        assert.equal(entry.reason, k === 'viewer' ? 'read_only' : 'course_scope');
+        assert.equal(entry.role, k === 'viewer' ? 'viewer' : 'commander');
+        assert.deepEqual(Object.keys(entry).sort(), ['at','ev','reason','role','user']);
+      }
+    }
     const a = await admin.api('reports.exportAuthorize', body), done = { courseId: cid, req: { ticket: a.data.ticket, sha256: 'a'.repeat(64), bytes: 4000, pages: 2 } }; assert.ok((await admin.api('reports.exportComplete', done)).ok); assert.equal((await admin.api('reports.exportComplete', done)).ok, false, 'a used ticket cannot be replayed');
-    const au2 = await admin.api('audit.list', { courseId: cid }); const den = au2.data.filter(x => /DENIED/.test(x.action)); assert.ok(den.length >= 1, 'FINDING P2: only ' + den.length + ' of 3 refused attempts produced a DENIED row; rows=' + den.length + ' actors=' + JSON.stringify(den.map(x => x.actor_id || x.user_id || x.actor || x.by))); });
   await T('scope + cross-course: foreign commander gets zero of team-1 soldiers; a made-up course id is refused', async () => {
     const mine = (await people.cmdA.c.api('soldiers.list', { courseId: cid, opts: {} })).data.map(s => s.id), other = (await people.cmdC.c.api('soldiers.list', { courseId: cid, opts: {} })).data.map(s => s.id); assert.ok(mine.length > 0 && other.length > 0); assert.deepEqual(mine.filter(id => other.includes(id)), []); const x = await people.cmdA.c.api('soldiers.list', { courseId: 'no-such-course', opts: {} }); assert.equal(x.ok, false); });
   fs.writeFileSync(path.join(OUT, 'export_flow_results.json'), JSON.stringify(R, null, 1)); console.log('QA-EXPORT-FLOW pass=' + pass + ' fail=' + fail); await br.close(); await local.close(); process.exit(fail ? 1 : 0);
