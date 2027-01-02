@@ -26,6 +26,12 @@ jobs:
               exit 1
             fi
           done
+      - name: Disposable synthetic backup and privacy regressions (local only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ops/test_seal_synthetic_backup.py
+          python3 ops/test_synthetic_data_only_recovery.py
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
